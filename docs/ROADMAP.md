@@ -1,0 +1,11 @@
+# Hoja de ruta
+
+1. PoC 0.0.1: calle Low Poly, humanoide animado, locomoción, cámara, colisiones, residente, HUD, herramientas, exportación y evidencias de QA.
+2. Validación del propietario: estética, cámara, comodidad, tamaño y rendimiento en Chrome, Edge y Firefox. Ajustes acotados de la PoC.
+3. Diseño definitivo del MVP: cerrar alcance, criterios de aceptación, misiones, economía, inventario y modelo de partidas.
+4. Implementación incremental del MVP: selección entre dos personajes, distrito e interior, NPC e interacciones, trabajos, compras, estadísticas, ciclo de día/noche y persistencia independiente.
+5. QA: regresión, rendimiento en hardware objetivo, accesibilidad y guardados.
+6. Publicación: aprobación expresa, ficha y distribución web en itch.io, verificación del iframe y seguimiento.
+7. Ampliaciones posteriores a V1: conducción, apariencia y ropa, profesiones, distritos nuevos, peatones autónomos y tráfico.
+
+Sin fechas ni costes comprometidos. Esta entrega sólo implementa la fase PoC; las fases siguientes requieren validación de producto.

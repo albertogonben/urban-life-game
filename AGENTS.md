@@ -1,0 +1,11 @@
+# Instrucciones permanentes
+
+- Producto: Urban Life Game; PoC 0.0.1 de exploración urbana para todos los públicos. Presupuesto adicional: cero euros.
+- Godot 4.8, GDScript, Compatibility, exportación web sin hilos. Mantener compatibilidad con Windows PowerShell 5.1 en tools/.
+- No ampliar la PoC con misiones, economía, experiencia, profesiones, inventario, compras, guardado, selección, personalización, salud, interiores, conducción, tráfico, peatones autónomos, ciclo día/noche, multijugador, backend o cloud.
+- Movimiento en scripts/player.gd; cámara en scripts/orbit_camera.gd; presentación articulada en scripts/humanoid.gd; mundo en scripts/neighborhood.gd; primitivas y materiales compartidos en scripts/geometry.gd; UI en scripts/hud.gd. Conservar escenas y metadatos .uid.
+- Reutilizar escenas sin crear sistemas de futuras versiones. Metros como unidad; +Y arriba; frente del humanoide -Z. Mundo capa 1; jugador capa 2. Toda geometría sólida transitable u obstáculo lleva colisión; cámara barre esfera sobre capa 1.
+- Mantener paleta, proporciones humanas y arte Low Poly original. Antes de incorporar recursos externos verificar origen y permisos de uso, modificación y redistribución, registrar evidencia y atribución en docs/ASSET_LICENSES.md. No pagar ni incorporar recursos sin licencia verificable.
+- Inspeccionar git status antes de modificar. No sobrescribir trabajo ajeno. Trabajar en rama específica. No fusionar en main, hacer push ni publicar sin autorización.
+- Ejecutar tools/Validate.ps1 y Export-Web.ps1 tras cambios relevantes; actualizar QA con resultados reales. Registrar por separado pruebas físicas headless y gráficas en navegador; no inventar FPS ni compatibilidad.
+- Actualizar documentación cuando cambien controles, arquitectura, alcance, licencias, limitaciones o herramientas. No versionar .godot/, builds/, credenciales ni temporales. No modificar proyectos vecinos ni test-godot.
