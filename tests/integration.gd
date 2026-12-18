@@ -31,8 +31,9 @@ func reset_player(at: Vector3) -> void:
 func obstacle(at: Vector3, direction: Vector2, axis: int, maximum: float, description: String) -> void:
  await reset_player(at)
  player.test_direction = direction
+ player.test_running = true
  await frames(100)
- check(player.position[axis] < maximum,description)
+ check(player.position[axis] < maximum and player.position[axis] > maximum-0.7,description)
  player.test_direction = Vector2.ZERO
 
 func run() -> void:
@@ -44,13 +45,31 @@ func run() -> void:
  check(player.is_on_floor(),"Gravity and ground contact")
  check(game.get_node("Neighborhood").building_count == 8,"Eight building assemblies")
  check(get_nodes_in_group("npc").size() == 1,"One static resident")
+ var imported_only := true
+ for mesh: MeshInstance3D in game.find_children("*","MeshInstance3D",true,false):
+  if mesh.mesh is PrimitiveMesh:
+   imported_only = false
+ check(imported_only,"All 3D meshes imported from Blender; no runtime primitive meshes")
+ check(RivermontAssets.cache.size() == 12,"Complete Rivermont environment library instanced")
  check(player.visual.animation_state() == "idle","Idle animation")
+ check(player.visual.skeleton.get_bone_count() == 22,"Rivermont v5 skeleton: 22 bones")
+ for state in ["idle","walk","run"]:
+  check(player.visual.animator.has_animation(player.visual.clips[state]),"Imported animation: " + state)
+ var animator: AnimationPlayer = player.visual.animator
+ var skeleton: Skeleton3D = player.visual.skeleton
+ animator.play(player.visual.clips["walk"])
+ animator.advance(0.0)
+ var bone := skeleton.find_bone("shin.L")
+ var pose := skeleton.get_bone_pose(bone)
+ animator.advance(0.25)
+ check(not pose.is_equal_approx(skeleton.get_bone_pose(bone)),"Imported walk deforms leg bone")
+ check(get_nodes_in_group("npc")[0].get_node("Visual").skeleton.get_bone_count() == 22,"NPC shares Rivermont model")
  await reset_player(Vector3(0,0.2,12))
  var start := player.position
  player.test_direction = Vector2(0,-1)
  await frames(120)
  var walking: float = start.distance_to(player.position)
- check(walking > 5.8 and walking < 7.5,"Walk distance at 60 physics Hz")
+ check(walking > 2.6 and walking < 3.5,"Walk distance at 60 physics Hz")
  check(player.visual.animation_state() == "walk","Walk animation")
  await reset_player(Vector3(0,0.2,12))
  player.test_running = true

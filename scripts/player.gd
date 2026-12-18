@@ -1,6 +1,6 @@
 extends CharacterBody3D
-const WALK_SPEED := 3.4
-const RUN_SPEED := 6.4
+const WALK_SPEED := 1.6
+const RUN_SPEED := 4.5
 const ACCELERATION := 16.0
 @onready var visual: Node3D = $Visual
 @onready var rig: Node3D = $CameraRig

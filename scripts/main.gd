@@ -31,5 +31,5 @@ func _process(delta: float) -> void:
   return
  qa_timer = 0.0
  var player := $Player
- var stats := {"fps":Engine.get_frames_per_second(),"x":player.position.x,"y":player.position.y,"z":player.position.z,"animation":player.visual.animation_state(),"yaw":player.rig.rotation.y,"pitch":player.rig.arm.rotation.x,"arm":player.rig.arm.get_hit_length(),"fps_visible":$HUD.fps.visible}
+ var stats := {"fps":Engine.get_frames_per_second(),"x":player.position.x,"y":player.position.y,"z":player.position.z,"animation":player.visual.animation_state(),"clip":String(player.visual.animator.current_animation),"bones":player.visual.skeleton.get_bone_count(),"yaw":player.rig.rotation.y,"pitch":player.rig.arm.rotation.x,"arm":player.rig.arm.get_hit_length(),"fps_visible":$HUD.fps.visible}
  JavaScriptBridge.eval("window.urbanLifeQA = " + JSON.stringify(stats))

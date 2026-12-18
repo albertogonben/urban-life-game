@@ -34,7 +34,7 @@ El propietario crea un proyecto de tipo HTML, carga el ZIP, marca que se reprodu
 
 ## Arquitectura y pruebas
 
-scenes/: escenas reutilizables; scripts/: mundo, geometría, humanoide articulado, jugador, cámara, HUD; tests/integration.gd: pruebas reales de física; tools/: automatización Windows PowerShell 5.1. Los recursos visuales originales se generan al cargar la escena y están completos en el código fuente.
+scenes/: escenas reutilizables; scripts/: mundo, geometría, humanoide articulado, jugador, cámara, HUD; tests/integration.gd: pruebas reales de física; tools/: automatización Windows PowerShell 5.1. Los recursos 3D se importan de GLB generados en Blender con la fuente Rivermont; Godot ensambla sus instancias y colisiones.
 
 Ver docs/POC_SPECIFICATION.md, docs/TECHNICAL_DESIGN.md, docs/ASSET_LICENSES.md y docs/QA_REPORT.md. Las pruebas headless no acreditan calidad visual ni rendimiento web. El alcance del MVP se validará después de esta PoC.
 
@@ -49,4 +49,19 @@ $env:BROWSER_CHANNEL = "chrome"
 node .\tests\browser-smoke.cjs
 ~~~
 
-Se abre Chrome, se ejecutan entradas reales y se escriben capturas y mediciones de FPS en builds/qa/. Mantener la ventana visible durante la medición. Resultado observado en el equipo de prueba: 19 ensayos de física y 11 de Chrome aprobados; 60 FPS en la muestra breve. Firefox y Edge siguen pendientes; consulte el informe de QA para las condiciones y límites.
+Se abre Chrome, se ejecutan entradas reales y se escriben capturas y mediciones de FPS en builds/qa/. Mantener la ventana visible durante la medición. Resultado actual con Rivermont en el equipo de prueba: 27 ensayos de integración y 12 de Chrome aprobados; 60 FPS en la muestra breve. Firefox y Edge siguen pendientes; consulte el informe de QA para las condiciones y límites.
+
+## Actualización Rivermont
+
+Personaje activo: mensajero v5, idéntico al GLB aprobado de Rivermont/entrega_personaje_v5, con idle/walk/run y esqueleto de 22 huesos. Jugador y NPC comparten fuente. Edificios y mobiliario siguen el mismo flujo Blender → GLB y materiales del kit Rivermont. No es necesario tener Blender para jugar ni exportar los recursos existentes.
+
+Para regenerar la biblioteca desde los originales locales sin modificarlos:
+
+~~~powershell
+.\tools\Build-Rivermont.ps1
+# Alternativa: .\tools\Build-Rivermont.ps1 -Blender "ruta\blender.exe"
+.\tools\Export-Web.ps1
+.\tools\Package-Itch.ps1
+~~~
+
+El catálogo generado se puede abrir en art/rivermont/Rivermont_biblioteca.blend. Guarda ediciones manuales con otro nombre: regenerar sustituye sólo ese catálogo y los GLB generados, nunca la entrega original del personaje. Origen y permisos en docs/ASSET_LICENSES.md. Las métricas anteriores a esta integración no se atribuyen al modelo nuevo; ver la última sección de docs/QA_REPORT.md.

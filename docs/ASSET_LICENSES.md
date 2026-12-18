@@ -1,11 +1,11 @@
 # Recursos, procedencia y licencias
 
-Revisión: 18 de diciembre de 2026. Presupuesto consumido: 0 €. No se descargó ni incorporó ningún paquete gráfico externo.
+Revisión: 18 de diciembre de 2026. Presupuesto consumido: 0 €. Estado actual: mensajero Rivermont v5 integrado, con cabeza/manos derivadas de MakeHuman CC0. No se descargan recursos adicionales durante esta integración. Las secciones v2–v4 inferiores conservan el historial de autoría.
 
 | Recurso incorporado | Origen / archivos | Derechos y atribución |
 |---|---|---|
-| Edificios, árboles, bancos, farolas, coches y mobiliario | Geometría original escrita para este proyecto: scripts/neighborhood.gd y geometry.gd | Sin recurso de terceros ni atribución externa; código fuente completo en el repositorio |
-| Personaje, NPC y animaciones | Originales: scripts/humanoid.gd; escenas de jugador y residente | Sin recurso de terceros; sin modelos o animaciones importados |
+| Entorno urbano y mobiliario | Kit original Blender Rivermont; tools/build_rivermont.py; assets/environment/rivermont; art/rivermont/Rivermont_biblioteca.blend | Modelado original para el proyecto, materiales del kit Rivermont; sin paquetes externos |
+| Personaje y NPC Rivermont v5 | assets/characters/rivermont/mensajero_v5.glb; copia exacta de entrega_personaje_v5 | Cabeza/manos derivadas de MakeHuman CC0; ropa y clips de autoría local; ver procedencia y licencias incluidas |
 | Icono de ciudad | SVG original assets/ui/icon.svg | Sin recursos gráficos externos ni atribución externa |
 | Cielo, materiales y UI | Parámetros y código originales; primitivas y fuente de interfaz integrada de Godot | Motor Godot bajo MIT; fuente integrada del motor bajo sus licencias incluidas por Godot |
 
@@ -22,3 +22,29 @@ No se declara CC0 el código original ni se inventa una licencia general del rep
 Godot: https://godotengine.org/license/ y https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt. La herramienta tools/Write-Notices.gd genera THIRD_PARTY_NOTICES.txt a partir de Engine.get_license_text(), get_copyright_info() y get_license_info() del Godot instalado. Incluye texto MIT del motor, avisos de componentes y sus licencias (incluidas fuentes integradas). Se conserva en el ZIP. Los avisos del editor pueden incluir componentes no usados por la plantilla web; se mantiene este conjunto conservador completo. No se presupone que el exportador cree automáticamente un archivo de licencias.
 
 Toda futura incorporación debe conservar autor, enlace directo, versión/fecha, licencia verificada, permisos de modificación y redistribución y obligaciones de atribución. No usar marcas o diseños de otros videojuegos.
+
+## Autoría Blender · mensajero v2 · 18/12/2026
+
+Se añade una entrega de autoría independiente en Rivermont/entrega_personaje_v2/, con mallas, esqueleto y ciclos de reposo, caminar y correr originales creados para el proyecto. Fuentes reproducibles: Rivermont/crear_personaje_v2.py y exportar_personaje_v2.py. La imagen facilitada por el propietario se usa como referencia de dirección visual; no se incorporan modelos, texturas o animaciones de paquetes externos.
+
+La entrega no asigna una licencia general ni CC0 a los recursos originales. Se mantiene la decisión de licencia del propietario. Herramienta de creación: Blender 4.5.9 LTS, distribución portátil oficial con SHA-256 verificado. La herramienta portátil no se incluye en el ZIP de recursos. No hay costes ni nuevos recursos gráficos de terceros.
+
+El GLB animado es una entrega para revisión y posterior integración; todavía no sustituye al humanoide de la PoC. Rivermont/.gdignore separa los archivos de autoría y las herramientas del contenido que importa y exporta el juego.
+
+## Primera pasada anatómica v3 · 18/12/2026
+
+La v3 incorpora por primera vez geometría de terceros: cabeza y manos derivadas de la base oficial MakeHuman Community (`base.obj`) y del ajuste `caucasian-male-young.target`, fijados al commit a8bc2d54ff0ac92e78ff71431b1023eda42bf482. Ambos archivos declaran explícitamente CC0 en su cabecera. Licencia verificada antes de utilizarlos: https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md ; permite uso, modificación y redistribución sin atribución obligatoria. Se conservan voluntariamente procedencia y avisos de autores.
+
+Fuentes, URLs y SHA-256: Rivermont/fuentes/makehuman/procedencia.json. Evidencia y texto legal: LICENSE.md, LICENSE.ASSETS.md y cabeceras de los archivos fuente. El ajuste anatómico incluye el aviso original de Manuel Bastioni y la transferencia documentada a Data Collection AB, Joel Palmius y Jonas Hauquier. Los archivos de ojos descargados en la carpeta de fuentes no se han usado: los ojos de la entrega son geometría propia. Ropa y locomoción proceden de v2. No se asigna CC0 a todo el proyecto.
+
+Salida derivada: Rivermont/entrega_personaje_v3/; copias de licencia y procedencia en LICENCIAS/. Coste cero. No se modifica la PoC para utilizar este modelo: continúa como recurso de autoría para revisión incremental.
+
+### Derivación v4: pelo corto y corrección de manos
+
+Rivermont/ajustar_personaje_v4.py parte del archivo nativo v3 y de sus mismos landmarks anatómicos CC0. El peinado se construye sobre una copia de la superficie de la cabeza de v3, con mechones modelados para esta revisión. No se descargan ni incorporan nuevos recursos. Se conserva la licencia y procedencia de MakeHuman en entrega_personaje_v4/LICENCIAS/. Se mantiene la cara aprobada por el propietario y no se cambia la licencia general del proyecto.
+
+## Integración activa Rivermont v5
+
+Se utiliza assets/characters/rivermont/mensajero_v5.glb, SHA-256 99c78061ea1bdf8695ce5f8f74da0f18a214cf723588a6fa357ce4c496f796e1, idéntico a la entrega v5 del propietario. El NPC comparte el recurso y cambia sólo materiales en memoria. Se conservan las licencias y procedencia de la entrega en assets/characters/rivermont/licenses, y la exportación las copia a builds/web/licenses/makehuman. El ZIP también las contiene.
+
+La biblioteca de objetos y edificios procede de Rivermont/entrega/Rivermont_inicio.blend; se reutilizan arquitectura modular, banco y materiales del kit original y se modelan el resto de accesorios en el mismo generador Blender. No se usa MakeHuman para objetos urbanos. Los GLB generados son recursos de autoría local; no se les atribuye automáticamente CC0 ni la licencia del software Blender. La herramienta existente es Blender 4.5.9 LTS; el juego no depende de ella en ejecución.

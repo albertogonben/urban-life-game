@@ -51,3 +51,60 @@ Las comprobaciones de Chrome validan carga WebGL 2 y reposo, clic y pointer lock
 - Publicación en itch.io únicamente por el propietario o con su autorización y credenciales. No se ha publicado ni enviado código al remoto.
 
 POC-01 a POC-09 implementados. No quedan funcionalidades del alcance PoC sin código; la matriz de validación señalada y la aprobación subjetiva siguen pendientes. Sistemas de MVP excluidos según especificación. Coste adicional: 0 €.
+
+## Entrega de autoría · mensajero Blender v2 · 18/12/2026
+
+Rama: codex/rivermont-personaje-animado. Salida: Rivermont/entrega_personaje_v2/. La entrega anterior se conserva. No se sustituye el humanoide que usa la PoC; las pruebas del juego verifican regresiones del proyecto existente y no acreditan integración visual del nuevo modelo.
+
+| Comprobación | Resultado observado | Evidencia |
+|---|---|---|
+| Reapertura del archivo Blender | 22 huesos; sudadera y pantalón con mallas conectadas y pesos suaves | Rivermont/validar_personaje_v2.py; entrega_personaje_v2/validacion_personaje_v2.json |
+| GLB final | Una malla con superficies por material; 27086 triángulos; esqueleto de 22 huesos; reimportación aprobada | entrega_personaje_v2/validacion_personaje_v2.json |
+| Cierre de ciclos exportados | idle 2 s, walk 1 s, run 0,667 s; inicio en cero; error de pose entre extremos menor de 0,0001 | entrega_personaje_v2/validacion_personaje_v2.json |
+| Godot 4.8 headless, proyecto de importación aislado | idle/walk/run presentes, bucles activos, 22 huesos y movimiento real de piernas | builds/qa/rivermont_v2_import/validacion.log; entrega_personaje_v2/validacion_godot_v2.json |
+| Regresión de la PoC | tools/Validate.ps1, invocado por Export-Web.ps1: 19 comprobaciones, 0 fallos | builds/qa/integration.log; import.log |
+| Exportación web de la PoC | tools/Export-Web.ps1 completado; carpeta de autoría excluida mediante .gdignore | builds/qa/export.log; builds/web/ |
+| Vistas de arte | Vistas de frente, espalda y poses revisadas; ciclos MP4 renderizados en Blender | entrega_personaje_v2/*.png y walk.mp4/run.mp4 |
+
+No se repite la prueba gráfica en navegador en esta tarea ni se mide el rendimiento del nuevo personaje. Los resultados de Chrome del informe anterior corresponden a la PoC anterior. Quedan pendientes aceptación artística, integración del GLB con el controlador, ajuste de velocidades, refinado de deformaciones y validación gráfica dentro del juego. No hay animación facial, rig individual de dedos, UV finales, LOD ni colisiones del recurso.
+
+## Revisión incremental v3 · anatomía · 18/12/2026
+
+Se crea Mensajero_v3_trabajo.blend, sin sobrescribir v2, con cabeza y manos derivadas de MakeHuman CC0, UV conservadas y sombreado más suave. Es una primera pasada para revisión del propietario; quedan por afinar unión del cuello y la capucha, cejas y pelo, pliegues, materiales y calzado. No se declara plantilla terminada.
+
+Validación Blender: reapertura del archivo, pesos y continuidad de prendas, una malla exportada, 47610 triángulos, 22 huesos y continuidad de los tres ciclos aprobadas. Evidencia: Rivermont/entrega_personaje_v3/validacion_personaje_v3.json. Importación real Godot 4.8 headless: idle 2 s, walk 1 s y run 0,667 s; bucles activos y movimiento de piernas aprobado. Evidencia: builds/qa/rivermont_v3_import/validacion.log y entrega_personaje_v3/validacion_godot_v3.json.
+
+Se revisan renders Blender de cuerpo y primer plano. No se realizan nuevas mediciones de FPS ni una prueba gráfica en navegador del personaje. La PoC conserva su humanoide anterior; las comprobaciones del juego siguen verificando ese contenido. El nuevo recurso no está integrado en el controlador.
+
+## Revisión v4 · manos y pelo corto · 18/12/2026
+
+Corrección solicitada: manos de v3 con los pulgares hacia atrás y gorra mal ajustada. Se crea entrega_personaje_v4/ partiendo del archivo nativo v3. Se rota cada malla de mano alrededor de su muñeca para orientar los pulgares hacia delante (-Y de Blender) y ligeramente hacia el cuerpo en reposo. El criterio se comprueba con landmarks anatómicos y con vistas de detalle; no se modifican las acciones del esqueleto.
+
+Se retiran las cinco piezas de la gorra y el pelo recortado anterior y se crea un peinado corto castaño sobre la superficie de la cabeza existente. La cara, ojos, pupilas y cejas conservan exactamente vértices, topología y referencias de materiales: SHA-256 antes y después f7e0479933eb457f1319db06ef4e2a14b4ff66b3db5f1e4ad5a3da45986760a1. Evidencia: Rivermont/entrega_personaje_v4/correcciones_v4.json.
+
+Validación del archivo nativo y reimportación GLB aprobadas: una malla exportada, 65010 triángulos, 22 huesos y continuidad de idle/walk/run. Godot 4.8 headless confirma tres animaciones en bucle y movimiento de piernas. Evidencia: entrega_personaje_v4/validacion_personaje_v4.json; validacion_godot_v4.json; builds/qa/rivermont_v4_import/validacion.log. Se revisan renders de frente, espalda, peinado y manos. No hay nueva prueba gráfica en navegador ni medición de rendimiento del recurso; el humanoide de la PoC no se sustituye en esta tarea.
+
+## Revisión v5 · cuello y máscara de retoque · 18/12/2026
+
+Se corrige el borde recortado inferior del cuello que formaba picos sobre la capucha. Se conservan topología, UV y todos los datos de cara, pelo y manos: SHA-256 de geometría protegida antes/después 91a3cf10b3cbf8f5e0700e60f850b9fb44928da82d5285251e3165deb8b0298e. Se modifican 137 vértices del cuello; los 62 del borde se regularizan a Z=1,510 m por debajo del cuello de la prenda. Se ajustan los pesos del borde al hueso neck. Evidencia: Rivermont/entrega_personaje_v5/correccion_cuello_v5.json.
+
+Se prepara el grupo RETOQUE_CUELLO y una máscara .sculpt_mask en la cabeza, con el rostro protegido para retoques manuales. Se incluye LEEME_V5.md con instrucciones para Blender portátil y copia manual. Se revisan renders de frente, espalda, cuello en reposo y cuello en un fotograma de carrera; desaparecen los picos del borde anterior.
+
+Reapertura Blender, pesos y continuidad de prendas, exportación GLB y cierre de idle/walk/run aprobados. Se conservan 22 huesos, una malla exportada y 65010 triángulos. Importación real Godot 4.8 headless confirma tres ciclos en bucle y movimiento de piernas. Evidencia: entrega_personaje_v5/validacion_personaje_v5.json y validacion_godot_v5.json; builds/qa/rivermont_v5_import/validacion.log. No se realiza una prueba gráfica en navegador del nuevo recurso ni se mide su rendimiento. La PoC conserva su humanoide anterior.
+
+## Integración Rivermont — resultados actuales
+
+Esta sección sustituye las cifras de la PoC anterior para el nuevo contenido; conserva las secciones anteriores como historial. Se usa el personaje v5 aprobado sin cambiar sus bytes y doce recursos GLB de entorno exportados por Blender 4.5.9 LTS desde el kit Rivermont. No se modifican las entregas originales.
+
+- Generación Blender: doce recursos, catálogo nativo editable y manifest.json generados correctamente; sin nuevos recursos descargados. Primera ejecución corregida por búsqueda de nodos de material localizada (se usa el tipo BSDF_PRINCIPLED, independiente del idioma de Blender).
+- Godot 4.8 importación y exportación web: sin errores bloqueantes. 27 comprobaciones de integración aprobadas, incluyendo 22 huesos del mensajero, tres clips importados, cambio real de pose de pierna, mismo modelo para NPC, todas las mallas 3D de Blender y las doce entradas del catálogo cargadas. Logs: builds/qa/import.log, integration.log y export.log.
+- Colisiones: seis obstáculos comprobados con aproximación real y parada cerca del límite esperado; se refuerza el ensayo al reducir la velocidad de caminar. Gravedad, movimiento, correr, retracción/recuperación del brazo y límites de pitch aprobados. Caminar 1.6 m/s, correr 4.5 m/s; ajuste de reproducción al paso del clip importado.
+- Arranque gráfico nativo: salida 0, OpenGL 3.3 NVIDIA 555.99, GTX 1650. Evidencia: builds/qa/native-rivermont.log.
+
+- Chrome con ventana 159.0.8154.112: 12/12 comprobaciones aprobadas, incluidas captura real del ratón, WASD, Shift, giro de cámara, Escape, recaptura y F3; sin errores ni avisos de consola. La lectura QA identifica además 22 huesos y clip idle importado. Evidencia: builds/qa/chrome-browser.json, chrome-initial.png y chrome-exploration.png.
+- FPS nuevos del motor: mínimo 60, media 60, máximo 60. Muestra de 30 lecturas cada 500 ms tras calentamiento y recorrido corto, a 1280×720. GPU: ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 (0x00001F82) Direct3D11 vs_5_0 ps_5_0, D3D11). Fecha: 2026-12-18T10:15:04.678Z. No es una prueba prolongada ni acredita otros equipos o navegadores.
+- Inspección real de capturas: mensajero rojo visible de espaldas en tercera persona; edificios con kit Rivermont, bancos, farolas, árboles de copa facetada y coches biselados. El NPC comparte origen con variante de sudadera. El usuario conserva la valoración artística final.
+- Web final: 36264680 bytes (36.26 MB). ZIP: 13361275 bytes (13.36 MB), índice en raíz, avisos MakeHuman y separadores portables '/'. SHA-256: 9738c914124eec765fd32eba9c4b5ed1646d1b16f9f3b9d33c73d22b05c2b5ab. La exportación sin hilos se sirve correctamente por HTTP local.
+- Identidad del personaje original y copia integrada: SHA-256 99c78061ea1bdf8695ce5f8f74da0f18a214cf723588a6fa357ce4c496f796e1 en ambos. Los archivos originales de Rivermont no se han sobrescrito.
+- Fuente editable del entorno: art/rivermont/Rivermont_biblioteca.blend; generador tools/build_rivermont.py. 12 recursos GLB. Cada edificio: 17 460 triángulos/10 materiales; personaje: 65 010 triángulos/22 huesos. Se priorizó conservar el recurso aprobado; siguen pendientes LOD y medición prolongada si el perfil futuro los necesita.
+- Persisten pendientes Firefox, Edge, iframe real de itch.io y validación subjetiva del propietario. No se publica ni se hace push. No se añade ninguna funcionalidad ajena a la PoC. Coste adicional cero.

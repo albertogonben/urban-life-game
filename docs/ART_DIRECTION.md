@@ -1,11 +1,13 @@
-# Dirección artística · Barrio Brisa
+# Dirección artística · Rivermont
 
-Barrio contemporáneo ficticio, cálido y tranquilo, concebido para leer bien al personaje en tercera persona. Identidad original, sin recursos de otros videojuegos.
+La referencia activa es el mensajero v5 facilitado en Rivermont/entrega_personaje_v5 y el kit arquitectónico de Rivermont/entrega/Rivermont_inicio.blend. Se mantiene la cara, cuello, ropa, pelo, esqueleto y clips aprobados: el GLB del jugador se copia sin modificar sus bytes.
 
-Paleta: tinta #29454B, turquesa #287E88, crema #EEE2C9, madera #AC7753, terracota #D28C72, salvia #A8B7AA; cielo azul suave y vegetación verde mate. UI azul oscuro, crema y acentos turquesa/ámbar. Geometría sencilla con proporciones métricas; edificios de 8–12 m, persona de unos 2 m y calles de 9 m.
+Todo el contenido tridimensional visible sigue Blender → GLB → Godot. El mundo usa doce recursos exportados: cuatro variantes de edificio, banco, árbol, farola, papelera, jardinera, dos coches y un bloque unitario para pavimentos, marcas y límites. No se crean BoxMesh/CylinderMesh visibles en GDScript. Godot coloca instancias y añade colisiones simples; los rótulos siguen siendo texto nativo y la interfaz conserva su legibilidad.
 
-Ocho edificios reutilizan ventanas enmarcadas, zócalos, cornisas, escaparates y toldos; alturas y colores varían. Comercios ficticios: Café Brisa, Estudio Lima, Mercado Sol y Librería Nube. Árboles con copas facetadas, bancos de listones, farolas geométricas y coches decorativos sin marcas.
+Materiales base compartidos desde el archivo Rivermont: estuco terracota y arena, hormigón cálido, metal antracita, cristal azul oscuro, madera y verdes mate. Variantes de fachadas salvia, arena y tostado. Geometría de baja complejidad, bordes biselados y proporciones métricas; las copas conservan el facetado del atrezo. Coches originales sin marcas, con biseles y paleta de Rivermont.
 
-Personaje humanoide articulado con cabello, rostro sencillo, camiseta turquesa y pantalón oscuro; residente con camiseta terracota. Animación continua por articulaciones; sin mezcla de paquetes de diferente estilo.
+El jugador usa el mensajero v5 rojo de 1.83 m, 22 huesos y animaciones esqueléticas idle/walk/run. El NPC reutiliza la misma malla y rig con variante de sudadera verde apagado, sólo idle y sin desplazamiento. No hay selección ni personalización de personajes.
 
-Todos los modelos son originales definidos en GDScript. No hay texturas externas ni recursos de pago. Ver ASSET_LICENSES.md para la investigación de alternativas. La densidad, el acabado artístico y las animaciones deben validarse visualmente con el propietario antes del MVP.
+Los edificios se derivan de los módulos originales de 3 m, ensamblados y ajustados a las parcelas existentes de 11×10 m. Son exteriores cerrados con cristales opacos; no se incorpora el interior de la maqueta. Los modelos se agrupan por material para reducir objetos de renderizado. La luz real de Godot no reproduce automáticamente el render de estudio de Blender.
+
+Herramienta reproducible: tools/Build-Rivermont.ps1. Biblioteca nativa editable: art/rivermont/Rivermont_biblioteca.blend. Cada recurso y su número de triángulos/materiales figura en assets/environment/rivermont/manifest.json. La anatomía humana procede de MakeHuman CC0; ese origen sólo corresponde a cabeza y manos, no a arquitectura ni mobiliario. Ver ASSET_LICENSES.md.

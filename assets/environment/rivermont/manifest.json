@@ -1,0 +1,68 @@
+{
+  "blender": "4.5.9 LTS",
+  "source": "Rivermont\\entrega\\Rivermont_inicio.blend",
+  "assets": [
+    {
+      "name": "building_0",
+      "triangles": 17460,
+      "materials": 10
+    },
+    {
+      "name": "building_1",
+      "triangles": 17460,
+      "materials": 10
+    },
+    {
+      "name": "building_2",
+      "triangles": 17460,
+      "materials": 10
+    },
+    {
+      "name": "building_3",
+      "triangles": 17460,
+      "materials": 10
+    },
+    {
+      "name": "unit_block",
+      "triangles": 12,
+      "materials": 1
+    },
+    {
+      "name": "bench",
+      "triangles": 828,
+      "materials": 2
+    },
+    {
+      "name": "tree",
+      "triangles": 692,
+      "materials": 5
+    },
+    {
+      "name": "lamp",
+      "triangles": 736,
+      "materials": 2
+    },
+    {
+      "name": "bin",
+      "triangles": 1416,
+      "materials": 3
+    },
+    {
+      "name": "planter",
+      "triangles": 360,
+      "materials": 3
+    },
+    {
+      "name": "car_ochre",
+      "triangles": 1604,
+      "materials": 7
+    },
+    {
+      "name": "car_teal",
+      "triangles": 1604,
+      "materials": 7
+    }
+  ],
+  "character_sha256": "99c78061ea1bdf8695ce5f8f74da0f18a214cf723588a6fa357ce4c496f796e1",
+  "character_source": "Rivermont/entrega_personaje_v5/mensajero_v5_animado.glb"
+}

@@ -4,3 +4,7 @@ export_credentials.cfg
 *.tmp
 .DS_Store
 .env
+
+*.blend1
+*.blend2
+__pycache__/
