@@ -1,6 +1,6 @@
 param([int]$Port = 8060)
 . "$PSScriptRoot/Common.ps1"
-$webDir = [IO.Path]::GetFullPath((Join-Path $ProjectRoot 'builds/web'))
+$webDir = [IO.Path]::GetFullPath((Join-Path $ProjectRoot 'builds/poc-v0.0.3/web'))
 if (!(Test-Path -LiteralPath (Join-Path $webDir 'index.html'))) { throw 'Exporte primero con Export-Web.ps1' }
 # TcpListener on loopback avoids HTTP.sys URL reservations and administrator rights.
 $server = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback,$Port)

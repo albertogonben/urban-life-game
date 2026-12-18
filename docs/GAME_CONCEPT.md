@@ -10,4 +10,4 @@ Posterior a V1: conducción, apariencia, ropa, profesiones que agrupen misiones,
 
 Pendiente: nombre definitivo, balance de recompensas, condiciones exactas de desbloqueo, catálogo de misiones y extensión final del MVP. Barrio Brisa y nombres comerciales ficticios son una propuesta artística de la PoC sujeta a validación.
 
-La PoC V0.0.2 sólo refina la presentación y la exploración existente; las decisiones funcionales futuras de este documento se conservan. Aprobación artística del propietario pendiente.
+La PoC 0.0.3 consolida la exploración de Barrio Brisa con Lu Arantes. La dirección ambiental de Street y la elección de Lu para V1 están aprobadas. La entrega conjunta espera validación. V1 no incluye personalización.

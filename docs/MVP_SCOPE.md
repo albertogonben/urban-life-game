@@ -12,4 +12,4 @@ El alcance definitivo se validará después de la PoC.
 
 Estos sistemas no están implementados en la PoC. No incorporar todavía conducción, ropa, profesiones, tráfico ni peatones autónomos. Antes del MVP validar el rendimiento web, el arte y la comodidad del control con el propietario.
 
-La PoC V0.0.2 sólo refina la presentación y la exploración existente; las decisiones funcionales futuras de este documento se conservan. Aprobación artística del propietario pendiente.
+La PoC 0.0.3 integra sólo a Lu en Barrio Brisa. Las cantidades anteriores son propuestas. El propietario debe validar el conjunto antes de fijar el primer incremento.

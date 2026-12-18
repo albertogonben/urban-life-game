@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chuh75ljleqaf"
-path="res://.godot/imported/06-zoom-max.png-16c5a26607f8e560d599e98c473078b0.ctex"
+uid="uid://cq73i6bukkisb"
+path="res://.godot/imported/street_Leaves_NormalTree_C.png-75ce6c964209d7d01b0b5c80d57f115f.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "68d569f1e351734c3ef38e94a86796d0"
 }
 
 [deps]
 
-source_file="res://docs/art/validation/poc-v0.0.2/06-zoom-max.png"
-dest_files=["res://.godot/imported/06-zoom-max.png-16c5a26607f8e560d599e98c473078b0.ctex"]
+source_file="res://assets/environment/street_Leaves_NormalTree_C.png"
+dest_files=["res://.godot/imported/street_Leaves_NormalTree_C.png-75ce6c964209d7d01b0b5c80d57f115f.ctex"]
 
 [params]
 
@@ -24,7 +27,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

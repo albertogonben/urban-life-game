@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwqmgsdkodt6h"
-path="res://.godot/imported/poc-v0.0.1-current-01.webp-661fbb882f2d57357e58e7e404827f19.ctex"
+uid="uid://bjhe12h1384eo"
+path="res://.godot/imported/street_Bark_NormalTree.png-3693e4a22dd679960bca77ac3d62d133.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "a2231a78a735b032b99dca34ceb48826"
 }
 
 [deps]
 
-source_file="res://docs/art/references/poc-v0.0.1-current-01.webp"
-dest_files=["res://.godot/imported/poc-v0.0.1-current-01.webp-661fbb882f2d57357e58e7e404827f19.ctex"]
+source_file="res://assets/environment/street_Bark_NormalTree.png"
+dest_files=["res://.godot/imported/street_Bark_NormalTree.png-3693e4a22dd679960bca77ac3d62d133.ctex"]
 
 [params]
 
@@ -24,7 +27,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

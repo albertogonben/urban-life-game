@@ -1,7 +1,7 @@
 extends SceneTree
 
 func _initialize() -> void:
- var file := FileAccess.open("res://builds/web/THIRD_PARTY_NOTICES.txt",FileAccess.WRITE)
+ var file := FileAccess.open("res://builds/poc-v0.0.3/web/THIRD_PARTY_NOTICES.txt",FileAccess.WRITE)
  if file == null:
   push_error("Cannot write engine notices")
   quit(1)

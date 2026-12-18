@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1woxckeayeom"
-path="res://.godot/imported/02-main-street.png-7fb0c84aed10b6801ca55304727b00d4.ctex"
+uid="uid://mi15qqgihkqy"
+path="res://.godot/imported/street_Leaves.png-03f65db59e32eb7097331d7e6da589a5.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "21126bfdddc5979e3106c65541079be8"
 }
 
 [deps]
 
-source_file="res://docs/art/validation/poc-v0.0.2/02-main-street.png"
-dest_files=["res://.godot/imported/02-main-street.png-7fb0c84aed10b6801ca55304727b00d4.ctex"]
+source_file="res://assets/environment/street_Leaves.png"
+dest_files=["res://.godot/imported/street_Leaves.png-03f65db59e32eb7097331d7e6da589a5.ctex"]
 
 [params]
 
@@ -24,7 +27,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

@@ -1,3 +1,5 @@
+ > Archivo de pruebas de 0.0.2. Para la entrega actual consultar [QA](QA_REPORT.md).
+
 # Especificación PoC 0.0.2
 
 | ID | Criterio observable | Implementación / comprobación |

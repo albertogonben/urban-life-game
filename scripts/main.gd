@@ -20,6 +20,13 @@ var web_qa_enabled := false
 var qa_timer := 0.0
 
 func _ready() -> void:
+ var rig = $Player/CameraRig
+ rig.yaw = -1.32
+ rig.rotation.y = rig.yaw
+ rig.pitch = -0.035
+ rig.camera.fov = 61
+ $Player/Visual.rotation.y = rig.yaw
+
  if OS.has_feature("web"):
   web_qa_enabled = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('qa') === '1'"))
   # Cancel browser scrolling only while this canvas owns pointer lock.
@@ -33,5 +40,5 @@ func _process(delta: float) -> void:
   return
  qa_timer = 0.0
  var player := $Player
- var stats := {"fps":Engine.get_frames_per_second(),"x":player.position.x,"y":player.position.y,"z":player.position.z,"animation":player.visual.animation_state(),"clip":String(player.visual.animator.current_animation),"bones":player.visual.skeleton.get_bone_count(),"yaw":player.rig.rotation.y,"pitch":player.rig.arm.rotation.x,"arm":player.rig.arm.get_hit_length(),"zoom":player.rig.desired_distance,"fps_visible":$HUD.fps.visible}
+ var stats := {"fps":Engine.get_frames_per_second(),"x":player.position.x,"y":player.position.y,"z":player.position.z,"animation":player.visual.animation_state(),"clip":String(player.visual.animator.current_animation),"bones":player.visual.skeleton.get_bone_count(),"yaw":player.rig.rotation.y,"pitch":player.rig.arm.rotation.x,"arm":player.rig.arm.get_hit_length(),"zoom":player.rig.desired_distance,"fps_visible":$HUD.panel.visible}
  JavaScriptBridge.eval("window.urbanLifeQA = " + JSON.stringify(stats))

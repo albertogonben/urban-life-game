@@ -1,4 +1,67 @@
-# Informe QA vigente · PoC V0.0.2
+# QA · PoC 0.0.3
+
+18/12/2026 · Windows · Godot 4.8.stable.official.6b1d9928d · Compatibility · NVIDIA GeForce GTX 1650 · 1280 × 720.
+
+## Regresión de cierre · 18 de diciembre de 2026
+
+El propietario aprobó la PoC. En una carpeta nueva extraída con git checkout-index, sin cachés ni builds previos, Windows PowerShell 5.1 ejecutó Export-Web.ps1 con Validate.ps1 incluido. Pasaron 41 comprobaciones de integración y 15 de movimiento. Godot 4.8 generó la web sin hilos. Package-Itch y Verify-Delivery comprobaron ambos GLB y los 15 archivos del ZIP local. Google Chrome 159.0.8154.112 visible a 1280 × 720 pasó 17 comprobaciones WebGL 2 sin errores ni avisos. [Registro del cierre](art/validation/poc-v0.0.3/chrome-closure.json).
+
+La prueba de cierre no repitió las sesiones largas ni la inspección gráfica nativa. A continuación se conserva la evidencia de la entrega aprobada.
+
+## Motor, física y entrega
+
+- Importación y carga de main, BarrioBrisa, Player, CameraRig y HUD. tools/Validate.ps1 pasó en Windows PowerShell 5.1. [Registro](art/validation/poc-v0.0.3/physics.txt) con 41 comprobaciones de integración, tres posiciones de referencia y 15 verificaciones adicionales de movimiento sin fallos. Se incluyeron las cuatro colisiones de la extensión, los dos sentidos del bordillo, gravedad, capas, edificios, límite, animación de pierna, aceleración, diagonal, frenada, inversiones, deslizamiento lateral, cámara y pausa al liberar el cursor. Headless con --fixed-fps 60 determina pasos de simulación, no mide FPS gráficos.
+- El ensayo de [apoyo](art/validation/poc-v0.0.3/support.txt) muestreó 20 fases en cada uno de tres clips. Los mínimos de los dos pies no son negativos al redondear a milímetros. En carrera hay fases aéreas. Esto no descarta deslizamiento horizontal ni desviaciones durante transiciones.
+- tools/Export-Web.ps1 ejecutó validación y exportación release sin hilos. Se repitió en builds/repro003, copia de prueba sin .godot previo, art_lab, Rivermont, residente, modelos anteriores ni generadores Blender. Pasaron las mismas pruebas y se generó la web. No se usa esa copia para jugar.
+- Package-Itch.ps1 y Verify-Delivery.ps1 verificaron index.html en raíz, separadores, motor, PCK, créditos y 15 ficheros por SHA-256. El listado de exportación contiene las dos escenas GLB importadas y los scripts, incluido rivermont_assets.gdc. No incluye modelos históricos.
+- Al importar por primera vez el entorno restringido denegó el guardado seguro de Godot. Repetición con permisos normales correcta. El primer servidor aislado tampoco era accesible desde Chrome. Se repitió el servicio local en 8068 y se verificó HTTP 200.
+
+## Regresiones y observación gráfica
+
+Los recuentos de ocho edificios, 19 piezas, residente y 22 huesos eran específicos de 0.0.2. Se sustituyeron por comprobaciones de Street, Mercado, ausencia de NPC, Lu con 19 huesos y deformación de Canela_E. Las coordenadas de farmacia y terraza se adaptaron a los locales y jardineras de esta escena. Se conserva la prueba original en la copia previa. El borde de la jardinera detiene al jugador antes que el tronco. La vista inicial tiene una farola detrás. Se gira hacia un tramo despejado para exigir el zoom completo tras comprobar el mínimo. La retracción y recuperación se prueban también en física.
+
+En Chrome visible 159.0.8154.112 con ANGLE D3D11 y WebGL 2, [17 verificaciones](art/validation/poc-v0.0.3/chrome-browser.json) correctas sin errores ni avisos. Incluyen clic, Escape, recaptura, bloqueo del desplazamiento de página con rueda, zoom, R, marcha, carrera, giro, F3 y [medición F8 descargada con F9](art/validation/poc-v0.0.3/session.txt). El portapapeles nativo no se sobrescribió como prueba.
+
+Las [capturas de Chrome](art/validation/poc-v0.0.3/01-initial.png) y la [vista del panel](art/validation/poc-v0.0.3/02-main-street.png) muestran a Lu, su vestuario, escaparates con estantes visibles tras el vidrio, toldos, pavimento, flores y coche a escala del paseo. Las vistas nativas de [frente](art/validation/poc-v0.0.3/native-front.png), [espalda](art/validation/poc-v0.0.3/native-back.png), [comercios](art/validation/poc-v0.0.3/native-shops.png) y [vegetación](art/validation/poc-v0.0.3/native-vegetation.png) emplean una cámara de inspección en tests/capture.tscn. El [vídeo](art/validation/poc-v0.0.3/motion.webm) muestra entrada programada real del controlador, 300 fotogramas a 30 Hz fijos sin sonido. No sirve para medir fluidez. El propietario aprobó la PoC el 18 de diciembre de 2026.
+
+## Rendimiento
+
+Tres segundos de preparación y tres fases de unos 21 s con el panel oculto. La cuarta recorre ambas aceras y cruza la calzada, alterna marcha y carrera cada siete segundos, orbita y cambia zoom. El ensayo preliminar de 18,17 m se atascó en el banco y se descartó. Se ajustaron los puntos a x = 10,9 y −5 m sin cambiar colisiones. Render indica primitivas, llamadas de dibujo y objetos del fotograma al cierre, no promedios. Tiempos en ms. [Chrome](art/validation/poc-v0.0.3/chrome-bench.json) y [nativo OpenGL 3.3, controlador 555.99](art/validation/poc-v0.0.3/native-bench.txt). El inicio del reposo nativo coincidió con el final del muestreo estacionario de Chrome. Los recorridos de rendimiento se ejecutaron por separado.
+
+| Entorno | Fase | s | m | FPS | P50 | P95 | P99 | Máx | >100 ms | Render |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Chrome | Reposo | 20.967 | 0.00 | 60.00 | 16.70 | 17.20 | 17.70 | 18.50 | 0 | 808164 / 721 / 722 |
+| Chrome | Marcha | 20.998 | 33.36 | 60.01 | 16.70 | 17.10 | 17.70 | 18.60 | 0 | 580882 / 441 / 442 |
+| Chrome | Carrera | 20.999 | 87.91 | 60.00 | 16.70 | 17.10 | 17.70 | 18.70 | 0 | 431084 / 301 / 301 |
+| Chrome | Recorrido | 120.083 | 350.81 | 60.00 | 16.70 | 17.10 | 17.60 | 18.50 | 0 | 445468 / 312 / 312 |
+| Nativo | Reposo | 20.983 | 0.00 | 60.00 | 16.65 | 17.62 | 17.98 | 33.81 | 0 | 808164 / 721 / 722 |
+| Nativo | Marcha | 20.999 | 33.36 | 60.00 | 16.66 | 17.50 | 18.06 | 19.57 | 0 | 580882 / 441 / 442 |
+| Nativo | Carrera | 20.999 | 87.91 | 60.00 | 16.64 | 17.59 | 18.64 | 19.62 | 0 | 431084 / 301 / 301 |
+| Nativo | Recorrido | 120.083 | 350.83 | 60.00 | 16.66 | 17.09 | 17.78 | 26.36 | 0 | 445468 / 312 / 312 |
+
+En la [prueba anterior de Lu](art/validation/lu/lu.json) Chrome registró 60 FPS y P99 de 17,30 / 17,40 / 17,30 ms. En la nueva calle el P99 de las tres fases fue de 17,70 ms, entre 0,30 y 0,40 ms más. Las sesiones de este equipo cumplen la referencia de 60 FPS medios. Una ejecución por fase no permite atribuir esas diferencias a una causa ni garantizar mínimos en otros equipos.
+
+## Repetición
+
+~~~powershell
+.\tools\Validate.ps1
+& $env:GODOT_PATH --headless --fixed-fps 60 --script res://tests/support.gd
+& $env:GODOT_PATH --path . -- --bench
+& $env:GODOT_PATH --path . tests/capture.tscn
+New-Item -ItemType Directory -Force builds/poc-v0.0.3/movie
+& $env:GODOT_PATH --path . --fixed-fps 30 tests/capture.tscn -- --movie
+node tests/encode.cjs $env:FFMPEG_PATH
+.\tools\Export-Web.ps1
+.\tools\Package-Itch.ps1
+.\tools\Verify-Delivery.ps1
+.\tools\Serve-Web.ps1 -Port 8068
+~~~
+
+Con el servidor activo, en otra consola con Node y Playwright disponibles ejecutar node tests/browser-smoke.cjs y node tests/browser-smoke.cjs --bench por separado. PLAYWRIGHT_MODULE admite la ruta local del módulo. Dejar Chrome en primer plano y HEADLESS sin definir. La comprobación de navegador usa Google Chrome instalado. No se han probado otros navegadores, hardware, iframe remoto ni publicación.
+
+---
+
+# Histórico QA · PoC V0.0.2
 
 Validación del 18/12/2026 en feature/poc-v0.0.2-artistic-improvements. La sección actual sustituye las cifras anteriores para el contenido V0.0.2; el resto se conserva como historial.
 

@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8pjj6dp2f33r"
-path="res://.godot/imported/poc-v0.0.2-target.png-7fb62c031e9faca32830879cd12eadd3.ctex"
+uid="uid://bjo5wfktoj1c8"
+path="res://.godot/imported/street_plaster.jpg-ed3e898f3a11a4b312837ecc2aa95a99.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "4f90c175e3444f0eca1937ffbd9d2b32"
 }
 
 [deps]
 
-source_file="res://docs/art/references/poc-v0.0.2-target.png"
-dest_files=["res://.godot/imported/poc-v0.0.2-target.png-7fb62c031e9faca32830879cd12eadd3.ctex"]
+source_file="res://assets/environment/street_plaster.jpg"
+dest_files=["res://.godot/imported/street_plaster.jpg-ed3e898f3a11a4b312837ecc2aa95a99.ctex"]
 
 [params]
 
@@ -24,7 +27,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

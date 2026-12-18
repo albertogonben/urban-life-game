@@ -1,0 +1,23 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 555.99 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce GTX 1650
+
+20.983 s · 1259 frames · 60.00 FPS · 0.00 m
+P95 17.62 ms · P99 17.98 ms · máx 33.81 ms
+>33,3 / 50 / 100 ms   1 / 0 / 0
+P50 16.65 ms · primitivas / llamadas / objetos al cierre ["808164", "721", "722"]
+POC03 idle | focus 1261 | 20.983 s · 1259 frames · 60.00 FPS · 0.00 m | P95 17.62 ms · P99 17.98 ms · máx 33.81 ms | >33,3 / 50 / 100 ms   1 / 0 / 0 | P50 16.65 ms · primitivas / llamadas / objetos al cierre ["808164", "721", "722"]
+20.999 s · 1260 frames · 60.00 FPS · 33.36 m
+P95 17.50 ms · P99 18.06 ms · máx 19.57 ms
+>33,3 / 50 / 100 ms   0 / 0 / 0
+P50 16.66 ms · primitivas / llamadas / objetos al cierre ["580882", "441", "442"]
+POC03 walk | focus 1261 | 20.999 s · 1260 frames · 60.00 FPS · 33.36 m | P95 17.50 ms · P99 18.06 ms · máx 19.57 ms | >33,3 / 50 / 100 ms   0 / 0 / 0 | P50 16.66 ms · primitivas / llamadas / objetos al cierre ["580882", "441", "442"]
+20.999 s · 1260 frames · 60.00 FPS · 87.91 m
+P95 17.59 ms · P99 18.64 ms · máx 19.62 ms
+>33,3 / 50 / 100 ms   0 / 0 / 0
+P50 16.64 ms · primitivas / llamadas / objetos al cierre ["431084", "301", "301"]
+POC03 run | focus 1261 | 20.999 s · 1260 frames · 60.00 FPS · 87.91 m | P95 17.59 ms · P99 18.64 ms · máx 19.62 ms | >33,3 / 50 / 100 ms   0 / 0 / 0 | P50 16.64 ms · primitivas / llamadas / objetos al cierre ["431084", "301", "301"]
+120.083 s · 7205 frames · 60.00 FPS · 350.83 m
+P95 17.09 ms · P99 17.78 ms · máx 26.36 ms
+>33,3 / 50 / 100 ms   0 / 0 / 0
+P50 16.66 ms · primitivas / llamadas / objetos al cierre ["445468", "312", "312"]
+POC03 tour | focus 7206 | 120.083 s · 7205 frames · 60.00 FPS · 350.83 m | P95 17.09 ms · P99 17.78 ms · máx 26.36 ms | >33,3 / 50 / 100 ms   0 / 0 / 0 | P50 16.66 ms · primitivas / llamadas / objetos al cierre ["445468", "312", "312"]

@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d322r3jjea5wo"
-path="res://.godot/imported/03-shop.png-41d30cbe725a65e96f142972d12b2ba4.ctex"
+uid="uid://kgyoj5bcbpkm"
+path="res://.godot/imported/street_Flowers.png-147055140c740ae76f2ea9d5cd4b4441.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "e82c1abef4f089cd1aa16affa8c5fc4b"
 }
 
 [deps]
 
-source_file="res://docs/art/validation/poc-v0.0.2/03-shop.png"
-dest_files=["res://.godot/imported/03-shop.png-41d30cbe725a65e96f142972d12b2ba4.ctex"]
+source_file="res://assets/environment/street_Flowers.png"
+dest_files=["res://.godot/imported/street_Flowers.png-147055140c740ae76f2ea9d5cd4b4441.ctex"]
 
 [params]
 
@@ -24,7 +27,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

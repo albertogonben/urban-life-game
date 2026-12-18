@@ -1,6 +1,16 @@
 # Recursos, procedencia y licencias
 
-Revisión: 18 de diciembre de 2026. Presupuesto consumido: 0 €. Estado actual: mensajero Rivermont v5 integrado, con cabeza/manos derivadas de MakeHuman CC0. No se descargan recursos adicionales durante esta integración. Las secciones v2–v4 inferiores conservan el historial de autoría.
+## Distribución activa 0.0.3
+
+Revisión de cierre del 18/12/2026. Coinciden los SHA-256 de Lu, Street y los cuatro originales de Street con sus registros. Se incluyen fuentes editables de Street, avisos MakeHuman históricos y evidencias propias. El permiso CC0 afecta únicamente a los activos identificados. El material propio se incorpora por autorización del propietario. Las referencias y miniaturas de investigación externas sin permiso confirmado quedan fuera de las nuevas incorporaciones.
+
+- assets/characters/radio_host_lu.glb procede de [Kayque Rotondo](art/research/character-casting/licencias.md). La sección Lu al final identifica la copia intacta. Ajustes de orientación, apoyo y cadencia en ejecución.
+- assets/environment/street.glb conserva arquitectura y mobiliario local Rivermont y los cuatro recursos externos de [Street](../art/licenses/Street.md). Quaternius vía Poly Pizza y Dimitrios Savva vía Poly Haven. Las fichas enlazadas especifican archivos, permisos y adaptaciones. [CC0](../art/licenses/CC0.txt) permite uso comercial, modificación y redistribución sin atribución obligatoria. Se conservan créditos voluntarios.
+- Icono local y avisos de motor y componentes en THIRD_PARTY_NOTICES.txt. El ZIP incluye licenses/Street.md, CC0.txt y copias históricas en licenses/makehuman. Ni el mensajero ni Brisa forman parte del PCK. No extender permisos de modelos a páginas o miniaturas de investigación.
+
+## Historial de PoC y laboratorios
+
+Revisión: 18 de diciembre de 2026. Presupuesto consumido: 0 €. Estado en 0.0.2: mensajero Rivermont v5 integrado, con cabeza/manos derivadas de MakeHuman CC0. No se descargan recursos adicionales durante esta integración. Las secciones v2–v4 inferiores conservan el historial de autoría.
 
 | Recurso incorporado | Origen / archivos | Derechos y atribución |
 |---|---|---|
@@ -43,7 +53,7 @@ Salida derivada: Rivermont/entrega_personaje_v3/; copias de licencia y procedenc
 
 Rivermont/ajustar_personaje_v4.py parte del archivo nativo v3 y de sus mismos landmarks anatómicos CC0. El peinado se construye sobre una copia de la superficie de la cabeza de v3, con mechones modelados para esta revisión. No se descargan ni incorporan nuevos recursos. Se conserva la licencia y procedencia de MakeHuman en entrega_personaje_v4/LICENCIAS/. Se mantiene la cara aprobada por el propietario y no se cambia la licencia general del proyecto.
 
-## Integración activa Rivermont v5
+## Integración histórica Rivermont v5
 
 Se utiliza assets/characters/rivermont/mensajero_v5.glb, SHA-256 99c78061ea1bdf8695ce5f8f74da0f18a214cf723588a6fa357ce4c496f796e1, idéntico a la entrega v5 del propietario. El NPC comparte el recurso y cambia sólo materiales en memoria. Se conservan las licencias y procedencia de la entrega en assets/characters/rivermont/licenses, y la exportación las copia a builds/web/licenses/makehuman. El ZIP también las contiene.
 
@@ -56,3 +66,15 @@ No se incorpora ningún paquete externo ni se realiza compra. Se revisó la docu
 Recursos nuevos de autoría local: paving.glb, tree_1.glb, tree_2.glb, terrace.glb, shop_board.glb, drain.glb, skyline.glb; se sustituyen las cuatro building_*.glb con tipologías propias utilizando los materiales del kit original. Fuente reproducible tools/build_rivermont.py; catálogo art/rivermont/Rivermont_biblioteca.blend; salida assets/environment/rivermont/. No se alteran entregas originales. Origen, autoría y permisos siguen los del kit local del propietario, sin atribución externa nueva. Personaje y NPC conservan v5 y los avisos MakeHuman.
 
 Referencias de documentación suministradas por el propietario: docs/art/references/poc-v0.0.1-current-01.webp y current-02.webp, capturas anteriores; poc-v0.0.2-target.png, concepto IA aprobado. Sólo referencia documental, excluida del exportado; no se declara licencia adicional ni autoría de terceros no verificada.
+
+## ART LAB 02 · Street Showcase (aislado)
+
+El laboratorio incorpora tres GLB CC0 1.0 de Quaternius, [Tree](https://poly.pizza/m/aVOxaHRPWe), [Car](https://poly.pizza/m/Cz6yDaUcM9) y [Flower Group](https://poly.pizza/m/LqTljN6Wg2), y el difuso [Clean Asphalt](https://polyhaven.com/a/clean_asphalt) de Dimitrios Savva bajo [CC0](https://polyhaven.com/license). Uso comercial, modificación y redistribución permitidos sin atribución obligatoria. [Fichas, identificadores y cambios](../art_lab/street_showcase/licenses/CC0.md) y [huellas originales](../art_lab/street_showcase/licenses/SHA256.txt). Las adaptaciones se incluyen exclusivamente en street.glb y el editable Brisa.blend. Las texturas de losas, madera y estuco son locales. Se conserva la procedencia Rivermont y MakeHuman indicada arriba.
+
+## Character Casting · investigación aislada
+
+Modelos de Kayque Rotondo ([colección y licencia](https://github.com/kayquer/low-poly-characters-rigged-animated/tree/06fb177e7936275010dcd2523a1db0b0ff236b26)) y Quaternius ([Woman Casual](https://poly.pizza/m/jpKRgGDxhk), [Man](https://poly.pizza/m/HMnuH5geEG)). CC0 1.0, uso comercial, modificación y redistribución sin atribución obligatoria. [Evidencia, autores y alcance](art/research/character-casting/licencias.md). Originales en builds/character-casting/models, fuera del juego.
+Miniatura sin editar de [Stylized low poly woman wearing a hoodie](https://sketchfab.com/3d-models/stylized-low-poly-woman-wearing-a-hoodie-cd1b96207b40465b9c460b5c480afedb), Oscar Goldsworthy, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Solo documentación.
+
+## Character Showcase · Lu Arantes
+Kayque Rotondo, radio_host_lu.glb, CC0 1.0, coste 0 €. [Procedencia, revisión y permisos de uso, modificación y redistribución](art/research/character-casting/licencias.md) y [texto](art/research/character-casting/CC0.txt). Copia íntegra del casting, SHA-256 98bacd3987f6e506035f288b6252e3374430b6c02f22cc6cccb6db92a9b01a9b. Orientación, filtrado y adaptación de clips en Godot.

@@ -1,6 +1,21 @@
-# Dirección artística · Rivermont
+# Dirección artística de Urban Life Game
 
-La referencia activa es el mensajero v5 facilitado en Rivermont/entrega_personaje_v5 y el kit arquitectónico de Rivermont/entrega/Rivermont_inicio.blend. Se mantiene la cara, cuello, ropa, pelo, esqueleto y clips aprobados: el GLB del jugador se copia sin modificar sus bytes.
+## Barrio Brisa · 0.0.3
+
+La [calle de ART LAB 02](art/ART_LAB_02_REPORT.md) fija la paleta, profundidad de escaparates, toldos, balcones, asfalto y aceras con textura, recorte de hojas y flores, mobiliario y coches decorativos. Luz cálida, cielo procedural y sombras cercanas. Mantener el contraste entre Mercado Brisa, café y floristería. Contrastar cada cambio con las [vistas anteriores](art/validation/art-lab-02/) y la [entrega](art/validation/poc-v0.0.3/).
+
+Valoración previa del propietario sobre 10 para Lu en laboratorio. Calidad visual 6, coherencia 8, reposo 8, marcha 8, carrera 8, cambios de dirección 7, naturalidad 7, cámara y zoom 9, fluidez 9. Decisión cerrada para V1.
+
+## Referencia oficial de personajes · Lu Arantes
+
+Desde el 18 de diciembre de 2026, Lu Arantes de Kayque Rotondo es la referencia aprobada para todo personaje jugable y NPC futuro. Comparar [frente](art/validation/lu/final-front.png), [perfil](art/validation/lu/final-side.png) y [lectura en juego](art/validation/lu/09-browser.png) bajo la misma iluminación. Priorizar la colección del autor. Exigir proporciones humanas similares, siluetas distinguibles, caras estilizadas y vestuario urbano contemporáneo. Mantener el nivel de detalle low poly texturizado, la escala del píxel y la respuesta de los materiales. No mezclar colecciones sin revisión visual.
+
+Usar como referencia 1.726 triángulos, un material y atlas integrado de 256 × 512. Registrar procedencia, licencia de uso, modificación y redistribución, coste cero y huella antes de incorporar otro modelo. Para el arte nuevo mantener Blender → GLB 2.0 → Godot. Lu se integra directamente desde el GLB aprobado sin reexportarlo. Trabajar en metros, +Y arriba, frente efectivo −Z. Preferir rig compatible de 19 articulaciones y clips cíclicos en el sitio. Verificar reposo, marcha, carrera, apoyos y transiciones con la cápsula y cámara existentes en Chrome. Los números de Lu sirven de referencia para comparar propuestas.
+
+La [integración en Character Showcase](art/LU_ARANTES.md) queda aislada. Estas directrices sustituyen la referencia humana de Rivermont para trabajos futuros.
+
+## Archivo de la PoC 0.0.2 · Rivermont
+La referencia de esa PoC es el mensajero v5 facilitado en Rivermont/entrega_personaje_v5 y el kit arquitectónico de Rivermont/entrega/Rivermont_inicio.blend. Se mantiene la cara, cuello, ropa, pelo, esqueleto y clips aprobados: el GLB del jugador se copia sin modificar sus bytes.
 
 Todo el contenido tridimensional visible sigue Blender → GLB → Godot. El mundo usa diecinueve recursos exportados: cuatro tipologías de edificio, banco, tres árboles, farola, papelera, jardinera, dos coches, losas, terraza, pizarra, registro, horizonte y un bloque unitario para pavimentos, marcas y límites. No se crean BoxMesh/CylinderMesh visibles en GDScript. Godot coloca instancias y añade colisiones simples; los rótulos siguen siendo texto nativo y la interfaz conserva su legibilidad.
 

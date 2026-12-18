@@ -1,0 +1,4 @@
+2.849 s · 171 frames · 60.01 FPS · 6.80 m
+P95 17.00 ms · P99 17.50 ms · máx 18.40 ms
+>33,3 / 50 / 100 ms   0 / 0 / 0
+P50 16.70 ms · primitivas / llamadas / objetos al cierre ["650394", "510", "641"]

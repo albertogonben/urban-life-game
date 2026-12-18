@@ -1,34 +1,28 @@
-# Diseño técnico implementado
+# Diseño técnico · 0.0.3
 
-Godot 4.8.stable.official.6b1d9928d, GDScript, Compatibility (gl_compatibility), WebGL 2 y WebAssembly sin hilos. Sin plugins, texturas externas, servicios o dependencias de ejecución. La escena principal instancia barrio, jugador y HUD; importa la biblioteca Blender de Rivermont y ensambla instancias deterministas.
+Godot 4.8.stable.official.6b1d9928d, Compatibility, física a 60 Hz. Ventana de referencia de 1280 × 720, WebGL 2 y WebAssembly sin hilos. El arranque de project.godot es scenes/main/main.tscn. Ningún recurso jugable se carga de builds ni de art_lab.
 
-## Responsabilidades
+## Composición
 
-- main.gd: configura InputMap antes de cargar hijos, Escape y captura mediante clic.
-- player.gd: CharacterBody3D, cápsula radio 0.3 m / altura 1.8 m; caminar 1.6 m/s, correr 4.5 m/s; aceleración 16 m/s² y gravedad 22 m/s²; movimiento relativo al yaw real de la cámara; rotación suave del visual, frenada al liberar ratón, liberación al perder foco.
-- orbit_camera.gd: rig independiente de rotación del modelo, anclaje suavizado con exponencial independiente del framerate; sensibilidad 0.0025 rad/píxel, pitch entre -0.85 y 0.38 rad; brazo inicial 3.2 m, zoom suavizado entre 1.8 y 6 m, rueda con captura activa; R restablece distancia y pitch y orienta detrás del cuerpo. SpringArm con barrido esférico radio 0.22 m y margen 0.22 m, máscara capa 1, jugador excluido. Anclaje de torso a 1.30 m y pitch inicial -0.10 rad. Camera3D FOV 70°, near 0.12, far 150.
-- humanoid.gd: instancia el GLB Rivermont v5, obtiene AnimationPlayer/Skeleton3D, mezcla idle/walk/run durante 0.18 s y ajusta speed_scale a los pasos de autoría (1.1/3.5 m/s). Frente -Z ya preparado en el GLB; no se añade giro extra. El estado deriva de velocidad efectiva: idle ≤0.15, walk ≤2.5, run >2.5 m/s. NPC con variante de materiales independiente, mismo rig y sólo reposo.
-- neighborhood.gd: 8 conjuntos de fachadas, sólidos arquitectónicos, carretera principal y ramal visual, aceras de desnivel mínimo, jardines y límites físicos visibles. Composición editable por funciones y posiciones, sin generador infinito.
-- geometry.gd: caché de materiales por color para pavimento y señalización; ya no crea mallas primitivas. rivermont_assets.gd: caché de PackedScene GLB, instancias y colisiones BoxShape separadas de los visuales. Todas las mallas visibles se exportan desde Blender.
-- hud.gd: controles, estado de ratón y FPS alternables F3. Escala con canvas_items.
+| Nodo | Responsabilidad |
+|---|---|
+| UrbanLife | scripts/main.gd registra entradas físicas y captura, aplica la vista de Lu e instrumenta sólo con ?qa=1 |
+| BarrioBrisa | scenes/world/neighborhood.tscn instancia street.glb. scripts/neighborhood.gd configura alfa, repite objetos y define cajas mediante scripts/rivermont_assets.gd |
+| Player | scenes/player/player.tscn, CharacterBody3D capa 2 sobre 1, cápsula de radio 0,30 m y altura 1,80 m, snap de 0,35 m |
+| Visual | scripts/humanoid.gd instancia el modelo, resuelve Skeleton3D y AnimationPlayer, aplica filtro y pistas de apoyo |
+| CameraRig | scenes/camera/orbit_camera.tscn y scripts/orbit_camera.gd. Seguimiento global con SpringArm3D, esfera de 0,22 m, margen de 0,22 m sobre capa 1 |
+| HUD | scripts/hud.gd, CanvasLayer con ventana de 120 tiempos, refresco del panel cada 300 ms y sesiones locales |
 
-## Rendimiento y límites
+## Contrato de personaje
 
-Un sol con sombras hasta 65 m, iluminación ambiente, sin GI, SSAO ni efectos costosos. MSAA 2×; sin transparencias en escaparates, con paneles opacos, reflejos geométricos y exposición en relieve. Modelado modular de baja complejidad sin imágenes grandes. Los GLB agrupan mallas por material y se reutilizan como PackedScene. Edificios de 5 592 a 13 212 triángulos y 11–12 superficies; mensajero v5: 65 010 triángulos, 22 huesos. Dos instancias del personaje; se conservó su geometría aprobada sin decimarla. El bloque unitario se escala para pavimentos y señalización. Todavía no hay LOD ni MultiMesh. La optimización adicional depende del perfil real: no asumir 60 FPS por usar pocos polígonos.
+Se usa el nodo Visual como configuración serializada en la escena. Para un solo modelo evita otro registro de recursos. Se exponen character_id, display_name, model_scene (PackedScene), model_scale, facing_degrees, clip_names, support_mm, walk_stride y run_stride. Lu usa escala 1 y giro de 180° para mirar a −Z. El adaptador espera una malla principal, un esqueleto y un reproductor. Otro rig requeriría comprobar esas condiciones, calibrar el contacto y verificar que no comparte pistas incompatibles. No existe selector.
 
-Sólo escritorio con teclado y ratón. Sin mando, móvil, salto ni escaleras. La vía secundaria es una referencia visual y termina en fachadas; no representa otro distrito. La cámara puede acercarse al personaje junto a obstáculos; validar comodidad a mano. No hay interfaz de sensibilidad en esta PoC.
+player.gd limita la entrada a longitud uno y la rota según la cámara. Marcha 1,6 m/s, carrera 4,5 m/s, aceleración 18 y frenada 29 m/s². La velocidad horizontal real tras move_and_slide alimenta la cadencia y evita andar contra una pared. Giro máximo 16 rad/s. Clips parado, andar y correr en bucle, 20 muestras verticales por ciclo, zancadas de 1,65 y 2,42 m. Transición de 110 ms o 130 ms entre locomociones con transferencia de fase. Histéresis a 2,12 y 2,48 m/s.
 
-## Construcción reproducible
+La vista inicial parte de yaw −1,32, pitch −0,035 rad, FOV 61° y distancia de 3,2 m. R sigue la orientación actual y recupera pitch −0,10 y distancia. Zoom de 1,8 a 6 m, inclinación limitada a [−0,85, 0,38]. Liberar el ratón suspende el desplazamiento manual.
 
-tools/ usa Godot vía parámetro o GODOT_PATH. Validate detecta errores en logs además del código de salida; exporta sólo si pasan las pruebas. Web preset sin extensión/hilos/PWA; el servidor TCP local envía MIME application/wasm y no exige aislamiento COOP/COEP. Usa loopback y cierra conexiones. ZIP creado con API .NET, index.html verificado en raíz. Las pruebas opcionales de navegador requieren Playwright instalado aparte; no es dependencia del juego.
+## Empaquetado y medición
 
+El preset Web selecciona la escena y explícitamente el script de colisiones para incluir la dependencia indirecta. La exportación comprueba el listado del PCK y añade avisos externos. Visibilidad y sólidos son independientes. Los edificios y extremos se aproximan con cajas, con horizonte sólo visual. Para otro distrito se puede instanciar otra escena de mundo sin alterar Player.
 
-## Instrumentación de QA web
-
-La URL ?qa=1 habilita únicamente una lectura local de FPS, posición, estado de animación, órbita y visibilidad del contador en window.urbanLifeQA, cada 250 ms mediante JavaScriptBridge. Por defecto está desactivada. No envía datos ni requiere servicios. tests/browser-smoke.cjs utiliza esta lectura y eventos reales de navegador; guarda JSON y capturas en builds/qa. Los FPS se leen del motor y no se infieren del ritmo de requestAnimationFrame.
-
-## Fuente gráfica unificada
-
-La fuente de autoría del entorno es el kit Blender local Rivermont y sus materiales; tools/build_rivermont.py genera la biblioteca y un catálogo .blend editable, sin sobrescribir ninguna entrega anterior. tools/Build-Rivermont.ps1 acepta -Blender o BLENDER_PATH y usa como alternativa el Blender portátil ya presente en Rivermont/.tools. No es necesario instalar Blender para jugar o exportar los GLB existentes. El código de generación requiere el archivo nativo original; el catálogo derivado por sí solo sirve para editar los recursos exportados. Rivermont/.gdignore y art/rivermont/.gdignore excluyen originales y herramientas del importador y del PCK.
-
-Cada exportación copia las licencias y procedencia MakeHuman al directorio web licenses/makehuman. La base anatómica CC0 no se usa para objetos urbanos. No se han incorporado recursos nuevos de Internet.
+F8 conserva un tiempo por fotograma y suma desplazamiento horizontal de física. Al cerrar ordena los tiempos, informa P50, P95, P99 por rango, máximo, pausas, distancia y contadores de render del último instante. Un cero no disponible figura como N/D. F9 usa descarga o portapapeles. Sin envío de datos. El modo explícito --bench o ?bench=1 sustituye temporalmente la entrada por un recorrido de prueba.
