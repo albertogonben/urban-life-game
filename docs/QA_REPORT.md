@@ -1,3 +1,20 @@
+# Informe QA vigente · PoC V0.0.2
+
+Validación del 18/12/2026 en feature/poc-v0.0.2-artistic-improvements. La sección actual sustituye las cifras anteriores para el contenido V0.0.2; el resto se conserva como historial.
+
+- Generación Blender 4.5.9 LTS: 19 recursos y catálogo editable; personaje v5 idéntico por SHA-256.
+- Godot 4.8: importación correcta; Validate.ps1 y Export-Web.ps1 completados. **36 comprobaciones de física, 0 fallos**: movimiento, animación esquelética real, suelo, edificio, farmacia, mercado, tronco, coche, banco, farola, terraza, pizarra y límites; retracción, recuperación, zoom mínimo/máximo, conservación del zoom ante obstáculo, reset y clamps. Estas pruebas son headless, sin valoración gráfica.
+- **Google Chrome 159.0.8154.112 con ventana: 16/16 comprobaciones**, 0 errores y 0 avisos: carga WebGL, v5, pointer lock, rueda y ambos límites, ausencia de scroll con captura, R, F3, WASD, Shift, giro real, Escape y recaptura. Prueba opcional tests/browser-smoke.cjs; ningún otro navegador ejecutado.
+- FPS finales del motor: 60/60/60 (mínimo/media/máximo), 30 muestras a intervalos de 500 ms tras calentamiento y recorrido, fecha 2026-12-18T13:05:36.722Z. Canvas 1280×720, ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 (0x00001F82) Direct3D11 vs_5_0 ps_5_0, D3D11). Medición breve en reposo tras explorar; no certifica estabilidad de toda la ciudad ni otros equipos. Pasada previa: 57/59.8/60.
+- Se inspeccionaron seis capturas reales finales: inicial, calle, comercio, vista elevada y ambos extremos de zoom. Una pasada de refinamiento corrige losas demasiado claras. Evidencias conservadas en [art/validation/poc-v0.0.2](art/validation/poc-v0.0.2/01-initial.png), con JSON y resultado de integración.
+- Web 35 172 992 bytes; ZIP 12 366 086 bytes. Empaquetado con Windows PowerShell 5.1 correcto, index.html en raíz y licencias incluidas. SHA-256: 48f802152100f4d3c69d0446c41677e94e338fb7fc59dca5eb65d29ccfc5e1ba. Logs en builds/qa/.
+
+Incidencias iniciales resueltas: permisos de guardado seguro del motor (repetición autorizada sin cambiar seguridad); ensayo de rueda que enviaba un solo paso enorme (se reemplaza por pasos individuales). Puerto 8060 ya servido: se reutiliza el servidor existente. Limitaciones: sin medición prolongada/memoria/frame times, sin ensayo nativo gráfico adicional ni iframe itch.io; faltan recorrido manual completo, pérdida de foco web y aceptación artística/ergonómica del propietario. Consulte [changelog](POC_V0.0.2_CHANGELOG.md) para diagnóstico, decisiones y comparativa. No hay push, merge ni publicación.
+
+---
+
+## Historial previo a V0.0.2
+
 # Informe QA · PoC 0.0.1
 
 Estado: implementación PoC completada, validaciones de motor y Chrome aprobadas; validación del propietario pendiente. Alcance actual de navegador: exclusivamente Google Chrome por indicación del propietario.

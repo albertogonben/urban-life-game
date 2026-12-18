@@ -48,3 +48,11 @@ Rivermont/ajustar_personaje_v4.py parte del archivo nativo v3 y de sus mismos la
 Se utiliza assets/characters/rivermont/mensajero_v5.glb, SHA-256 99c78061ea1bdf8695ce5f8f74da0f18a214cf723588a6fa357ce4c496f796e1, idéntico a la entrega v5 del propietario. El NPC comparte el recurso y cambia sólo materiales en memoria. Se conservan las licencias y procedencia de la entrega en assets/characters/rivermont/licenses, y la exportación las copia a builds/web/licenses/makehuman. El ZIP también las contiene.
 
 La biblioteca de objetos y edificios procede de Rivermont/entrega/Rivermont_inicio.blend; se reutilizan arquitectura modular, banco y materiales del kit original y se modelan el resto de accesorios en el mismo generador Blender. No se usa MakeHuman para objetos urbanos. Los GLB generados son recursos de autoría local; no se les atribuye automáticamente CC0 ni la licencia del software Blender. La herramienta existente es Blender 4.5.9 LTS; el juego no depende de ella en ejecución.
+
+## Revisión V0.0.2 · 18/12/2026
+
+No se incorpora ningún paquete externo ni se realiza compra. Se revisó la documentación oficial de Quaternius: https://quaternius.com/faq.html indica que cada kit puede usar CC0 o QAL; no se presupone que todo su catálogo sea CC0. Simple Nature (https://quaternius.com/packs/simplenature.html) declara CC0. Se descarta incorporarlo para conservar la fuente activa Rivermont y su coherencia. Esta investigación no concede licencias a material ajeno al paquete concreto.
+
+Recursos nuevos de autoría local: paving.glb, tree_1.glb, tree_2.glb, terrace.glb, shop_board.glb, drain.glb, skyline.glb; se sustituyen las cuatro building_*.glb con tipologías propias utilizando los materiales del kit original. Fuente reproducible tools/build_rivermont.py; catálogo art/rivermont/Rivermont_biblioteca.blend; salida assets/environment/rivermont/. No se alteran entregas originales. Origen, autoría y permisos siguen los del kit local del propietario, sin atribución externa nueva. Personaje y NPC conservan v5 y los avisos MakeHuman.
+
+Referencias de documentación suministradas por el propietario: docs/art/references/poc-v0.0.1-current-01.webp y current-02.webp, capturas anteriores; poc-v0.0.2-target.png, concepto IA aprobado. Sólo referencia documental, excluida del exportado; no se declara licencia adicional ni autoría de terceros no verificada.

@@ -1,6 +1,6 @@
 # Instrucciones permanentes
 
-- Producto: Urban Life Game; PoC 0.0.1 de exploración urbana para todos los públicos. Presupuesto adicional: cero euros.
+- Producto: Urban Life Game; PoC 0.0.2 de exploración urbana para todos los públicos. Presupuesto adicional: cero euros.
 - Godot 4.8, GDScript, Compatibility, exportación web sin hilos. Mantener compatibilidad con Windows PowerShell 5.1 en tools/.
 - No ampliar la PoC con misiones, economía, experiencia, profesiones, inventario, compras, guardado, selección, personalización, salud, interiores, conducción, tráfico, peatones autónomos, ciclo día/noche, multijugador, backend o cloud.
 - Movimiento en scripts/player.gd; cámara en scripts/orbit_camera.gd; presentación GLB y AnimationPlayer en scripts/humanoid.gd; mundo en scripts/neighborhood.gd; instancias GLB y colisiones en scripts/rivermont_assets.gd; materiales compartidos en scripts/geometry.gd; UI en scripts/hud.gd. Conservar escenas y metadatos .uid.

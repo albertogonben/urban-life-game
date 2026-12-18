@@ -1,4 +1,4 @@
-# Especificación PoC 0.0.1
+# Especificación PoC 0.0.2
 
 | ID | Criterio observable | Implementación / comprobación |
 |---|---|---|
@@ -15,3 +15,7 @@
 Aceptación técnica: importación sin errores, pruebas de movimiento y colisión aprobadas, exportación completa, HTTP local y ZIP verificables. Validación gráfica: navegador real, carga WebGL, ratón, Escape/recaptura, caminar/correr, interfaz. Objetivos orientativos 1280×720, 60 FPS deseados y mínimo 30 estables; preferiblemente <50 MB. No se declaran logrados sin medición.
 
 Fuera de alcance: todas las mecánicas de MVP, interiores, sistemas de progresión o persistencia, servicios y futuras versiones. La valoración estética, ergonomía y sensación de juego pertenece al propietario.
+
+## Ampliación visual VIS-01 a VIS-18
+
+Cámara próxima, rueda entre 1.8 y 6 m, R para restablecer y SpringArm esférico; se conserva WASD/Shift/Escape/clic/F3. Cuatro tipologías y comercios decorativos, tres árboles, losas, registro de carretera, terraza, pizarra y skyline. Mismo mapa, un NPC en reposo y dos vehículos estáticos. Luz diurna cálida única; HUD compacto V0.0.2. Todos los modelos visibles proceden de Blender → GLB. No se implementan sistemas del MVP. Evidencias y límites en QA_REPORT.md y POC_V0.0.2_CHANGELOG.md.

@@ -9,3 +9,5 @@ GTA sólo orienta perspectiva, exploración y libertad; no temática ni identida
 Posterior a V1: conducción, apariencia, ropa, profesiones que agrupen misiones, distritos adicionales, peatones autónomos y tráfico. No anticiparlos.
 
 Pendiente: nombre definitivo, balance de recompensas, condiciones exactas de desbloqueo, catálogo de misiones y extensión final del MVP. Barrio Brisa y nombres comerciales ficticios son una propuesta artística de la PoC sujeta a validación.
+
+La PoC V0.0.2 sólo refina la presentación y la exploración existente; las decisiones funcionales futuras de este documento se conservan. Aprobación artística del propietario pendiente.

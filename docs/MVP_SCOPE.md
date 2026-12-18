@@ -11,3 +11,5 @@ El alcance definitivo se validará después de la PoC.
 - Múltiples partidas independientes, interfaz básica y publicación web.
 
 Estos sistemas no están implementados en la PoC. No incorporar todavía conducción, ropa, profesiones, tráfico ni peatones autónomos. Antes del MVP validar el rendimiento web, el arte y la comodidad del control con el propietario.
+
+La PoC V0.0.2 sólo refina la presentación y la exploración existente; las decisiones funcionales futuras de este documento se conservan. Aprobación artística del propietario pendiente.

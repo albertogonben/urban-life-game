@@ -1,0 +1,124 @@
+{
+  "date": "2026-12-18T13:05:36.722Z",
+  "channel": "chrome",
+  "browser": "159.0.8154.112",
+  "headed": true,
+  "viewport": [
+    1280,
+    720
+  ],
+  "gl": {
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 (0x00001F82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "canvas": [
+      1280,
+      720
+    ]
+  },
+  "checks": [
+    {
+      "name": "WebGL 2 scene loaded and idle",
+      "passed": true
+    },
+    {
+      "name": "Imported Rivermont animation playing",
+      "passed": true
+    },
+    {
+      "name": "Click captures pointer",
+      "passed": true
+    },
+    {
+      "name": "Wheel zoom minimum",
+      "passed": true
+    },
+    {
+      "name": "Wheel zoom maximum",
+      "passed": true
+    },
+    {
+      "name": "Focused wheel does not scroll page",
+      "passed": true
+    },
+    {
+      "name": "R restores camera",
+      "passed": true
+    },
+    {
+      "name": "F3 enables FPS HUD",
+      "passed": true
+    },
+    {
+      "name": "W walks forward and animates",
+      "passed": true
+    },
+    {
+      "name": "Shift runs and animates",
+      "passed": true
+    },
+    {
+      "name": "Mouse rotates camera",
+      "passed": true
+    },
+    {
+      "name": "Escape releases pointer",
+      "passed": true
+    },
+    {
+      "name": "Released pointer suspends movement",
+      "passed": true
+    },
+    {
+      "name": "Click recaptures pointer",
+      "passed": true
+    },
+    {
+      "name": "F3 hides FPS HUD",
+      "passed": true
+    },
+    {
+      "name": "No browser/runtime errors",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "warnings": [],
+  "engineFps": {
+    "sampling": "30 samples every 500 ms after warmup; stationary after short walk/run; no long endurance test",
+    "min": 60,
+    "max": 60,
+    "mean": 60,
+    "samples": [
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60
+    ]
+  }
+}
