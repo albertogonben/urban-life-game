@@ -11,3 +11,5 @@
 - Actualizar documentación cuando cambien controles, arquitectura, alcance, licencias, limitaciones o herramientas. No versionar .godot/, builds/, credenciales ni temporales. No modificar proyectos vecinos ni test-godot.
 
 - Fuente visual activa: Rivermont v5 para humanoides y kit Blender Rivermont para objetos. Todos los modelos visibles siguen Blender → GLB → Godot, incluidos los bloques de pavimento. Mantener el personaje aprobado sin reexportarlo o alterar su cara durante cambios de entorno. Generador de entorno: tools/build_rivermont.py; salida nativa en art/rivermont/. No sobrescribir las entregas originales de Rivermont/. Conservar sus .gdignore y copias legales; incluir avisos MakeHuman en la exportación web.
+
+- Validaciones en navegador: usar exclusivamente Google Chrome hasta nueva indicacion expresa del propietario. No ejecutar pruebas en Firefox, Edge, Chromium independiente u otros navegadores para ahorrar tiempo y recursos. Las pruebas de motor y fisica siguen permitidas cuando correspondan al cambio.

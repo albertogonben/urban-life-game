@@ -1,6 +1,6 @@
 # Informe QA · PoC 0.0.1
 
-Estado: implementación PoC completada, validaciones de motor y Chrome aprobadas; validación del propietario y matriz completa de navegadores pendientes.
+Estado: implementación PoC completada, validaciones de motor y Chrome aprobadas; validación del propietario pendiente. Alcance actual de navegador: exclusivamente Google Chrome por indicación del propietario.
 
 Entorno: Windows, Godot 4.8.stable.official.6b1d9928d; plantillas 4.8.stable instaladas. Rama feature/poc-v0.0.1; base e50e29f. Referencia 1280×720. Presupuesto adicional cero.
 
@@ -108,3 +108,7 @@ Esta sección sustituye las cifras de la PoC anterior para el nuevo contenido; c
 - Identidad del personaje original y copia integrada: SHA-256 99c78061ea1bdf8695ce5f8f74da0f18a214cf723588a6fa357ce4c496f796e1 en ambos. Los archivos originales de Rivermont no se han sobrescrito.
 - Fuente editable del entorno: art/rivermont/Rivermont_biblioteca.blend; generador tools/build_rivermont.py. 12 recursos GLB. Cada edificio: 17 460 triángulos/10 materiales; personaje: 65 010 triángulos/22 huesos. Se priorizó conservar el recurso aprobado; siguen pendientes LOD y medición prolongada si el perfil futuro los necesita.
 - Persisten pendientes Firefox, Edge, iframe real de itch.io y validación subjetiva del propietario. No se publica ni se hace push. No se añade ninguna funcionalidad ajena a la PoC. Coste adicional cero.
+
+## Alcance de validacion actualizado por el propietario
+
+Desde el 18/12/2026, validar en navegador exclusivamente con Google Chrome para ahorrar tiempo y recursos, hasta nueva indicacion expresa. Firefox, Edge y otros navegadores quedan fuera del alcance temporal; las menciones anteriores se conservan como historial y no obligan a ejecutarlos. Se mantienen las comprobaciones pertinentes de Godot, fisica, exportacion y empaquetado. Esta actualizacion documental no ha ejecutado nuevas pruebas.

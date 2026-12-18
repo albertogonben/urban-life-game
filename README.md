@@ -24,7 +24,7 @@ WASD: movimiento relativo a cámara; Shift: correr; ratón: mirar; Escape: liber
 .\tools\Serve-Web.ps1 -Port 8060
 ~~~
 
-Abrir http://127.0.0.1:8060/ con Chrome, Edge o Firefox con WebGL 2 habilitado; hacer clic en el juego. No abrir index.html con file://. Ctrl+C detiene el servidor. El servidor escucha sólo en loopback y no requiere administrador. Puede pasarse -Godot a Run/Validate/Export-Web en lugar de la variable de entorno.
+Abrir http://127.0.0.1:8060/ con Google Chrome con WebGL 2 habilitado; hacer clic en el juego. No abrir index.html con file://. Ctrl+C detiene el servidor. El servidor escucha sólo en loopback y no requiere administrador. Puede pasarse -Godot a Run/Validate/Export-Web en lugar de la variable de entorno.
 
 Exportación: builds/web/index.html y archivos adyacentes. Paquete: builds/urban-life-game-poc-0.0.1-web.zip. Logs: builds/qa/. Los builds no se versionan.
 
@@ -49,7 +49,7 @@ $env:BROWSER_CHANNEL = "chrome"
 node .\tests\browser-smoke.cjs
 ~~~
 
-Se abre Chrome, se ejecutan entradas reales y se escriben capturas y mediciones de FPS en builds/qa/. Mantener la ventana visible durante la medición. Resultado actual con Rivermont en el equipo de prueba: 27 ensayos de integración y 12 de Chrome aprobados; 60 FPS en la muestra breve. Firefox y Edge siguen pendientes; consulte el informe de QA para las condiciones y límites.
+Se abre Chrome, se ejecutan entradas reales y se escriben capturas y mediciones de FPS en builds/qa/. Mantener la ventana visible durante la medición. Resultado actual con Rivermont en el equipo de prueba: 27 ensayos de integración y 12 de Chrome aprobados; 60 FPS en la muestra breve. Por indicación del propietario, las validaciones en navegador se limitan temporalmente a Google Chrome; consulte el informe de QA para las condiciones y límites.
 
 ## Actualización Rivermont
 
