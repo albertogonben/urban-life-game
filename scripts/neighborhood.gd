@@ -14,12 +14,14 @@ func _ready() -> void:
  for side in [-1,1]:
   # Ground-level pedestrian surface avoids a curb step trapping the capsule.
   RivermontAssets.block(self,Vector3(side*7,0.005,0),Vector3(5,0.06,76),Color("9b998e"),true)
+  for z in range(-36,37,4):
+   RivermontAssets.instance("paving",self,Vector3(side*7,0.012,z))
   for z in range(-36,38,2):
    RivermontAssets.block(self,Vector3(side*4.65,0.055,z),Vector3(0.26,0.11,1.85),CREAM)
   for i in range(4):
    _building(Vector3(side*15.3,0,24-i*15),side,i)
   for z in [-32,-8,8,30]:
-   _tree(Vector3(side*8.15,0.04,z))
+   _tree(Vector3(side*8.15,0.04,z),posmod(z/2,3))
   for z in [-27,2,23]:
    _lamp(Vector3(side*5.25,0.04,z))
   _bench(Vector3(side*7.5,0.04,15),side)
@@ -38,6 +40,16 @@ func _ready() -> void:
   RivermontAssets.block(self,Vector3(x,0.7,35),Vector3(2.8,0.3,1.8),Color("688660"),true)
  _car(Vector3(-3.1,0,3),Color("d99054"))
  _car(Vector3(3.1,0,-29),TEAL)
+ for at in [Vector3(-2,0.025,10),Vector3(2,0.025,-8)]:
+  RivermontAssets.instance("drain",self,at)
+ for z in [25,29]:
+  RivermontAssets.instance("terrace",self,Vector3(-8.1,0.04,z))
+  RivermontAssets.collider(self,Vector3(-8.1,0.56,z),Vector3(2.2,1.05,1))
+ RivermontAssets.instance("shop_board",self,Vector3(-6.5,0.04,21))
+ RivermontAssets.collider(self,Vector3(-6.5,0.69,21),Vector3(0.7,1.3,0.2))
+ for side in [-1,1]:
+  var skyline := RivermontAssets.instance("skyline",self)
+  skyline.rotation.y = PI if side > 0 else 0.0
  var npc := preload("res://scenes/npc/resident.tscn").instantiate()
  npc.position = Vector3(-6,0.05,11)
  npc.rotation.y = -0.6
@@ -56,7 +68,7 @@ func _lighting() -> void:
  env.background_mode = Environment.BG_SKY
  var sky := Sky.new()
  var atmosphere := ProceduralSkyMaterial.new()
- atmosphere.sky_top_color = Color("70a9c5")
+ atmosphere.sky_top_color = Color("76adcd")
  atmosphere.sky_horizon_color = Color("c4d9d4")
  atmosphere.ground_horizon_color = Color("c4d9d4")
  atmosphere.ground_bottom_color = Color("91a99a")
@@ -64,14 +76,14 @@ func _lighting() -> void:
  env.sky = sky
  env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color = Color("cedde0")
- env.ambient_light_energy = 0.32
+ env.ambient_light_energy = 0.38
  env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
  environment.environment = env
  add_child(environment)
  var sun := DirectionalLight3D.new()
- sun.rotation_degrees = Vector3(-52,-32,0)
+ sun.rotation_degrees = Vector3(-43,-32,0)
  sun.light_color = Color("fff0d6")
- sun.light_energy = 0.85
+ sun.light_energy = 0.9
  sun.shadow_enabled = true
  sun.directional_shadow_max_distance = 65.0
  add_child(sun)
@@ -83,13 +95,22 @@ func _building(at: Vector3, side: int, index: int) -> void:
  base.rotation.y = -PI/2.0 if side > 0 else PI/2.0
  add_child(base)
  RivermontAssets.instance("building_%d" % index,base)
- RivermontAssets.collider(base,Vector3(0,4.7,0),Vector3(11,9.4,10))
- var names := ["MERCADO BRISA","ESTUDIO LIMA","CAFÉ RIVERMONT","LIBRERÍA NUBE"]
+ var widths := [11.0,9.0,11.0,10.0]
+ var heights := [12.1,9.45,8.4,13.2]
+ RivermontAssets.collider(base,Vector3(0,heights[index]/2,0),Vector3(widths[index],heights[index],10))
+ # Projecting facade details are solid for the spring arm as well as the player.
+ RivermontAssets.collider(base,Vector3(0,3.02,5.26),Vector3(widths[index]-0.4,0.66,0.22))
+ if index in [0,2]:
+  RivermontAssets.collider(base,Vector3(0,2.64,5.65),Vector3(widths[index]-0.5,0.35,1.3))
+ if index in [0,3]:
+  for y in ([3.94,6.59,9.24] if index == 0 else [6.59]):
+   RivermontAssets.collider(base,Vector3(0,y,5.48),Vector3(widths[index]-1,0.2,0.95))
+ var names := ["CAFÉ RIVERMONT","FARMACIA BRISA","MERCADO BRISA","LIBRERÍA NUBE"]
  var label := Label3D.new()
- label.text = names[(index+(1 if side>0 else 0))%4]
+ label.text = names[index]
  label.font_size = 64
  label.pixel_size = 0.0058
- label.position = Vector3(0,3.02,5.62)
+ label.position = Vector3(0,3.02,5.40)
  label.modulate = Color("eee2c9")
  label.outline_size = 0
  base.add_child(label)
@@ -97,9 +118,10 @@ func _building(at: Vector3, side: int, index: int) -> void:
   RivermontAssets.instance("planter",base,Vector3(x,0,5.85))
   RivermontAssets.collider(base,Vector3(x,0.38,5.85),Vector3(0.7,0.76,0.7))
 
-func _tree(at: Vector3) -> void:
- RivermontAssets.instance("tree",self,at)
+func _tree(at: Vector3, variant: int = 0) -> void:
+ RivermontAssets.instance("tree" if variant == 0 else "tree_%d" % variant,self,at)
  RivermontAssets.collider(self,at+Vector3(0,1.2,0),Vector3(0.34,2.4,0.34))
+ RivermontAssets.collider(self,at+Vector3(0,0.06,0),Vector3(1.5,0.12,1.5))
 
 func _lamp(at: Vector3) -> void:
  RivermontAssets.instance("lamp",self,at)

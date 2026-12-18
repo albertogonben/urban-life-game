@@ -1,7 +1,7 @@
 extends Node3D
 
 func _enter_tree() -> void:
- for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3]]:
+ for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3],["reset_camera",KEY_R]]:
   if not InputMap.has_action(binding[0]):
    InputMap.add_action(binding[0])
    var key := InputEventKey.new()
@@ -22,6 +22,8 @@ var qa_timer := 0.0
 func _ready() -> void:
  if OS.has_feature("web"):
   web_qa_enabled = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('qa') === '1'"))
+  # Cancel browser scrolling only while this canvas owns pointer lock.
+  JavaScriptBridge.eval("document.getElementById('canvas').addEventListener('wheel', function(e) { if(document.pointerLockElement === e.currentTarget) e.preventDefault(); }, {passive:false});")
 
 func _process(delta: float) -> void:
  if not web_qa_enabled:
@@ -31,5 +33,5 @@ func _process(delta: float) -> void:
   return
  qa_timer = 0.0
  var player := $Player
- var stats := {"fps":Engine.get_frames_per_second(),"x":player.position.x,"y":player.position.y,"z":player.position.z,"animation":player.visual.animation_state(),"clip":String(player.visual.animator.current_animation),"bones":player.visual.skeleton.get_bone_count(),"yaw":player.rig.rotation.y,"pitch":player.rig.arm.rotation.x,"arm":player.rig.arm.get_hit_length(),"fps_visible":$HUD.fps.visible}
+ var stats := {"fps":Engine.get_frames_per_second(),"x":player.position.x,"y":player.position.y,"z":player.position.z,"animation":player.visual.animation_state(),"clip":String(player.visual.animator.current_animation),"bones":player.visual.skeleton.get_bone_count(),"yaw":player.rig.rotation.y,"pitch":player.rig.arm.rotation.x,"arm":player.rig.arm.get_hit_length(),"zoom":player.rig.desired_distance,"fps_visible":$HUD.fps.visible}
  JavaScriptBridge.eval("window.urbanLifeQA = " + JSON.stringify(stats))

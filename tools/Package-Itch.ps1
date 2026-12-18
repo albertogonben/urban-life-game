@@ -4,7 +4,7 @@ $webDir = [IO.Path]::GetFullPath((Join-Path $ProjectRoot 'builds/web'))
 if (!(Test-Path -LiteralPath (Join-Path $webDir 'index.html'))) { throw 'Exporte primero con Export-Web.ps1' }
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = Join-Path $ProjectRoot 'builds/urban-life-game-poc-0.0.1-web.zip'
+$zip = Join-Path $ProjectRoot 'builds/urban-life-game-poc-0.0.2-web.zip'
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
 $archive = [IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
 try {

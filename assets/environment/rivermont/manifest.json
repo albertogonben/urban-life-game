@@ -4,23 +4,58 @@
   "assets": [
     {
       "name": "building_0",
-      "triangles": 17460,
-      "materials": 10
+      "triangles": 13212,
+      "materials": 12
     },
     {
       "name": "building_1",
-      "triangles": 17460,
-      "materials": 10
+      "triangles": 8988,
+      "materials": 11
     },
     {
       "name": "building_2",
-      "triangles": 17460,
-      "materials": 10
+      "triangles": 5592,
+      "materials": 11
     },
     {
       "name": "building_3",
-      "triangles": 17460,
-      "materials": 10
+      "triangles": 7368,
+      "materials": 12
+    },
+    {
+      "name": "paving",
+      "triangles": 480,
+      "materials": 2
+    },
+    {
+      "name": "tree_1",
+      "triangles": 260,
+      "materials": 4
+    },
+    {
+      "name": "tree_2",
+      "triangles": 740,
+      "materials": 5
+    },
+    {
+      "name": "terrace",
+      "triangles": 616,
+      "materials": 2
+    },
+    {
+      "name": "shop_board",
+      "triangles": 252,
+      "materials": 3
+    },
+    {
+      "name": "drain",
+      "triangles": 120,
+      "materials": 2
+    },
+    {
+      "name": "skyline",
+      "triangles": 1344,
+      "materials": 4
     },
     {
       "name": "unit_block",

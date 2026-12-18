@@ -50,7 +50,7 @@ func run() -> void:
   if mesh.mesh is PrimitiveMesh:
    imported_only = false
  check(imported_only,"All 3D meshes imported from Blender; no runtime primitive meshes")
- check(RivermontAssets.cache.size() == 12,"Complete Rivermont environment library instanced")
+ check(RivermontAssets.cache.size() == 19,"Complete Rivermont environment library instanced")
  check(player.visual.animation_state() == "idle","Idle animation")
  check(player.visual.skeleton.get_bone_count() == 22,"Rivermont v5 skeleton: 22 bones")
  for state in ["idle","walk","run"]:
@@ -83,6 +83,10 @@ func run() -> void:
  await obstacle(Vector3(5.5,0.2,15),Vector2.RIGHT,0,7.1,"Bench collision")
  await obstacle(Vector3(2,0.2,23),Vector2.RIGHT,0,4.9,"Streetlamp collision")
  await obstacle(Vector3(0,0.2,37),Vector2.DOWN,2,39.6,"Boundary collision")
+ await obstacle(Vector3(8,0.2,9),Vector2.RIGHT,0,10.05,"Pharmacy facade collision")
+ await obstacle(Vector3(8,0.2,-6),Vector2.RIGHT,0,10.05,"Market facade collision")
+ await obstacle(Vector3(-11,0.2,25),Vector2.RIGHT,0,-9.4,"Terrace collision")
+ await obstacle(Vector3(-8,0.2,21),Vector2.RIGHT,0,-7.1,"Shop board collision")
  # Facing away from the building, the arm behind the player hits its facade.
  await reset_player(Vector3(9.4,0.2,24))
  player.rig.yaw = PI/2
@@ -90,7 +94,23 @@ func run() -> void:
  check(player.rig.arm.get_hit_length() < 2.0,"Camera spring arm retracts at facade")
  await reset_player(Vector3(0,0.2,12))
  await frames(80)
- check(player.rig.arm.get_hit_length() > 5.0,"Camera recovers in open street")
+ check(absf(player.rig.arm.get_hit_length()-player.rig.DEFAULT_DISTANCE)<0.05,"Camera recovers desired distance in open street")
+ player.rig.zoom(-100.0)
+ await frames(60)
+ check(is_equal_approx(player.rig.desired_distance,1.8) and absf(player.rig.arm.get_hit_length()-1.8)<0.05,"Zoom minimum and smooth convergence")
+ player.rig.zoom(100.0)
+ await frames(60)
+ check(is_equal_approx(player.rig.desired_distance,6.0) and player.rig.arm.get_hit_length()>5.9,"Zoom maximum and convergence")
+ await reset_player(Vector3(9.4,0.2,24))
+ player.rig.yaw = PI/2
+ await frames(80)
+ check(player.rig.arm.get_hit_length()<2.0 and is_equal_approx(player.rig.desired_distance,6.0),"Obstacle preserves requested zoom")
+ await reset_player(Vector3(0,0.2,12))
+ await frames(80)
+ check(player.rig.arm.get_hit_length()>5.9,"Full zoom recovers after obstacle")
+ player.rig.reset_view()
+ await frames(80)
+ check(is_equal_approx(player.rig.desired_distance,player.rig.DEFAULT_DISTANCE) and absf(player.rig.arm.rotation.x-player.rig.DEFAULT_PITCH)<0.01,"Reset restores distance and pitch")
  # Headless cannot capture the mouse; test look mathematics directly.
  var mouse := InputEventMouseMotion.new()
  Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

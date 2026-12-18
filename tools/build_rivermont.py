@@ -2,7 +2,7 @@
 Does not modify the source character, starter blend or previous deliveries.
 Run with Blender 4.5+ via tools/Build-Rivermont.ps1.
 """
-import bpy, math, json, shutil, hashlib
+import bpy, math, json, hashlib
 from pathlib import Path
 from mathutils import Vector, Matrix
 
@@ -17,7 +17,6 @@ bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
 source_scene = bpy.data.scenes['01_Mercado_ensamblado']
 bpy.context.window.scene = source_scene
 bpy.context.view_layer.update()
-building_source = list(bpy.data.collections['MERCADO | modulos ensamblados'].objects)
 props_source = list(bpy.data.collections['ATREZO | interior y calle'].objects)
 # New export scene prevents cameras, interiors, rigs and studio data leaking into props.
 scene = bpy.data.scenes.new('Rivermont | biblioteca del juego')
@@ -94,25 +93,109 @@ def export(name):
     duplicate.location=((len(report['assets'])-1)%5*15, (len(report['assets'])-1)//5*15, 0)
     clear()
 
-# Original modular architecture: evaluated meshes keep bevels and metric detail.
-bpy.context.window.scene=source_scene
-depsgraph=bpy.context.evaluated_depsgraph_get()
-snapshots=[]
-for o in building_source:
-    if o.type!='MESH' or o.name.startswith('Rotulo_24_7'):continue
-    mesh=bpy.data.meshes.new_from_object(o.evaluated_get(depsgraph),depsgraph=depsgraph)
-    mesh.transform(Matrix.Diagonal((11/9,10/6,1,1)) @ o.matrix_world)
-    snapshots.append((o.name,mesh))
-bpy.context.window.scene=scene
-for variant,rgb in enumerate([(.55,.245,.14),(.62,.54,.39),(.35,.43,.38),(.48,.34,.25)]):
-    stucco=create_material('Estuco_variante_'+str(variant),rgb)
-    glass=create_material('Cristal_opaco_'+str(variant),(.07,.15,.19))
-    for name,mesh in snapshots:
-        copy=mesh.copy();o=bpy.data.objects.new(name,copy);scene.collection.objects.link(o)
-        for i,m in enumerate(copy.materials):
-            if m and m.name=='Estuco_terracota':copy.materials[i]=stucco
-            elif m and m.name=='Vidrio_escaparate':copy.materials[i]=glass
+# Rivermont module proportions and materials, with four distinct street elevations.
+for variant,(rgb,floors,width) in enumerate([
+    ((.55,.29,.19),3,11),((.40,.49,.40),2,9),
+    ((.67,.57,.40),1,11),((.48,.38,.30),3,10)]):
+    wall=create_material('Estuco_variante_'+str(variant),rgb).name
+    shop=create_material('Comercio_'+str(variant),[(.40,.065,.045),(.07,.28,.19),(.58,.32,.075),(.08,.22,.28)][variant]).name
+    height=3.5+floors*2.65
+    box('Volumen_estuco',(0,0,height/2),(width,10,height),wall,.035)
+    box('Zocalo',(0,-5.04,.22),(width,.15,.44),'Piedra_marco')
+    bays=4 if variant==2 else 3
+    for col in range(bays):
+        x=(col-(bays-1)/2)*(width-.8)/bays
+        w=(width-.8)/bays-.22
+        box('Escaparate_rehundido',(x,-5.07,1.52),(w,.08,2.4),'Cristal_azul')
+        for dx in [-w/2,w/2]:box('Montante',(x+dx,-5.15,1.52),(.08,.12,2.5),'Metal_antracita')
+        box('Reflejo',(x-w*.3,-5.12,1.5),(.09,.015,2.1),'Reflejo_azul',0)
+        if col==bays//2:
+            box('Tirador',(x+.25,-5.23,1.15),(.045,.1,.38),'Marfil')
+        else:
+            box('Panel_escaparate',(x,-5.14,1.1),(w*.6,.02,.55),'Madera')
+            for k in range(3):box('Exposicion',(x+(k-1)*.4,-5.18,1.48),(.26,.06,.22),['Producto_amarillo','Producto_verde','Marfil'][k])
+    box('Rotulo',(0,-5.26,3.02),(width-.4,.22,.66),shop,.025)
+    if variant in (0,2):
+        awning=box('Toldo',(0,-5.65,2.64),(width-.5,1.2,.10),shop,.015)
+        awning.rotation_euler.x=.16
+        box('Borde_toldo',(0,-6.22,2.53),(width-.5,.08,.23),shop)
+        for x in range(-4,5):box('Franja_toldo',(x,-5.65,2.71),(.12,1.15,.015),'Marfil',0)
+    for floor in range(floors):
+        z=4.8+floor*2.65
+        box('Cornisa',(0,-5.15,z-1.22),(width+.25,.38,.14),'Hormigon_claro')
+        columns=4 if variant==1 else (2 if variant==3 else 3)
+        for col in range(columns):
+            x=(col-(columns-1)/2)*(width-.8)/columns
+            w=1.35 if variant!=3 else 2.2
+            box('Ventana',(x,-5.06,z),(w,.07,1.55),'Cristal_azul')
+            for dx in [-w/2,w/2]:box('Jamba',(x+dx,-5.15,z),(.11,.18,1.75),'Hormigon_claro')
+            for dz in [-.82,.82]:box('Dintel',(x,-5.15,z+dz),(w+.2,.22,.12),'Hormigon_claro')
+            box('Parteluz',(x,-5.15,z),(.055,.1,1.5),'Metal_antracita',0)
+            if variant==0 or (variant==3 and floor==1):
+                box('Losa_balcon',(x,-5.48,z-.86),(w+.65,.95,.16),'Hormigon_claro')
+                box('Pasamanos',(x,-5.9,z-.08),(w+.65,.06,.06),'Metal_antracita')
+                for k in range(7):box('Barrote',(x+(k-3)*(w+.5)/6,-5.9,z-.46),(.035,.035,.76),'Metal_antracita',0)
+                box('Maceta_balcon',(x,-5.73,z-.62),(.7,.25,.23),'Madera')
+                sphere('Planta_balcon',(x,-5.73,z-.42),(.4,.19,.2),'Verde_hoja')
+            elif variant==1:
+                for dx in [-w/2-.23,w/2+.23]:box('Contraventana',(x+dx,-5.12,z),(.32,.08,1.5),shop)
+    box('Remate',(0,0,height+.08),(width+.35,10.35,.2),'Hormigon_claro')
+    if variant==2:
+        box('Linterna_mercado',(0,0,height+.65),(width-1,7,1.1),'Cristal_azul')
+        for side in [-1,1]:
+            roof=box('Faldon_mercado',(0,side*2,height+1.4),(width+.4,4.4,.15),shop)
+            roof.rotation_euler.x=side*-.22
+    elif variant==3:
+        box('Atico_retranqueado',(0,1,height+.8),(width-2,7,1.4),wall)
+        box('Cubierta_atico',(0,1,height+1.55),(width-1.7,7.3,.16),'Hormigon_claro')
+    else:
+        for y in [-4.9,4.9]:box('Pretil',(0,y,height+.32),(width,.18,.5),wall)
     export('building_'+str(variant))
+
+# Jointed five-by-four metre paving, baked as one mesh shared by instances.
+create_material('Losa_caliza',(.30,.285,.255))
+create_material('Losa_caliza_clara',(.34,.32,.285))
+for row in range(8):
+    for col in range(5):
+        box('Losa',(-2+(col),-1.75+row*.5,0),(.985,.485,.06),
+            'Losa_caliza' if (row+col)%4 else 'Losa_caliza_clara',0)
+export('paving')
+
+for variant in [1,2]:
+    box('Alcorque',(0,0,.05),(1.5,1.5,.1),'Hormigon_claro')
+    box('Tierra',(0,0,.11),(1.28,1.28,.025),'Tierra',0)
+    cone('Tronco',(0,0,1.45),.16,.09,2.9,'Madera')
+    if variant==1:
+        for z,r in [(2.6,1.1),(3.4,.95),(4.1,.65)]:cone('Copa_vertical',(0,0,z),r,.25,1.6,'Verde_hoja',9)
+    else:
+        for x,y,z in [(-.75,0,3.1),(.65,.2,3.3),(0,-.55,3.7),(0,.3,4)]:
+            sphere('Copa_extendida',(x,y,z),(1.05,.95,.85),'Verde_claro' if z>3.5 else 'Verde_hoja')
+    export('tree_'+str(variant))
+
+cone('Mesa',(0,0,.77),.48,.48,.08,'Madera',12)
+cone('Pie_mesa',(0,0,.38),.09,.06,.76,'Metal_antracita')
+for x in [-.85,.85]:
+    box('Asiento',(x,0,.44),(.46,.48,.07),'Madera')
+    box('Respaldo',(x,.23,.7),(.46,.065,.5),'Madera')
+    for dx in [-.18,.18]:
+        for y in [-.18,.18]:box('Pata',(x+dx,y,.22),(.045,.045,.44),'Metal_antracita',0)
+export('terrace')
+box('Marco_cartel',(0,0,.65),(.7,.15,1.3),'Madera')
+box('Pizarra',(0,-.09,.7),(.59,.03,1),'Metal_antracita')
+for z in [.55,.72,.89]:box('Tiza',(0,-.11,z),(.35,.01,.025),'Marfil',0)
+export('shop_board')
+cone('Tapa_registro',(0,0,.008),.36,.36,.016,'Metal_antracita',16)
+for x in [-.2,-.1,0,.1,.2]:box('Ranura',(x,0,.018),(.025,.43,.01),'Piedra_marco',0)
+export('drain')
+
+# Inaccessible backdrop; no additional playable district.
+for i in range(13):
+    x=-42+i*7;h=[11,16,13,20,12][i%5];y=51+(i%3)*4
+    box('Silueta',(x,y,h/2),(6,8,h),'Estuco_arena' if i%2 else 'Estuco_terracota',0)
+    box('Cornisa_lejana',(x,y,h),(6.3,8.3,.3),'Hormigon_claro',0)
+    for z in range(4,h-1,3):
+        for dx in [-1.6,1.6]:box('Ventana_lejana',(x+dx,y-4.03,z),(1.2,.05,1.5),'Cristal_azul',0)
+export('skyline')
 
 # A bevelled neutral cube supports roads, boundaries, paving and planters in Godot.
 box('Bloque_unidad',(0,0,0),(1,1,1),'Hormigon_claro',0);export('unit_block')
@@ -178,7 +261,7 @@ bpy.ops.outliner.orphans_purge(do_recursive=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(ART/'Rivermont_biblioteca.blend'))
 source_character=ROOT/'Rivermont/entrega_personaje_v5/mensajero_v5_animado.glb'
 target=ROOT/'assets/characters/rivermont/mensajero_v5.glb'
-shutil.copy2(source_character,target)
+assert target.read_bytes() == source_character.read_bytes(), 'Approved character must remain identical'
 report['character_sha256']=hashlib.sha256(target.read_bytes()).hexdigest()
 report['character_source']='Rivermont/entrega_personaje_v5/mensajero_v5_animado.glb'
 (OUT/'manifest.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
