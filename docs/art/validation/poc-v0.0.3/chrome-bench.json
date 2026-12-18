@@ -1,0 +1,11 @@
+{
+  "chrome": "159.0.8154.112",
+  "errors": [],
+  "warnings": [],
+  "runs": [
+    "idle | focus 1260 | 20.967 s · 1258 frames · 60.00 FPS · 0.00 m | P95 17.20 ms · P99 17.70 ms · máx 18.50 ms | >33,3 / 50 / 100 ms   0 / 0 / 0 | P50 16.70 ms · primitivas / llamadas / objetos al cierre [\"808164\", \"721\", \"722\"]",
+    "walk | focus 1261 | 20.998 s · 1260 frames · 60.01 FPS · 33.36 m | P95 17.10 ms · P99 17.70 ms · máx 18.60 ms | >33,3 / 50 / 100 ms   0 / 0 / 0 | P50 16.70 ms · primitivas / llamadas / objetos al cierre [\"580882\", \"441\", \"442\"]",
+    "run | focus 1261 | 20.999 s · 1260 frames · 60.00 FPS · 87.91 m | P95 17.10 ms · P99 17.70 ms · máx 18.70 ms | >33,3 / 50 / 100 ms   0 / 0 / 0 | P50 16.70 ms · primitivas / llamadas / objetos al cierre [\"431084\", \"301\", \"301\"]",
+    "tour | focus 7206 | 120.083 s · 7205 frames · 60.00 FPS · 350.81 m | P95 17.10 ms · P99 17.60 ms · máx 18.50 ms | >33,3 / 50 / 100 ms   0 / 0 / 0 | P50 16.70 ms · primitivas / llamadas / objetos al cierre [\"445468\", \"312\", \"312\"]"
+  ]
+}

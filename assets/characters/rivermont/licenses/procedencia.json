@@ -1,0 +1,36 @@
+{
+  "repository": "https://github.com/makehumancommunity/makehuman",
+  "commit": "a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+  "files": [
+    {
+      "path": "makehuman/data/3dobjs/base.obj",
+      "sha256": "8E761E6624B8F54536409135D1636DA63B32486A90D4897F84E121D144F6FB4C",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj"
+    },
+    {
+      "path": "LICENSE.md",
+      "sha256": "EDD99571CA62698F78C943FD4FFFB159A413C315FA0D4819D3CEC5CADAF8B4F1",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md"
+    },
+    {
+      "path": "LICENSE.ASSETS.md",
+      "sha256": "F6089CBA01CB570A24712B41AB8A586CCD3CC5EF53DC266CA50B95C288956D2C",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-young.target",
+      "sha256": "70E228BA7164737DAE664454394536FC5935FA48D333C1A97D77E2DC6EACC5F5",
+      "path": "makehuman/data/targets/macrodetails/caucasian-male-young.target"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/eyes/high-poly/high-poly.obj",
+      "sha256": "DA2493215B708A344C33DC72F2A9A5B8FA985DCC5A70AD3B208995CF871DA8E1",
+      "path": "makehuman/data/eyes/high-poly/high-poly.obj"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/eyes/high-poly/high-poly.mhclo",
+      "sha256": "B183CFE37120AB726F9B3F2EA6CD3A64C44CE7B4BD91A77C841CF70C04F83A0D",
+      "path": "makehuman/data/eyes/high-poly/high-poly.mhclo"
+    }
+  ]
+}

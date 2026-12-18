@@ -1,0 +1,61 @@
+PASS: Gravity and ground contact
+PASS: Market
+PASS: No historical NPC
+PASS: All 3D meshes imported from Blender; no runtime primitive meshes
+PASS: Street assembly
+PASS: Idle animation
+PASS: Lu skeleton: 19 bones
+PASS: Imported animation: idle
+PASS: Imported animation: walk
+PASS: Imported animation: run
+PASS: Imported walk deforms leg bone
+PASS: Lu active
+PASS: Walk distance at 60 physics Hz
+PASS: Walk animation
+PASS: Sprint faster than walk
+PASS: Run animation
+PASS: Curb down
+PASS: Cafe
+PASS: Tree planter
+PASS: Car
+PASS: Bench
+PASS: Lamp
+PASS: Boundary
+PASS: Shop facade
+PASS: Market
+PASS: Planter
+PASS: Shop board
+PASS: Extended east tree
+PASS: West parked car
+PASS: East bench
+PASS: East lamp
+PASS: Camera spring arm retracts at facade
+PASS: Camera recovers desired distance in open street
+PASS: Zoom minimum and smooth convergence
+PASS: Zoom maximum and convergence
+PASS: Obstacle preserves requested zoom
+PASS: Full zoom recovers after obstacle
+PASS: Reset restores distance and pitch
+PASS: Camera lower pitch clamp
+PASS: Camera upper pitch clamp
+PASS: Movement suspended when mouse released
+RESULT: 41 checks; 0 failures. Headless logic/physics only; browser testing separate.
+Position (0.0, -0.000106, 0.301358) floor true arm 3.20000004768372
+Position (1.0, -0.06121, 8.05605) floor true arm 3.20000004768372
+Position (6.0, -0.059167, 8.74304) floor true arm 3.20000004768372
+PASS curb up [(6.0, 0.000782, 4.046917), 0]
+PASS axis [(1.0, 0.0), (1.6, 0.0)]
+PASS axis [(-1.0, 0.0), (-1.6, 0.0)]
+PASS axis [(0.0, 1.0), (0.0, 1.6)]
+PASS axis [(0.0, -1.0), (0.0, -1.6)]
+PASS axis [(0.707107, 0.707107), (1.131371, 1.131371)]
+PASS run (4.5, 0.0, 0.0)
+PASS walk (1.6, 0.0, 0.0)
+PASS stop (0.0, 0.0, 0.0)
+PASS orbit (1.6, 0.0, -0.00001)
+PASS reverse 0.26666641235352
+PASS reverse 0.26666641235352
+PASS reverse 0.26666641235352
+PASS wall slide (-6.426402, 0.000803, 0.301066)
+PASS wall idle 0.0
+Failures 0

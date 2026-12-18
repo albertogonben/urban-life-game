@@ -1,0 +1,39 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS: Gravity and ground contact
+PASS: Eight building assemblies
+PASS: One static resident
+PASS: All 3D meshes imported from Blender; no runtime primitive meshes
+PASS: Complete Rivermont environment library instanced
+PASS: Idle animation
+PASS: Rivermont v5 skeleton: 22 bones
+PASS: Imported animation: idle
+PASS: Imported animation: walk
+PASS: Imported animation: run
+PASS: Imported walk deforms leg bone
+PASS: NPC shares Rivermont model
+PASS: Walk distance at 60 physics Hz
+PASS: Walk animation
+PASS: Sprint faster than walk
+PASS: Run animation
+PASS: Building collision
+PASS: Tree trunk collision
+PASS: Decorative car collision
+PASS: Bench collision
+PASS: Streetlamp collision
+PASS: Boundary collision
+PASS: Pharmacy facade collision
+PASS: Market facade collision
+PASS: Terrace collision
+PASS: Shop board collision
+PASS: Camera spring arm retracts at facade
+PASS: Camera recovers desired distance in open street
+PASS: Zoom minimum and smooth convergence
+PASS: Zoom maximum and convergence
+PASS: Obstacle preserves requested zoom
+PASS: Full zoom recovers after obstacle
+PASS: Reset restores distance and pitch
+PASS: Camera lower pitch clamp
+PASS: Camera upper pitch clamp
+PASS: Movement suspended when mouse released
+RESULT: 36 checks; 0 failures. Headless logic/physics only; browser testing separate.

@@ -1,25 +1,39 @@
-# Godot 4.2+ specific ignores
-~*.dll
-
-# Godot 4+ specific ignores
 .godot/
-.nomedia
-
-# Godot-specific ignores
-.import/
-export.cfg
+builds/
 export_credentials.cfg
 *.tmp
+.DS_Store
+.env
 
-# Imported translations (automatically generated from CSV files)
-*.translation
+*.blend1
+*.blend2
+__pycache__/
 
-# Mono-specific ignores
-.mono/
-data_*/
-mono_crash.*.json
+Rivermont/.tools/
+node_modules/
+*.log
+.env.*
+docs/**/*.import
 
-# Export outputs
+# Material local histórico. Las fuentes de producción ya versionadas se conservan.
+/Rivermont/*
+/art_lab/character_showcase/
+/art_lab/street_showcase/Lab.ps1
+/art_lab/street_showcase/*.gd
+/art_lab/street_showcase/*.tscn
+/art_lab/street_showcase/*.cjs
+/docs/art/validation/art-lab-*/
+/docs/art/validation/lu/
+/docs/art/research/ASSET_CATALOG.html
+/docs/art/research/character-casting/*
+!/docs/art/research/character-casting/licencias.md
+!/docs/art/research/character-casting/CC0.txt
+.tools/
+*.blend[0-9]*
 *.exe
-# Uncomment if your project does not version PCK files as runtime dependencies.
-# *.pck
+*.msi
+*.pfx
+*.pem
+*.key
+*.p12
+*.pyc
