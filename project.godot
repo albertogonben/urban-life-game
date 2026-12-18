@@ -1,0 +1,25 @@
+config_version=5
+
+[application]
+config/name="Urban Life Game · PoC"
+config/version="0.0.1"
+config/icon="res://assets/ui/icon.svg"
+boot_splash/bg_color=Color(0.055,0.14,0.17,1)
+run/main_scene="res://scenes/main/main.tscn"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.58,0.76,0.82,1)
+anti_aliasing/quality/msaa_3d=2
+
+[physics]
+common/physics_ticks_per_second=60

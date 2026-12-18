@@ -1,0 +1,35 @@
+extends Node3D
+
+func _enter_tree() -> void:
+ for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3]]:
+  if not InputMap.has_action(binding[0]):
+   InputMap.add_action(binding[0])
+   var key := InputEventKey.new()
+   key.physical_keycode = binding[1]
+   InputMap.action_add_event(binding[0],key)
+
+func _unhandled_input(event: InputEvent) -> void:
+ if event.is_action_pressed("ui_cancel"):
+  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+ if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+  Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# Explicit local QA mode; no telemetry service or network transmission.
+var web_qa_enabled := false
+var qa_timer := 0.0
+
+func _ready() -> void:
+ if OS.has_feature("web"):
+  web_qa_enabled = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('qa') === '1'"))
+
+func _process(delta: float) -> void:
+ if not web_qa_enabled:
+  return
+ qa_timer += delta
+ if qa_timer < 0.25:
+  return
+ qa_timer = 0.0
+ var player := $Player
+ var stats := {"fps":Engine.get_frames_per_second(),"x":player.position.x,"y":player.position.y,"z":player.position.z,"animation":player.visual.animation_state(),"yaw":player.rig.rotation.y,"pitch":player.rig.arm.rotation.x,"arm":player.rig.arm.get_hit_length(),"fps_visible":$HUD.fps.visible}
+ JavaScriptBridge.eval("window.urbanLifeQA = " + JSON.stringify(stats))
