@@ -2,8 +2,8 @@
 
 | ID | Criterio observable | Implementación / comprobación |
 |---|---|---|
-| POC-01 | Calle urbana con 6–10 edificios, aceras, pasos y mobiliario | 8 edificios con escaparates y rótulos, vía secundaria visual, 2 pasos, árboles, bancos, farolas, papeleras, jardineras, 2 coches |
-| POC-02 | Humanoide Low Poly con reposo, caminar y correr | Modelo original articulado; animación procedural por velocidad |
+| POC-01 | Calle urbana con 6–10 edificios, aceras, pasos y mobiliario | 8 edificios del kit Rivermont con escaparates y rótulos, vía secundaria visual, 2 pasos, árboles, bancos, farolas, papeleras, jardineras y 2 coches; biblioteca Blender → GLB |
+| POC-02 | Humanoide Low Poly con reposo, caminar y correr | Rivermont v5, 22 huesos y AnimationPlayer con idle/walk/run importados |
 | POC-03 | WASD relativo a cámara, Shift, gravedad, orientación, Escape y clic | CharacterBody3D; aceleración y frenada; pruebas de distancia y entrada |
 | POC-04 | Órbita horizontal, vertical limitada, seguimiento y protección | SpringArm3D con esfera, margen 0.22 m, near 0.12 m; retracción comprobable junto a fachada |
 | POC-05 | Obstáculos y límites sólidos | Capa de mundo 1; cajas/cilindros/cápsula; pruebas de edificio, coche, árbol, banco, farola, límite y suelo |
