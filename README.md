@@ -1,10 +1,18 @@
-# Urban Life Game · PoC 0.0.3
+# Urban Life Game
 
-Explora Barrio Brisa con Lu Arantes. Una calle comercial, dos aceras y exteriores sin interacciones. El propietario aprobó la PoC el 18 de diciembre de 2026. La investigación tecnológica y artística queda cerrada. El MVP requiere autorización independiente. Consulta el [informe de cierre e inventario local](docs/CIERRE_003.md).
+## MVP · Preparación D0
+
+El [GDD 1.45](docs/mvp/Urban_Life_Game_GDD_MVP.md) define los requisitos funcionales. El [plan técnico](docs/mvp/Urban_Life_Plan_Tecnico_MVP.md) propone cómo ejecutarlos. Consulta la [preparación técnica](docs/mvp/D0_PREPARACION.md) y el [seguimiento](docs/mvp/SEGUIMIENTO.md). D0 solo prepara la documentación. Cada tarea posterior requiere autorización expresa.
+
+## PoC histórica · v0.0.3-poc
+
+El arranque, los comandos, los controles y las referencias siguientes corresponden a la PoC integrada en main.
+
+Explora Barrio Brisa con Lu Arantes. Una calle comercial, dos aceras y exteriores sin interacciones. El propietario aprobó la PoC el 18 de diciembre de 2026. La investigación tecnológica y artística queda cerrada. Consulta el [informe de cierre e inventario local](docs/CIERRE_003.md).
 
 ![Barrio Brisa](docs/art/validation/poc-v0.0.3/01-initial.png)
 
-## Jugar en Windows
+### Jugar en Windows
 
 Abre project.godot en Godot 4.8 estable y pulsa F5. Para usar Windows PowerShell 5.1 desde la raíz, configura GODOT_PATH con el ejecutable de consola o pasa -Godot a Run, Validate o Export-Web. La exportación necesita las plantillas 4.8.stable. El juego y la exportación funcionan sin Blender.
 
@@ -27,7 +35,7 @@ Tras iniciar el servidor abre [el juego local](http://127.0.0.1:8068/) en Google
 | Ratón / rueda / R | Orbitar / zoom / recuperar vista |
 | F3 / F8 / F9 | Panel / iniciar o cerrar sesión / copiar en nativo o descargar en web |
 
-## Mapa del proyecto
+### Mapa del proyecto
 
 - scenes/main/main.tscn reúne mundo, jugador, cámara e interfaz. scripts contiene la lógica y assets los recursos importados.
 - tests reúne regresiones y capturas. tools contiene ejecución, exportación y producción histórica.
