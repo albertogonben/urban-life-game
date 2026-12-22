@@ -35,6 +35,33 @@ class Target:
 
 var targets: Array[Target] = []
 var glow := StandardMaterial3D.new()
+const WEST := 11.0
+const MARKET_END := 68.0
+const PLAZA_END := 114.0
+var west_limit: StaticBody3D
+var east_limit: StaticBody3D
+
+# Only the player sees these temporary limits. The camera still sweeps layer 1.
+func route_limit(x: float) -> StaticBody3D:
+ var body := StaticBody3D.new()
+ body.position = Vector3(x,1,9)
+ body.collision_layer = 4
+ body.collision_mask = 0
+ var collider := CollisionShape3D.new()
+ var box := BoxShape3D.new()
+ box.size = Vector3(.1,2,18)
+ collider.shape = box
+ body.add_child(collider)
+ add_child(body)
+ return body
+
+func update_route(package: bool, completed: bool) -> void:
+ east_limit.position.x = PLAZA_END if package else MARKET_END
+ for limit in [west_limit,east_limit]:
+  limit.collision_layer = 0 if completed else 4
+
+func near_limit(x: float) -> bool:
+ return west_limit.collision_layer != 0 and (x < WEST+1 or x > east_limit.position.x-1)
 
 func place(source: Node, part: String, at: Vector3, yaw := 0.0) -> MeshInstance3D:
  var mesh = source.get_node(part).duplicate()
@@ -44,6 +71,8 @@ func place(source: Node, part: String, at: Vector3, yaw := 0.0) -> MeshInstance3
  return mesh
 
 func _ready() -> void:
+ west_limit = route_limit(WEST)
+ east_limit = route_limit(MARKET_END)
  var street = Street.instantiate()
  var kit = Kit.instantiate()
  glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

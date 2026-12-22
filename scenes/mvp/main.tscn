@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/mvp/brisa.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3"]
 [ext_resource type="Script" path="res://scripts/mvp/metrics.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/mvp/hud.gd" id="5"]
 [sub_resource type="ProceduralSkyMaterial" id="sky"]
 sky_top_color = Color(0.13,0.42,0.88,1)
 sky_horizon_color = Color(0.88,0.94,1,1)
@@ -32,18 +33,15 @@ shadow_enabled = true
 directional_shadow_max_distance = 36.0
 shadow_bias = 0.045
 [node name="Player" parent="." instance=ExtResource("3")]
+collision_mask = 5
 
 
 [node name="Metrics" type="CanvasLayer" parent="."]
+layer = 2
 script = ExtResource("4")
 
 [node name="HUD" type="CanvasLayer" parent="."]
-[node name="Status" type="Label" parent="HUD"]
-offset_left = 20.0
-offset_top = 18.0
-theme_override_colors/font_outline_color = Color(0.02,0.07,0.1,1)
-theme_override_constants/outline_size = 7
-theme_override_font_sizes/font_size = 22
+script = ExtResource("5")
 
 [node name="Light" type="OmniLight3D" parent="."]
 position = Vector3(0,-17.3,3)

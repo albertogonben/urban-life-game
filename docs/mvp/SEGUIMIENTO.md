@@ -12,11 +12,11 @@ Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
-**D1.** T01 base ejecutable, T02 estudio y exterior y T03 mercado y NPC completadas por DEV. Pendientes T04 MIS-001, T05 persistencia y T06 integración.
+**D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC y T04 MIS-001 completadas por DEV. Pendientes T05 persistencia y T06 integración.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Esperar autorización de T04 en esta rama. QA independiente al integrar D1.
+**Próximo paso.** Esperar autorización de T05 en esta rama. QA independiente al integrar D1.
 
 ## D1-T01 · Base ejecutable
 
@@ -76,3 +76,28 @@ Base `d0a6b46`. Usar las órdenes de T01. En el recorrido de T02, girar hacia el
 - [Ensayo nativo](../../tests/mvp/rig_trial.gd) con Man de Quaternius en el estudio y el mercado, 31 huesos frente a 19 de Lu, seis superficies, escala 0,39 y giro de 180° hacia −Z. Altura en reposo de 1,87–1,88 m. Tras corregir hasta 39 mm de hundimiento, el mínimo vertical de la malla deformada en 20 muestras por ciclo fue 0 mm en reposo, de −2 a +1 mm en marcha y de 0 a 219 mm en carrera con dos apoyos y vuelo. Se inyectaron velocidades en el adaptador con la cápsula quieta. No evalúa deslizamiento en desplazamiento ni el arte definitivo.
 - [Google Chrome visible](../../tests/mvp/chrome.cjs) 159.0.8154.112 a 1280 × 720, con teclado y ratón. Chrome MVP OK, desde el estudio hasta la tienda, ambos interlocutores y regreso, un jugador a las 10:00. En `builds/mvp/qa` quedan `runtime.log`, `rig.log`, `native*.png`, `chrome-t03.log`, `market-entry.png`, `shop.png`, `merchant.png`, `market-exit.png`, `neighbor.png` y `return.png`. Sin medición de rendimiento.
 - PoC en copia temporal aislada como en T01. `Export-Web.ps1` con `Validate.ps1`, 41 comprobaciones de integración y movimiento sin fallos. Exportación sin tienda, NPC ni ensayo de D1. Registro local `poc-t03.log`. Sin nueva revisión gráfica de la PoC.
+
+## D1-T04 · MIS-001 «Bienvenida a Brisa» · 22 de diciembre de 2026
+
+Base `03eeab0`. Usar las órdenes de T01. Seguir el marcador desde el estudio hasta Mercado Brisa por la acera de T02. En el mostrador, **E** abre el menú, **Intro** elige «Primer reparto» y otro **Intro** recibe el paquete. **Tab** muestra los detalles. **Esc** vuelve de los detalles a la oferta o cierra la conversación. Si Chrome libera el puntero o pierde el foco, hacer clic para recuperar el control. Salir del mercado y seguir el marcador hasta la vecina junto a la fuente. **E** entrega y cobra. **Intro** o **Esc** cierran el agradecimiento. El aviso dura siete segundos de control y permite seguir caminando.
+
+- La [sesión](../../scripts/mvp/session/session.gd) contiene las reglas. Solo el paso `DELIVERY` representa un encargo activo y su único paquete protegido. El [HUD](../../scripts/mvp/hud.gd) presenta el paso, los interlocutores y los avisos. F3 sigue separado. Se omiten las interacciones con NPC sin acción disponible.
+- El marcador se proyecta sobre el destino inmediato o indica hacia dónde girar. Las distancias son en línea recta. Entrar de nuevo en casa mantiene el objetivo y marca la salida. Los límites temporales de [Brisa](../../scripts/mvp/brisa.gd) ocupan la capa 3, solo para el jugador. Dejan cruzar el paseo entre X = 11 y 68 m, hasta 114 m con paquete. Tras el cobro queda libre todo el espacio de T02. La cámara mantiene el barrido en la capa 1.
+
+### Estado para D1-T05
+
+| Punto en memoria | Paso | Urbanitos / XP | Huecos libres | Progreso |
+|---|---|---|---|---|
+| Inicio en casa | `EXIT` | 0 / 0 | 10 | Guía desde el estudio. Sin paquete ni desbloqueos. |
+| Reparto en curso | `DELIVERY` | 0 / 0 | 9 | Sin punto guardable. |
+| Resultado | `COMPLETE` | 20 / 10 | 10 | MIS-001 terminada, sin encargo ni paquete. Exploración, compras y oferta de MIS-002 desbloqueadas. |
+
+Siempre a las 10:00 y con el mercado abierto. T04 solo mantiene la sesión en memoria. Recargar inicia otra partida. Para T05, recuperar en casa el estado inicial o el resultado completo sin reproducir el pago, el aviso ni los diálogos. Las compras y MIS-002 solo tienen indicadores de desbloqueo.
+
+### Verificación DEV
+
+- `Mvp.ps1 Export` con Godot 4.8 estable y PowerShell 5.1. [Reglas y física headless](../../tests/mvp/runtime.gd) a 60 pasos/s con dirección simulada, ambos límites, regreso a casa y al mostrador con paquete, ambas puertas tras completar, interacción repetida y pausa del aviso. Para la interacción prematura se situó al jugador junto a la vecina por detrás del límite de la guía solo en la prueba. Importación limpia y Web MVP sin hilos, con HUD, licencias y avisos, sin ensayo de esqueleto.
+- `Mvp.ps1 Run -QuitAfter 180` en Compatibility, GTX 1650. Inspección nativa en posiciones de control y ensayo de esqueleto de T03 completados. Revisión nativa y web a 1280 × 720. Corregidos el ajuste del brazo de cámara durante el diálogo, los símbolos ausentes en la fuente web y el solapamiento de la franja de acciones.
+- [Chrome visible](../../tests/mvp/chrome.cjs) 159.0.8154.112 con teclado y ratón automatizados. **59,4 s reales** desde la toma de control en el estudio hasta la entrega, incluyendo carrera, desvío, capturas, pausa, cambio de pestaña y reapertura de menú y oferta. No mide la duración humana orientativa de 2–4 minutos ni el rendimiento de D1. Comprobados los cuatro objetivos, marcadores, E e Intro repetidos y mantenidos, Tab, Esc por capas, captura, F3 y encuadre idéntico durante la conversación y tras recuperar el foco. La comparación parte del menú reabierto para excluir el ajuste de zoom entre conversaciones.
+- Resultado en Chrome tras cruzar el antiguo límite oeste y volver a casa a pie con el aviso ya retirado. Un jugador, 10:00, 20 urbanitos, 10 XP, 10 huecos libres, ambos desbloqueos y ninguna misión activa. Evidencias locales en `builds/mvp/qa` con `runtime.log`, `native*.png`, `rig.log`, `chrome-t04.log`, `limit.png`, `offer.png`, `details.png`, `collected.png`, `neighbor.png`, `thanks.png`, `reward.png` y `return.png`.
+- PoC en copia aislada bajo `builds/mvp/poc-t04-*`. `Export-Web.ps1` ejecutó `Validate.ps1` con 41 comprobaciones de integración y pruebas de movimiento sin fallos. Paquete sin dependencias MVP y salidas históricas intactas. Registro `poc-t04.log`. Sin nueva revisión gráfica de la PoC.

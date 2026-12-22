@@ -1,0 +1,192 @@
+extends CanvasLayer
+
+const Session = preload("res://scripts/mvp/session/session.gd")
+const OBJECTIVES := {
+ Session.Step.EXIT:"Sal del apartamento", Session.Step.MARKET:"Ve a Mercado Brisa",
+ Session.Step.MERCHANT:"Habla con el comerciante", Session.Step.DELIVERY:"Entrega el paquete a la vecina"}
+const DESTINATIONS := {
+ &"leave_home":"Salida", &"market":"Mercado Brisa", &"merchant":"Comerciante",
+ &"leave_market":"Salida", &"neighbor":"Vecina de la plaza"}
+const MINT := Color("71f1d2")
+const GOLD := Color("ffda81")
+const INK := Color("0d2032ed")
+enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS }
+
+class Icon extends Node2D:
+ enum Shape { PIN, LEFT, RIGHT, PARCEL, CHECK }
+ var shape := Shape.PIN
+
+ func _draw() -> void:
+  match shape:
+   Shape.PIN:
+    draw_circle(Vector2(0,-3),8,Color.WHITE)
+    draw_colored_polygon([Vector2(-7,0),Vector2(7,0),Vector2(0,11)],Color.WHITE)
+    draw_circle(Vector2(0,-3),3,INK)
+   Shape.LEFT, Shape.RIGHT:
+    var x := 5 if shape == Shape.RIGHT else -5
+    draw_polyline([Vector2(-x,-8),Vector2(x,0),Vector2(-x,8)],Color.WHITE,3,true)
+   Shape.PARCEL:
+    draw_rect(Rect2(-8,-7,16,15),Color.WHITE,false,2)
+    draw_line(Vector2(-8,-2),Vector2(8,-2),Color.WHITE,2)
+    draw_line(Vector2(0,-7),Vector2(0,2),Color.WHITE,2)
+   Shape.CHECK:
+    draw_polyline([Vector2(-8,0),Vector2(-2,6),Vector2(9,-7)],Color.WHITE,3,true)
+
+var pin := Icon.new()
+var badge := Icon.new()
+var dialog := Dialog.NONE
+var notice_left := 0.0
+var objective: Label
+var wallet: Label
+var hint: Label
+var marker: Label
+var notice: Label
+var banner: Label
+var details: Label
+var speech: Label
+var actions: Label
+var pause: Label
+
+func card(size: int, color := Color.WHITE, accent := Color.TRANSPARENT) -> Label:
+ var label := Label.new()
+ var box := StyleBoxFlat.new()
+ box.bg_color = INK
+ box.set_corner_radius_all(10)
+ box.set_content_margin_all(12)
+ box.content_margin_left = 18
+ box.content_margin_right = 18
+ if accent.a > 0:
+  box.border_width_left = 4
+  box.border_color = accent
+ label.add_theme_stylebox_override("normal",box)
+ label.add_theme_font_size_override("font_size",size)
+ label.add_theme_color_override("font_color",color)
+ label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ label.hide()
+ add_child(label)
+ return label
+
+func _ready() -> void:
+ objective = card(21,Color.WHITE,MINT)
+ wallet = card(20,GOLD)
+ hint = card(18)
+ marker = card(17,MINT)
+ notice = card(19,Color.WHITE,GOLD)
+ for label in [marker,notice]:
+  label.get_theme_stylebox("normal").content_margin_left = 44
+ marker.add_child(pin)
+ notice.add_child(badge)
+ pin.position = Vector2(23,24)
+ badge.position = Vector2(23,26)
+ badge.modulate = GOLD
+ banner = card(18,MINT)
+ speech = card(20,Color.WHITE,MINT)
+ actions = card(18,GOLD)
+ details = card(18,Color.WHITE,MINT)
+ pause = card(20)
+ move_child($Fade,-1)
+
+func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
+ if label.text != value:
+  label.text = value
+  label.reset_size()
+ label.position = (at - Vector2(label.size.x*align,0)).round()
+ label.show()
+
+func show_dialog(next: Dialog) -> void:
+ dialog = next
+ for item in [banner,speech,actions,details]:
+  item.hide()
+ if next == Dialog.NONE:
+  return
+ var size := get_viewport().get_visible_rect().size
+ var base := Vector2(size.x/2,size.y-18)
+ var title := tr("Comerciante   /   Mercado Brisa")
+ var line := ""
+ var keys := ""
+ match next:
+  Dialog.MENU:
+   line = tr("Primer reparto")
+   keys = tr("[Intro] Elegir      [Esc] Cerrar")
+  Dialog.OFFER, Dialog.DETAILS:
+   line = tr("¡Hola! No te había visto antes por el barrio. ¿Acabas de llegar?\nMe vendría bien que alguien llevara este paquete a una vecina que está en la plaza.\nTe pagaré 20 urbanitos por el recado.")
+   title += tr("     ·     Muy fácil   /   Obligatoria   /   Coste 0   /   Sin plazo   /   +20 urbanitos y +10 XP")
+   keys = tr("[Intro] Recibir paquete      [Tab] Ver detalles      [Esc] Cerrar")
+   keys += tr("      ·      Guardado bloqueado hasta la entrega")
+   if next == Dialog.DETAILS:
+    show_text(details,tr("Bienvenida a Brisa\n\nReparto único de Mercado Brisa\nDestino   /   Vecina de la plaza\nPaquete protegido   /   1 hueco\nCoste pendiente   /   0 urbanitos\nPenalizaciones   /   Ninguna\nSin abandono ni caducidad"),Vector2(size.x-24,112),1)
+    keys = tr("[Esc] Volver a la oferta")
+  Dialog.THANKS:
+   title = tr("Vecina   /   Plaza de Brisa")
+   line = tr("¡Muchas gracias! Estaba esperando este paquete.\nSi estás buscando trabajo, seguro que encuentras a alguien por el barrio que necesite una mano.")
+   keys = tr("[Intro] Continuar      [Esc] Cerrar")
+ show_text(actions,keys,base,.5)
+ actions.position.y -= actions.size.y
+ show_text(speech,line,Vector2(base.x,actions.position.y-6),.5)
+ speech.position.y -= speech.size.y
+ show_text(banner,title,Vector2(base.x,speech.position.y-6),.5)
+ banner.position.y -= banner.size.y
+
+func collected(session: Session) -> void:
+ badge.shape = Icon.Shape.PARCEL
+ badge.queue_redraw()
+ notice.text = tr("Paquete protegido   ·   %d de %d huecos libres") % [session.free_slots,Session.CAPACITY]
+ notice.reset_size()
+ notice_left = 4
+
+func rewarded() -> void:
+ badge.shape = Icon.Shape.CHECK
+ badge.queue_redraw()
+ notice.text = tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
+ notice.reset_size()
+ notice_left = 7
+
+func refresh(session: Session, switching: bool, at_limit: bool, delta: float) -> void:
+ var size := get_viewport().get_visible_rect().size
+ show_text(wallet,tr("%s     /     %d urbanitos") % [session.time_label(),session.balance],Vector2(size.x-24,22),1)
+ var exploring := dialog == Dialog.NONE and not switching
+ objective.visible = exploring and not session.completed
+ if objective.visible:
+  show_text(objective,tr(OBJECTIVES[session.step]),Vector2(24,22))
+ hint.visible = exploring and (session.step == Session.Step.EXIT or at_limit)
+ if hint.visible:
+  show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar"),Vector2(size.x/2,size.y-82),.5)
+ pause.visible = not session.controlled and not switching
+ if pause.visible:
+  show_text(pause,tr("Pausa   ·   Clic para jugar"),Vector2(size.x/2,90),.5)
+ if exploring and session.controlled:
+  notice_left = maxf(0,notice_left-delta)
+ notice.visible = exploring and notice_left > 0
+ if notice.visible:
+  show_text(notice,notice.text,Vector2(24,90 if objective.visible else 22))
+
+func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:
+ if not target:
+  marker.hide()
+  return
+ var size := get_viewport().get_visible_rect().size
+ var point: Vector3 = target.point+Vector3.UP*.85
+ var offset: Vector3 = target.point-origin
+ var distance := Vector2(offset.x,offset.z).length()
+ var caption: String = tr(DESTINATIONS[target.id])
+ if distance > 4:
+  caption += "   %d m" % ceili(distance)
+ var pos := camera.unproject_position(point)
+ var left := offset.dot(camera.global_basis.x) < 0
+ var shape := Icon.Shape.PIN
+ offset.y = 0
+ if offset.dot(camera.global_basis.z) > 0 or pos.x < 0 or pos.x > size.x:
+  pos = Vector2(-1 if left else size.x+1,size.y*.4)
+  shape = Icon.Shape.LEFT if left else Icon.Shape.RIGHT
+ if pin.shape != shape:
+  pin.shape = shape
+  pin.queue_redraw()
+ var tint := GOLD if at_limit else MINT
+ if pin.modulate != tint:
+  pin.modulate = tint
+  marker.add_theme_color_override("font_color",tint)
+ pos.y -= 64
+ show_text(marker,caption,pos,.5)
+ marker.position = marker.position.clamp(Vector2(24,160),size-marker.size-Vector2(24,100))
+ if $Prompt.visible and marker.get_rect().intersects($Prompt.get_rect()):
+  marker.position.y = $Prompt.position.y + $Prompt.size.y + 8

@@ -1,9 +1,12 @@
 extends Node3D
 
 const Brisa = preload("res://scripts/mvp/brisa.gd")
+const Hud = preload("res://scripts/mvp/hud.gd")
+const Dialog = Hud.Dialog
 signal talk_requested(id: StringName)
 var selected: Brisa.Target
 var inside := true
+var in_shop := false
 var switching := false
 var exterior_zoom := 3.2
 @onready var world = $BarrioBrisa
@@ -11,11 +14,13 @@ const Session = preload("res://scripts/mvp/session/session.gd")
 var session := Session.new()
 var requesting_lock := false
 @onready var player = $Player
+@onready var hud: Hud = $HUD
 
 func _enter_tree() -> void:
  for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],
   ["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3],
-  ["reset_camera",KEY_R],["interact",KEY_E],["pause",KEY_ESCAPE]]:
+  ["reset_camera",KEY_R],["interact",KEY_E],["pause",KEY_ESCAPE],
+  ["confirm",KEY_ENTER],["details",KEY_TAB]]:
   if not InputMap.has_action(binding[0]):
    InputMap.add_action(binding[0])
    var key := InputEventKey.new()
@@ -23,6 +28,8 @@ func _enter_tree() -> void:
    InputMap.action_add_event(binding[0],key)
 
 func _ready() -> void:
+ talk_requested.connect(start_dialog)
+ world.update_route(session.has_package,session.completed)
  arrive(Brisa.START,0)
  if OS.has_feature("web"):
   JavaScriptBridge.eval("""
@@ -39,7 +46,7 @@ func _ready() -> void:
     if (document.pointerLockElement === canvas) e.preventDefault();
    }, {passive:false});
    window.addEventListener('keydown', e => {
-    if (e.key === 'F3') e.preventDefault();
+    if (e.key === 'F3' || (e.key === 'Tab' && document.pointerLockElement)) e.preventDefault();
    }, true);
   """)
  pause_game()
@@ -50,7 +57,7 @@ func pause_game() -> void:
  set_control(false)
 
 func set_control(enabled: bool) -> void:
- for action in ["move_forward","move_back","move_left","move_right","sprint","interact"]:
+ for action in ["move_forward","move_back","move_left","move_right","sprint"]:
   if Input.is_action_pressed(action):
    for binding in InputMap.action_get_events(action):
     var release = binding.duplicate()
@@ -59,24 +66,61 @@ func set_control(enabled: bool) -> void:
    Input.action_release(action)
  player.velocity = Vector3.ZERO
  player.visual.motion_speed = 0.0
- # Keep SpringArm and idle animation alive while paused.
- player.set_physics_process(enabled and not switching)
- player.rig.set_process_unhandled_input(enabled and not switching)
  session.controlled = enabled
- $HUD/Status.text = "MVP   ·   " + session.time_label()
- if not enabled:
+ var moving := enabled and not switching and hud.dialog == Dialog.NONE
+ player.set_physics_process(moving)
+ player.rig.set_physics_process(hud.dialog == Dialog.NONE)
+ player.rig.arm.process_mode = PROCESS_MODE_INHERIT if hud.dialog == Dialog.NONE else PROCESS_MODE_DISABLED
+ player.rig.set_process_unhandled_input(moving)
+ if not moving:
   update_prompt()
-  $HUD/Status.text += "     Pausa   ·   Clic para jugar"
+
+func start_dialog(id: StringName) -> void:
+ if not session.can_talk(id):
+  return
+ if id == &"merchant":
+  hud.show_dialog(Dialog.MENU)
+ elif session.deliver():
+  world.update_route(session.has_package,session.completed)
+  hud.rewarded()
+  hud.show_dialog(Dialog.THANKS)
+ set_control(true)
+
+func accept_offer() -> void:
+ if hud.dialog == Dialog.OFFER and session.accept():
+  world.update_route(session.has_package,session.completed)
+  hud.collected(session)
+  hud.show_dialog(Dialog.NONE)
+
+func dialog_input(event: InputEvent) -> void:
+ if event.is_action_pressed("pause"):
+  hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
+ elif event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
+  hud.show_dialog(Dialog.DETAILS)
+ elif event.is_action_pressed("confirm"):
+  match hud.dialog:
+   Dialog.MENU:
+    hud.show_dialog(Dialog.OFFER)
+   Dialog.OFFER:
+    accept_offer()
+   Dialog.THANKS:
+    hud.show_dialog(Dialog.NONE)
+ if hud.dialog == Dialog.NONE:
+  set_control(true)
 
 func _notification(what: int) -> void:
  if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
   pause_game()
 
 func _input(event: InputEvent) -> void:
+ if session.controlled and hud.dialog != Dialog.NONE:
+  if not event.is_action_pressed("toggle_fps"):
+   dialog_input(event)
+   get_viewport().set_input_as_handled()
+  return
  if event.is_action_pressed("interact"):
   if selected and selected == choose_target():
    if selected.body:
-    $HUD/Prompt.text = "[E] Hablar · " + ("Comerciante" if selected.id == &"merchant" else "Vecina")
     talk_requested.emit(selected.id)
    else:
     cross_door(selected.id)
@@ -124,7 +168,7 @@ func arrive(at: Vector3, yaw: float) -> void:
  player.visual.rotation.y = yaw
 
 func choose_target() -> Brisa.Target:
- if not session.controlled or switching:
+ if not session.controlled or switching or hud.dialog != Dialog.NONE:
   return null
  var camera: Camera3D = player.rig.camera
  var origin: Vector3 = player.position + Vector3.UP*1.48
@@ -134,6 +178,8 @@ func choose_target() -> Brisa.Target:
  var best_alignment := -INF
  var nearest := INF
  for target in world.targets:
+  if target.body and not session.can_talk(target.id):
+   continue
   var offset: Vector3 = target.point-origin
   var distance := offset.length()
   if not target.available or not target.mesh.is_visible_in_tree():
@@ -167,8 +213,29 @@ func clear_path(space: PhysicsDirectSpaceState3D, origin: Vector3, target: Brisa
   ray.exclude = [target.body.get_rid()]
  return space.intersect_ray(ray).is_empty()
 
-func _physics_process(_delta: float) -> void:
+func destination() -> Brisa.Target:
+ if session.completed:
+  return null
+ var id: StringName
+ if in_shop:
+  id = &"leave_market" if session.has_package else &"merchant"
+ elif inside:
+  id = &"leave_home"
+ else:
+  id = &"neighbor" if session.has_package else &"market"
+ for target in world.targets:
+  if target.id == id:
+   return target
+ return null
+
+func _physics_process(delta: float) -> void:
  update_prompt()
+ var limit: bool = not inside and world.near_limit(player.position.x)
+ hud.refresh(session,switching,limit,delta)
+ var target := destination()
+ if switching or hud.dialog != Dialog.NONE or selected == target:
+  target = null
+ hud.guide(player.rig.camera,player.position,target,limit)
 
 func update_prompt() -> void:
  var next := choose_target()
@@ -180,12 +247,16 @@ func update_prompt() -> void:
   prompt.visible = selected != null
   if selected:
    selected.mesh.material_overlay = world.glow
-   prompt.text = "[E] Hablar" if selected.body else ("[E] Salir" if inside else "[E] Entrar")
+   if selected.body:
+    prompt.text = tr("[E] Entregar") if selected.id == &"neighbor" else tr("[E] Hablar")
+   else:
+    prompt.text = tr("[E] Salir") if inside else tr("[E] Entrar")
+   prompt.reset_size()
  if selected:
   var point := selected.point+Vector3.UP*(.52 if selected.body else .6)
   var size := get_viewport().get_visible_rect().size
   var pos: Vector2 = player.rig.camera.unproject_position(point)
-  prompt.position = (pos-prompt.size*.5).clamp(Vector2(16,65),size-prompt.size-Vector2(16,16))
+  prompt.position = (pos-prompt.size*.5).clamp(Vector2(16,154),size-prompt.size-Vector2(16,100))
 
 func cross_door(id: StringName) -> void:
  switching = true
@@ -195,6 +266,8 @@ func cross_door(id: StringName) -> void:
  if not inside:
   exterior_zoom = player.rig.desired_distance
  inside = not inside
+ in_shop = id == &"market"
+ session.crossed(id)
  match id:
   &"home": arrive(Brisa.RETURN,PI)
   &"leave_home": arrive(Brisa.STREET_SPAWN,-2.0)

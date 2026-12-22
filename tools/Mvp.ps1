@@ -54,6 +54,7 @@ try {
  New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
  Invoke-Godot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
  $pack = Get-Content "$ProjectRoot/builds/qa/export.log" -Raw
+ if (!$pack.Contains('scripts/mvp/hud.gdc')) { throw 'Missing mission HUD' }
  foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','brisa_d1.glb.import','market_d1.glb.import','merchant.glb.import','neighbor.glb.import','street.glb.import','radio_host_lu.glb.import')) {
   if (!$pack.Contains($part)) { throw "Missing $part" }
  }

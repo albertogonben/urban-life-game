@@ -5,7 +5,8 @@ var timer := 0.0
 var panel := Label.new()
 
 func _ready() -> void:
- panel.position = Vector2(20, 56)
+ panel.position = Vector2(24, 670)
+ panel.add_theme_constant_override("outline_size",5)
  panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
  panel.hide()
  add_child(panel)
@@ -18,25 +19,41 @@ func _ready() -> void:
 func capture_route() -> void:
  var main = get_parent()
  await capture("native")
+ main.set_process(false)
+ main.set_control(true)
  main.inside = false
+ main.session.crossed(&"leave_home")
  main.arrive(main.Brisa.STREET_SPAWN,-2.0)
  await capture("native-street")
  main.arrive(main.Brisa.MARKET,0)
  await capture("native-market")
  main.inside = true
+ main.in_shop = true
+ main.session.crossed(&"market")
  main.arrive(main.Brisa.SHOP_SPAWN,0)
  await capture("native-shop")
  main.arrive(main.Brisa.SHOP+Vector3(-.25,0,2.52),0)
  await capture("native-counter")
+ main.start_dialog(&"merchant")
+ main.hud.show_dialog(main.Dialog.OFFER)
+ await capture("native-offer")
+ main.accept_offer()
+ main.set_control(true)
  main.arrive(main.Brisa.SHOP+Vector3(2.92,0,3.54),PI/2)
  await capture("native-shelves")
  main.arrive(main.Brisa.SHOP+Vector3(0,0,6.12),PI)
  await capture("native-exit")
  main.inside = false
+ main.in_shop = false
  main.arrive(main.Brisa.PLAZA+Vector3(-3,0,2),-1.25)
  await capture("native-plaza")
  main.arrive(main.Brisa.PLAZA+Vector3.LEFT*1.3,-PI/2)
  await capture("native-neighbor")
+ main.start_dialog(&"neighbor")
+ await capture("native-thanks")
+ main.hud.show_dialog(main.Dialog.NONE)
+ main.set_control(true)
+ await capture("native-reward")
 
 func capture(file: String) -> void:
  for i in 4:
@@ -59,7 +76,17 @@ func _process(delta: float) -> void:
  if qa:
   var main = get_parent()
   var p = main.player
+  var hud = main.hud
+  var session = main.session
+  var destination = main.destination()
   var stats := {"scene":main.scene_file_path,"players":get_tree().get_nodes_in_group("player").size(),
+   "objective":hud.objective.text if hud.objective.visible else "",
+   "destination":destination.id if destination else "","marker":hud.marker.visible,
+   "hint":hud.hint.text if hud.hint.visible else "","dialog":main.Dialog.keys()[hud.dialog],
+   "notice":hud.notice.text if hud.notice.visible else "","seconds":hud.notice_left,
+   "balance":session.balance,"xp":session.xp,"free":session.free_slots,"parcel":session.has_package,
+   "completed":session.completed,"shopping":session.shopping_unlocked,"next":session.mis002_unlocked,
+   "view":str(p.rig.camera.global_transform),"facing":p.visual.rotation.y,
    "time":main.session.time_label(),"active":main.session.controlled,"x":p.position.x,"z":p.position.z,
    "inside":main.inside,"prompt":main.get_node("HUD/Prompt").text if main.selected else "",
    "target":main.selected.id if main.selected else "",
