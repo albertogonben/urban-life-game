@@ -12,11 +12,11 @@ Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
-**D1.** T01 base ejecutable completada por DEV. Pendientes T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001, T05 persistencia y T06 integración.
+**D1.** T01 base ejecutable y T02 estudio y exterior completadas por DEV. Pendientes T03 mercado y NPC, T04 MIS-001, T05 persistencia y T06 integración.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Esperar autorización de T02 en esta rama. QA independiente al integrar D1.
+**Próximo paso.** Esperar autorización de T03 en esta rama. QA independiente al integrar D1.
 
 ## D1-T01 · Base ejecutable
 
@@ -43,3 +43,20 @@ Para repetir la prueba con el servidor activo, en otra consola ejecutar `node te
 - Chrome MVP OK con escena MVP, captura de ratón, giro, zoom, R, F3, marcha, carrera, Esc con teclas mantenidas, reanudación sin desplazamiento residual, liberación del puntero, cambio de pestaña y recuperación. Tras un tiempo de espera al capturar, la prueba comprueba el foco antes del clic. Registros y capturas locales en `builds/mvp/qa`.
 - Corregida la omisión inicial del script de sesión en web. Verificados sesión y colisiones en el paquete, Lu y calle, hilos desactivados, avisos del motor y licencias incluidas las históricas de MakeHuman. SHA-256 de Lu coincide con [el registro](../ASSET_LICENSES.md).
 - PoC en copia temporal independiente de project.godot, export_presets.cfg, assets, scenes, scripts, tests, tools y art/licenses. `.\tools\Export-Web.ps1` ejecutó `Validate.ps1` con integración y movimiento sin fallos y generó la web con avisos. Salidas y evidencias originales intactas. Sin nueva prueba gráfica de la PoC.
+
+## D1-T02 · Estudio y recorrido exterior · 22 de diciembre de 2026
+
+Base `63061d3`. Reutilizar las órdenes de T01. Al iniciar, clic y W hasta que aparezca **[E] Salir** en la puerta verde. Pulsar E. Seguir la acera hacia el este con las fachadas a la izquierda hasta Mercado Brisa. Pasado el banco de la acera, girar a la derecha hacia el centro del paseo y continuar hacia el este hasta la fuente. Volver por el mismo camino hasta el número 12 y pulsar E ante **[E] Entrar**. El mercado solo tiene acceso exterior preparado.
+
+### Medidas y decisiones
+
+- [Brisa](../../scripts/mvp/brisa.gd) usa metros en X/Z, este y sur positivos. Esquina NO en (−12, −50), barrio de 300 × 300 y núcleo NO de 150 × 150. Solo se construye el paseo de 126 × 18 y su perímetro de fachadas sólidas. El resto del plano queda reservado e inaccesible.
+- Puerta en (13,5 / 0,2). Desde la aparición en acera (13,5 / 2,5) hasta el acceso (58,5 / 2,5) hay **45 m**. Desde allí por (64 / 2,5) y (64 / 9) hasta (108 / 9) hay **56 m**. Longitudes de la ruta peatonal por anclajes verificada en física, 101 m de ida y 202 m con regreso. Las propuestas de 44 y 52 m se adaptan al módulo de 9 m y al paso libre entre árboles y bancos.
+- Estudio de 6 × 6 m aislado a Y = −20. Un jugador y una sesión, sin recargar la escena. E sin eco, fundido de 0,16 + 0,18 s con recolocación en negro, bloqueo temporal y recuperación según escenario. Zoom interior de 1,8 a 2,8 m y exterior de 1,8 a 6 m con memoria. La cámara puede acercarse más ante obstáculos.
+- Lu sigue provisional. [Procedencia y fuente Blender](../ASSET_LICENSES.md#d1-t02--estudio-y-paseo-de-brisa). Se reutilizan las mallas de Street Showcase sin las colisiones de su escena. Fachadas repetidas y fuente estática para D1. Sin interior comercial, NPC funcionales, objetivos de misión ni guardado.
+
+### Verificación DEV
+
+- `Mvp.ps1 Export` con validación limpia. [Física](../../tests/mvp/runtime.gd) a 60 pasos/s con ida y vuelta andando y corriendo, cuatro cruces, eco, alcance, bloqueo, suelo, perímetro, fuente, recuperación, zoom e identidad. Corregidas la posición de una prueba de alcance y la omisión de los GLB en el perfil web.
+- `Run -QuitAfter 90` toma vistas nativas en posiciones de control. [Chrome](../../tests/mvp/chrome.cjs) recorre la web mediante teclado y ratón. Revisión nativa con GTX 1650 y Chrome 159.0.8154.112 a 1280 × 720. En `builds/mvp/qa` quedan `native*.png`, `chrome.png`, `exit.png`, `street.png`, `market.png`, `plaza.png`, `home.png`, `return.png`, `runtime.log`, `chrome-t02.log` y `poc-t02.log`. Se apartó el cartel lateral del rótulo principal. Una ejecución perdió la captura del ratón y quedó en pausa. Repetición final completa con Chrome MVP OK, un jugador a las 10:00 dentro del estudio.
+- PoC validada y exportada con `Export-Web.ps1` en copia temporal aislada. Integración y movimiento sin fallos, salidas históricas intactas. Sin nueva revisión gráfica de la PoC ni medición de rendimiento.

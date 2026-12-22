@@ -4,9 +4,13 @@ const RUN_SPEED := 4.5
 const ACCELERATION := 18.0
 @onready var visual: Node3D = $Visual
 @onready var rig: Node3D = $CameraRig
+var recovery_point: Vector3
 var input_override := false
 var test_direction := Vector2.ZERO
 var test_running := false
+
+func _ready() -> void:
+ recovery_point = position
 
 func _physics_process(delta: float) -> void:
  var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -30,8 +34,9 @@ func _physics_process(delta: float) -> void:
   facing = target
  if facing.length()>.09:
   visual.rotation.y = rotate_toward(visual.rotation.y,atan2(-facing.x,-facing.y),delta*16.0)
- if position.y < -10:
-  position = Vector3(-4.85,.03,3.25)
+ if position.y < recovery_point.y - 10:
+  position = recovery_point
+  rig.global_position = global_position + Vector3.UP*1.3
   velocity = Vector3.ZERO
 
 func _notification(what: int) -> void:

@@ -21,7 +21,7 @@ $ProjectRoot = Join-Path $temp ("ulg-mvp-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $ProjectRoot | Out-Null
 try {
  # Copy runtime inputs only. Common.ps1 writes logs relative to ProjectRoot.
- foreach ($pattern in @('export_presets.cfg','assets/ui/icon.svg*','assets/environment/street*',
+ foreach ($pattern in @('export_presets.cfg','assets/ui/icon.svg*','assets/environment/street*','assets/environment/brisa_d1*',
    'assets/characters/radio_host_lu*','scenes/player','scenes/world','scenes/camera','scenes/mvp',
    'scripts/mvp','scripts/player.gd*','scripts/orbit_camera.gd*','scripts/humanoid.gd*',
    'scripts/neighborhood.gd*','scripts/rivermont_assets.gd*','tests/mvp','tools/Write-Notices.gd*')) {
@@ -41,7 +41,7 @@ try {
   if ($QuitAfter -gt 0) { $options += @('--quit-after',"$QuitAfter","--","--capture-mvp") }
   New-Item -ItemType Directory -Force -Path "$out/qa" | Out-Null
   Invoke-Godot $exe $options 'native.log'
-  if ($QuitAfter -gt 0) { Copy-Item "$ProjectRoot/builds/qa/native.png" "$out/qa/native.png" -Force }
+  if ($QuitAfter -gt 0) { Copy-Item "$ProjectRoot/builds/qa/native*.png" "$out/qa" -Force }
   return
  }
  Invoke-Godot $exe ($base + @('--fixed-fps','60','--script','res://tests/mvp/runtime.gd')) 'runtime.log'
@@ -50,7 +50,7 @@ try {
  New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
  Invoke-Godot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
  $pack = Get-Content "$ProjectRoot/builds/qa/export.log" -Raw
- foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','street.glb.import','radio_host_lu.glb.import')) {
+ foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','brisa_d1.glb.import','street.glb.import','radio_host_lu.glb.import')) {
   if (!$pack.Contains($part)) { throw "Missing $part" }
  }
  if ($pack -match 'art_lab/|scripts/main.gdc|mensajero_v5.glb|Brisa.glb') { throw 'Unexpected dependency' }

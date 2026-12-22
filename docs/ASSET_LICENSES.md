@@ -71,6 +71,12 @@ Referencias de documentación suministradas por el propietario: docs/art/referen
 
 El laboratorio incorpora tres GLB CC0 1.0 de Quaternius, [Tree](https://poly.pizza/m/aVOxaHRPWe), [Car](https://poly.pizza/m/Cz6yDaUcM9) y [Flower Group](https://poly.pizza/m/LqTljN6Wg2), y el difuso [Clean Asphalt](https://polyhaven.com/a/clean_asphalt) de Dimitrios Savva bajo [CC0](https://polyhaven.com/license). Uso comercial, modificación y redistribución permitidos sin atribución obligatoria. [Fichas, identificadores y cambios](../art_lab/street_showcase/licenses/CC0.md) y [huellas originales](../art_lab/street_showcase/licenses/SHA256.txt). Las adaptaciones se incluyen exclusivamente en street.glb y el editable Brisa.blend. Las texturas de losas, madera y estuco son locales. Se conserva la procedencia Rivermont y MakeHuman indicada arriba.
 
+## D1-T02 · Estudio y paseo de Brisa
+
+`assets/environment/brisa_d1.glb` (SHA-256 `e9d64dac1852a5a2eab34e39afd5ad448eac3513c0535776f2c7be0f08b8e8e6`) contiene modelado local de vivienda, muebles, puertas, rótulos, losas, jardineras y fuente. Fuente [build_brisa_d1.py](../tools/build_brisa_d1.py), Blender 4.5.9 en segundo plano con `-b --python-exit-code 1 -P tools/build_brisa_d1.py`. Ejecutar solo en una copia de trabajo para reproducir el GLB. Reutiliza las funciones de materiales y geometría del laboratorio y sus texturas locales de estuco, losa y madera, extraídas por Godot como `brisa_d1_*.jpg`. Mismos permisos del proyecto para uso, modificación y redistribución, sin atribución externa nueva.
+
+La escena instancia directamente de `street.glb` Mercado Brisa, café, floristería, árboles, flores, bancos y farolas. Se mantienen los permisos y créditos Rivermont y CC0 anteriores, [avisos de Street](../art/licenses/Street.md) y licencias web de T01. Sin cambios en los originales.
+
 ## Character Casting · investigación aislada
 
 Modelos de Kayque Rotondo ([colección y licencia](https://github.com/kayquer/low-poly-characters-rigged-animated/tree/06fb177e7936275010dcd2523a1db0b0ff236b26)) y Quaternius ([Woman Casual](https://poly.pizza/m/jpKRgGDxhk), [Man](https://poly.pizza/m/HMnuH5geEG)). CC0 1.0, uso comercial, modificación y redistribución sin atribución obligatoria. [Evidencia, autores y alcance](art/research/character-casting/licencias.md). Originales en builds/character-casting/models, fuera del juego.
