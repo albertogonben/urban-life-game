@@ -12,11 +12,11 @@ Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
-**D1.** T01 base ejecutable y T02 estudio y exterior completadas por DEV. Pendientes T03 mercado y NPC, T04 MIS-001, T05 persistencia y T06 integración.
+**D1.** T01 base ejecutable, T02 estudio y exterior y T03 mercado y NPC completadas por DEV. Pendientes T04 MIS-001, T05 persistencia y T06 integración.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Esperar autorización de T03 en esta rama. QA independiente al integrar D1.
+**Próximo paso.** Esperar autorización de T04 en esta rama. QA independiente al integrar D1.
 
 ## D1-T01 · Base ejecutable
 
@@ -60,3 +60,19 @@ Base `63061d3`. Reutilizar las órdenes de T01. Al iniciar, clic y W hasta que a
 - `Mvp.ps1 Export` con validación limpia. [Física](../../tests/mvp/runtime.gd) a 60 pasos/s con ida y vuelta andando y corriendo, cuatro cruces, eco, alcance, bloqueo, suelo, perímetro, fuente, recuperación, zoom e identidad. Corregidas la posición de una prueba de alcance y la omisión de los GLB en el perfil web.
 - `Run -QuitAfter 90` toma vistas nativas en posiciones de control. [Chrome](../../tests/mvp/chrome.cjs) recorre la web mediante teclado y ratón. Revisión nativa con GTX 1650 y Chrome 159.0.8154.112 a 1280 × 720. En `builds/mvp/qa` quedan `native*.png`, `chrome.png`, `exit.png`, `street.png`, `market.png`, `plaza.png`, `home.png`, `return.png`, `runtime.log`, `chrome-t02.log` y `poc-t02.log`. Se apartó el cartel lateral del rótulo principal. Una ejecución perdió la captura del ratón y quedó en pausa. Repetición final completa con Chrome MVP OK, un jugador a las 10:00 dentro del estudio.
 - PoC validada y exportada con `Export-Web.ps1` en copia temporal aislada. Integración y movimiento sin fallos, salidas históricas intactas. Sin nueva revisión gráfica de la PoC ni medición de rendimiento.
+
+## D1-T03 · Mercado Brisa, NPC y segundo esqueleto · 22 de diciembre de 2026
+
+Base `d0a6b46`. Usar las órdenes de T01. En el recorrido de T02, girar hacia el rótulo de Mercado Brisa, acercarse y pulsar **E** para entrar. Avanzar al mostrador, pulsar **E** ante **[E] Hablar**, girar hacia la puerta y salir con **E**. La vecina está junto a la fuente, en el lado de llegada desde el mercado. Se puede volver a casa. La tienda permanece abierta con el reloj fijo a las 10:00.
+
+- Tienda de 8 × 7 m a Y = −20 con un comerciante, seis estanterías decorativas, mostrador y paso central. Colisiones en capa 1. La cámara interior arranca a 74° de campo visual. Con el brazo comprimido a 0,85 m o menos se oculta temporalmente la malla del jugador para dejar ver el escenario.
+- [Interacción](../../scripts/mvp/main.gd) con un único objetivo disponible en pantalla, delante de la cámara y con línea libre desde jugador y cámara. Alcance hasta el punto de interacción de 1,4 m en puertas y 2,1 m en NPC. Prioridad frontal y desempate por proximidad. Al pulsar E se revalida el objetivo. Para NPC se identifica al interlocutor y se emite `talk_requested(id)` con `merchant` o `neighbor`. Queda pendiente conectar MIS-001. Sin menú, oferta, pago ni guardado.
+- [Recursos y fuentes Blender](../ASSET_LICENSES.md#d1-t03--mercado-e-interlocutores-provisionales--22122026). Lu y los dos interlocutores son provisionales. La vecina tiene materiales planos diferentes de los de Lu. El ensayo técnico queda en tests/mvp y fuera de Web MVP. El adaptador original admite los tres clips por configuración.
+
+### Verificación DEV
+
+- `Mvp.ps1 Export` con [física headless](../../tests/mvp/runtime.gd) a 60 pasos/s. Ida y vuelta andando y corriendo, ambas puertas en los dos sentidos, eco, fundido, recuperación, los dos NPC, competencia, empate, objetivo oculto o deshabilitado, barrera interpuesta y pérdida de alcance. PCK con tienda y ambos NPC, sin ensayo. Avisos de motor y licencias comprobados.
+- `Mvp.ps1 Run -QuitAfter 180` en Godot 4.8 Compatibility, GTX 1650, 1280 × 720. Inspección de puertas, mostrador, estantes y plaza. Se corrigieron la oclusión de la cámara junto a las estanterías, el recorte de los pies en carrera y el brazo extendido de la vecina.
+- [Ensayo nativo](../../tests/mvp/rig_trial.gd) con Man de Quaternius en el estudio y el mercado, 31 huesos frente a 19 de Lu, seis superficies, escala 0,39 y giro de 180° hacia −Z. Altura en reposo de 1,87–1,88 m. Tras corregir hasta 39 mm de hundimiento, el mínimo vertical de la malla deformada en 20 muestras por ciclo fue 0 mm en reposo, de −2 a +1 mm en marcha y de 0 a 219 mm en carrera con dos apoyos y vuelo. Se inyectaron velocidades en el adaptador con la cápsula quieta. No evalúa deslizamiento en desplazamiento ni el arte definitivo.
+- [Google Chrome visible](../../tests/mvp/chrome.cjs) 159.0.8154.112 a 1280 × 720, con teclado y ratón. Chrome MVP OK, desde el estudio hasta la tienda, ambos interlocutores y regreso, un jugador a las 10:00. En `builds/mvp/qa` quedan `runtime.log`, `rig.log`, `native*.png`, `chrome-t03.log`, `market-entry.png`, `shop.png`, `merchant.png`, `market-exit.png`, `neighbor.png` y `return.png`. Sin medición de rendimiento.
+- PoC en copia temporal aislada como en T01. `Export-Web.ps1` con `Validate.ps1`, 41 comprobaciones de integración y movimiento sin fallos. Exportación sin tienda, NPC ni ensayo de D1. Registro local `poc-t03.log`. Sin nueva revisión gráfica de la PoC.

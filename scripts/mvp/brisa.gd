@@ -12,7 +12,28 @@ const PLAZA := Vector3(108,0,9)
 const ROOM := Vector3(0,-20,0)
 const START := ROOM + Vector3(0,0,3.55)
 const RETURN := ROOM + Vector3(0,0,2.3)
-var doors: Dictionary
+const Shop = preload("res://assets/environment/market_d1.glb")
+const Merchant = preload("res://assets/characters/d1/merchant.glb")
+const Neighbor = preload("res://assets/characters/d1/neighbor.glb")
+const SHOP := Vector3(20,-20,0)
+const SHOP_SPAWN := SHOP + Vector3(0,0,4.25)
+const MERCHANT := SHOP + Vector3(.55,0,1.02)
+const NEIGHBOR := PLAZA + Vector3(.4,0,-.85)
+
+class Target:
+ var id: StringName
+ var mesh: MeshInstance3D
+ var point: Vector3
+ var body: StaticBody3D
+ var available := true
+
+ func _init(key: StringName, visual: MeshInstance3D, anchor: Vector3, npc: StaticBody3D = null):
+  id = key
+  mesh = visual
+  point = anchor
+  body = npc
+
+var targets: Array[Target] = []
 var glow := StandardMaterial3D.new()
 
 func place(source: Node, part: String, at: Vector3, yaw := 0.0) -> MeshInstance3D:
@@ -28,7 +49,10 @@ func _ready() -> void:
  glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
  glow.albedo_color = Color(1,.7,.15,.4)
  glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
- doors = {true:place(kit,"Door",ROOM+Vector3(0,0,.05)),false:place(kit,"Door",HOME)}
+ add_door(&"leave_home",place(kit,"Door",ROOM+Vector3(0,0,.05)))
+ add_door(&"home",place(kit,"Door",HOME))
+ build_shop()
+ add_npc(&"neighbor",Neighbor,NEIGHBOR,-PI/2,.39,.01)
  place(kit,"Room",ROOM)
  place(kit,"Furniture",ROOM)
  for y in [-.1,3.3]:
@@ -40,8 +64,6 @@ func _ready() -> void:
  Solid.collider(self,ROOM+Vector3(2.32,.41,1.5),Vector3(1,.82,1.75))
  Solid.collider(self,ROOM+Vector3(1.47,.52,1.6),Vector3(.54,1.04,.54))
  Solid.collider(self,ROOM+Vector3(-2.46,.58,4.82),Vector3(.98,1.16,1.65))
- for door in doors.values():
-  Solid.collider(self,door.position+Vector3(0,1.2,.11),Vector3(1.42,2.4,.22))
 
  Solid.collider(self,Vector3(63,-.1,9),Vector3(126,.2,18))
  for i in 14:
@@ -103,6 +125,59 @@ func _ready() -> void:
  add_child(basin)
  Solid.collider(self,center+Vector3.UP*2.24,Vector3(1.6,3.12,1.6))
  street.free()
+ kit.free()
+
+func add_door(id: StringName, door: MeshInstance3D) -> void:
+ var front := door.basis.z
+ var width := 2.5 if id in [&"market",&"leave_market"] else 1.42
+ Solid.collider(self,door.position+Vector3.UP*1.2+front*.11,Vector3(width,2.4,.22))
+ targets.append(Target.new(id,door,door.position+front*.26+Vector3.UP*1.5))
+
+func add_npc(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_factor: float, lift: float) -> void:
+ var body := StaticBody3D.new()
+ body.name = id
+ body.position = at
+ body.rotation.y = yaw
+ add_child(body)
+ var collider := CollisionShape3D.new()
+ var shape := CapsuleShape3D.new()
+ shape.height = 1.8
+ shape.radius = .34
+ collider.shape = shape
+ collider.position.y = .9
+ body.add_child(collider)
+ var model = scene.instantiate()
+ model.scale *= scale_factor
+ model.position.y = lift
+ body.add_child(model)
+ var mesh = model.find_children("*","MeshInstance3D",true,false)[0]
+ if id == &"merchant":
+  mesh.get_active_material(0).texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+ var animator = model.find_children("*","AnimationPlayer",true,false)[0]
+ animator.play(animator.get_animation_list()[0])
+ targets.append(Target.new(id,mesh,at+Vector3.UP*1.48,body))
+
+func build_shop() -> void:
+ var kit = Shop.instantiate()
+ place(kit,"Shop",SHOP)
+ add_door(&"market",place(kit,"ShopDoor",Vector3(MARKET.x,0,.31)))
+ add_door(&"leave_market",place(kit,"ShopDoor",SHOP+Vector3(0,0,6.94),PI))
+ for y in [-.1,3.5]:
+  Solid.collider(self,SHOP+Vector3(0,y,3.5),Vector3(8,.2,7))
+ for side in [-1,1]:
+  Solid.collider(self,SHOP+Vector3(side*4.06,1.7,3.5),Vector3(.2,3.4,7))
+  Solid.collider(self,SHOP+Vector3(0,1.7,3.5+side*3.53),Vector3(8,3.4,.25))
+  for z in [1.95,4.55]:
+   var bay := SHOP+Vector3(side*3.68,0,z)
+   place(kit,"GroceryBay",bay,-side*PI/2)
+   Solid.collider(self,bay+Vector3.UP*1.06,Vector3(.58,2.12,2.5))
+  var rear := SHOP+Vector3(side*2.08,0,.34)
+  place(kit,"GroceryBay",rear)
+  Solid.collider(self,rear+Vector3.UP*1.06,Vector3(2.5,2.12,.58))
+ place(kit,"Counter",SHOP)
+ Solid.collider(self,SHOP+Vector3(0,.515,1.75),Vector3(3.6,1.03,.79))
+ Solid.collider(self,SHOP+Vector3(-1.23,1.22,1.77),Vector3(.52,.38,.43))
+ add_npc(&"merchant",Merchant,MERCHANT,0,1.0,.003)
  kit.free()
 
 func facade(street,kit,x,z,yaw,index) -> void:

@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Path $ProjectRoot | Out-Null
 try {
  # Copy runtime inputs only. Common.ps1 writes logs relative to ProjectRoot.
  foreach ($pattern in @('export_presets.cfg','assets/ui/icon.svg*','assets/environment/street*','assets/environment/brisa_d1*',
-   'assets/characters/radio_host_lu*','scenes/player','scenes/world','scenes/camera','scenes/mvp',
+   'assets/environment/market_d1*','assets/characters/d1','assets/characters/radio_host_lu*','scenes/player','scenes/world','scenes/camera','scenes/mvp',
    'scripts/mvp','scripts/player.gd*','scripts/orbit_camera.gd*','scripts/humanoid.gd*',
    'scripts/neighborhood.gd*','scripts/rivermont_assets.gd*','tests/mvp','tools/Write-Notices.gd*')) {
   $parent = Split-Path $pattern
@@ -41,7 +41,11 @@ try {
   if ($QuitAfter -gt 0) { $options += @('--quit-after',"$QuitAfter","--","--capture-mvp") }
   New-Item -ItemType Directory -Force -Path "$out/qa" | Out-Null
   Invoke-Godot $exe $options 'native.log'
-  if ($QuitAfter -gt 0) { Copy-Item "$ProjectRoot/builds/qa/native*.png" "$out/qa" -Force }
+  if ($QuitAfter -gt 0) {
+   Invoke-Godot $exe @('--path',$ProjectRoot,'--quit-after','450','--fixed-fps','60','--script','res://tests/mvp/rig_trial.gd') 'rig.log'
+   if (!(Select-String -Quiet -Path "$ProjectRoot/builds/qa/rig.log" -Pattern 'Rig trial complete')) { throw 'Incomplete trial' }
+   Copy-Item "$ProjectRoot/builds/qa/native*.png" "$out/qa" -Force
+  }
   return
  }
  Invoke-Godot $exe ($base + @('--fixed-fps','60','--script','res://tests/mvp/runtime.gd')) 'runtime.log'
@@ -50,16 +54,19 @@ try {
  New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
  Invoke-Godot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
  $pack = Get-Content "$ProjectRoot/builds/qa/export.log" -Raw
- foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','brisa_d1.glb.import','street.glb.import','radio_host_lu.glb.import')) {
+ foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','brisa_d1.glb.import','market_d1.glb.import','merchant.glb.import','neighbor.glb.import','street.glb.import','radio_host_lu.glb.import')) {
   if (!$pack.Contains($part)) { throw "Missing $part" }
  }
- if ($pack -match 'art_lab/|scripts/main.gdc|mensajero_v5.glb|Brisa.glb') { throw 'Unexpected dependency' }
+ if ($pack -match 'tests/mvp/|art_lab/|scripts/main.gdc|mensajero_v5.glb|Brisa.glb') { throw 'Unexpected dependency' }
  Invoke-Godot $exe ($base + @('--script','res://tools/Write-Notices.gd','--','mvp')) 'notices.log'
  Copy-Item "$source/art/licenses/*" "$web/licenses"
  Copy-Item "$source/assets/characters/rivermont/licenses/*" "$web/licenses/makehuman"
  'Lu Arantes - radio_host_lu.glb - Kayque Rotondo - CC0 1.0 (CC0.txt)' | Set-Content "$web/licenses/Lu.txt" -Encoding ASCII
+ @('Rafa Okumura - Kayque Rotondo - merchant.glb (idle)',
+   'Woman Casual - Quaternius - neighbor.glb (idle)',
+   'CC0 1.0 (CC0.txt)') | Set-Content "$web/licenses/NPC.txt" -Encoding ASCII
  foreach ($name in @('index.html','index.js','index.pck','index.wasm','THIRD_PARTY_NOTICES.txt',
-  'licenses/Street.md','licenses/CC0.txt','licenses/makehuman/LICENSE.md',
+  'licenses/NPC.txt','licenses/Lu.txt','licenses/Street.md','licenses/CC0.txt','licenses/makehuman/LICENSE.md',
   'licenses/makehuman/LICENSE.ASSETS.md','licenses/makehuman/procedencia.json')) {
   if (!(Get-Item "$web/$name").Length) { throw "Missing $name" }
  }

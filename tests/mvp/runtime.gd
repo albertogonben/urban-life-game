@@ -22,16 +22,76 @@ func walk(player, at: Vector3) -> void:
   check(abs(player.position.y-at.y)<.06,"floor at "+str(player.position))
  check(false,"blocked "+str(player.position))
 
-func crossing(main) -> void:
- check(main.reachable(),"door range")
+func face(main, yaw: float) -> void:
+ main.player.rig.yaw = yaw
+ for i in 22:
+  await physics_frame
+
+func crossing(main, id: StringName, yaw := 0.0) -> void:
+ await face(main,yaw)
+ check(main.selected != null and main.selected.id == id,"door range "+id)
+ press(main,true)
+ check(not main.switching,"held E")
  var before = main.inside
  press(main)
  press(main)
  check(main.switching and not main.player.is_physics_processing(),"lock")
  for i in 36:
   await physics_frame
- check(main.inside != before and not main.switching and not main.reachable(),"single crossing")
+ check(main.inside != before and not main.switching and main.selected == null,"single crossing")
  check(main.player.is_on_floor(),"safe spawn")
+
+func talk(main, id: StringName) -> void:
+ var npc = main.selected
+ check(npc != null and npc.id == id and npc.mesh.material_overlay != null,"selected "+id)
+ var calls := []
+ var listen := func(key): calls.append(key)
+ main.talk_requested.connect(listen)
+ press(main)
+ press(main,true)
+ npc.available = false
+ press(main)
+ main.update_prompt()
+ check(main.selected == null and npc.mesh.material_overlay == null,"unavailable")
+ npc.available = true
+ main.talk_requested.disconnect(listen)
+ check(calls == [id] and not main.switching,"one request")
+ main.update_prompt()
+
+func competition(main) -> void:
+ var origin: Vector3 = main.player.position+Vector3.UP*1.48
+ var mesh := MeshInstance3D.new()
+ main.add_child(mesh)
+ var rival := Brisa.Target.new(&"rival",mesh,origin+Vector3(.38,0,-.8))
+ main.world.targets.append(rival)
+ main.update_prompt()
+ var merchant = main.selected
+ check(merchant.id == &"merchant","frontal priority")
+ rival.point = origin.direction_to(merchant.point)*.9+origin
+ main.update_prompt()
+ check(main.selected == rival and not merchant.mesh.material_overlay,"nearest tie")
+ mesh.hide()
+ main.update_prompt()
+ check(main.selected == merchant and not mesh.material_overlay,"hidden rival")
+ main.world.targets.erase(rival)
+ main.update_prompt()
+ mesh.free()
+ var barrier := StaticBody3D.new()
+ var collider := CollisionShape3D.new()
+ var box := BoxShape3D.new()
+ box.size = Vector3(1,1,.05)
+ collider.shape = box
+ barrier.add_child(collider)
+ barrier.position = origin.lerp(merchant.point,.5)
+ main.add_child(barrier)
+ await physics_frame
+ await physics_frame
+ check(main.selected == null and not main.get_node("HUD/Prompt").visible,"blocked")
+ barrier.queue_free()
+ await face(main,PI)
+ check(main.selected == null,"looking away")
+ await face(main,0)
+ check(main.selected == merchant,"visible again")
 
 func _initialize() -> void:
  run.call_deferred()
@@ -75,21 +135,35 @@ func run() -> void:
  for running in [false,true]:
   player.test_running = running
   await walk(player,Brisa.ROOM+Vector3.BACK)
-  press(main,true)
-  check(not main.switching,"held E")
-  await crossing(main)
+  await crossing(main,&"leave_home")
   check(is_equal_approx(player.rig.desired_distance,4.2 if running else 3.2),"exterior zoom")
   player.rig.zoom(1)
   var turn := Vector3(64,0,2.5)
   var corner := Vector3(64,0,9)
-  for point in [Brisa.MARKET,turn,corner,Brisa.PLAZA,corner,turn,Brisa.MARKET,Brisa.STREET_SPAWN]:
+  await walk(player,Brisa.MARKET)
+  await walk(player,Vector3(58.5,0,1.3))
+  await crossing(main,&"market")
+  check(player.position.distance_to(Brisa.SHOP_SPAWN)<.08,"market arrival")
+  await walk(player,Brisa.SHOP+Vector3(0,0,2.58))
+  await face(main,0)
+  talk(main,&"merchant")
+  await competition(main)
+  await walk(player,Brisa.SHOP_SPAWN)
+  await face(main,0)
+  check(not main.selected and not main.get_node("HUD/Prompt").visible,"lost range")
+  await walk(player,Brisa.SHOP+Vector3(0,0,6))
+  await crossing(main,&"leave_market",PI)
+  check(player.position.distance_to(Brisa.MARKET)<.08,"market exit")
+  for point in [turn,corner,Brisa.PLAZA]:
+   await walk(player,point)
+  await face(main,-.45)
+  talk(main,&"neighbor")
+  for point in [corner,turn,Brisa.MARKET,Brisa.STREET_SPAWN]:
    await walk(player,point)
   print("route running=",running," ",Brisa.STREET_SPAWN.distance_to(Brisa.MARKET)," + ",
    Brisa.MARKET.distance_to(turn)+turn.distance_to(corner)+corner.distance_to(Brisa.PLAZA))
   await walk(player,Brisa.HOME+Vector3.BACK)
-  press(main,true)
-  check(not main.switching,"held E on return")
-  await crossing(main)
+  await crossing(main,&"home")
   player.rig.zoom(10)
   check(is_equal_approx(player.rig.desired_distance,2.8),"interior zoom")
   check(main.player == player and session == main.session,"identity")
@@ -97,7 +171,8 @@ func run() -> void:
  for segment in [[Vector3(1,1,9),Vector3(-1,1,9)],[Vector3(125,1,9),Vector3(127,1,9)],
   [Brisa.STREET_SPAWN,Brisa.HOME],[Brisa.MARKET,Vector3(58.5,0,-1)],
   [Vector3(63,1,17),Vector3(63,1,19)],[Brisa.PLAZA,Brisa.PLAZA+Vector3.RIGHT*3],
-  [Brisa.START,Brisa.ROOM],[Brisa.START,Brisa.START+Vector3.LEFT*4]]:
+  [Brisa.SHOP_SPAWN,Brisa.MERCHANT],[Brisa.SHOP_SPAWN,Brisa.SHOP_SPAWN+Vector3.RIGHT*3.9],
+  [Brisa.PLAZA,Brisa.NEIGHBOR],[Brisa.START,Brisa.ROOM],[Brisa.START,Brisa.START+Vector3.LEFT*4]]:
   var lift := Vector3.UP*.5
   check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(segment[0]+lift,segment[1]+lift,1)).is_empty(),"boundary "+str(segment))
  player.position.y -= 15

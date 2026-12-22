@@ -1,6 +1,8 @@
 extends Node3D
 
 const Brisa = preload("res://scripts/mvp/brisa.gd")
+signal talk_requested(id: StringName)
+var selected: Brisa.Target
 var inside := true
 var switching := false
 var exterior_zoom := 3.2
@@ -63,6 +65,7 @@ func set_control(enabled: bool) -> void:
  session.controlled = enabled
  $HUD/Status.text = "MVP   ·   " + session.time_label()
  if not enabled:
+  update_prompt()
   $HUD/Status.text += "     Pausa   ·   Clic para jugar"
 
 func _notification(what: int) -> void:
@@ -70,8 +73,14 @@ func _notification(what: int) -> void:
   pause_game()
 
 func _input(event: InputEvent) -> void:
- if event.is_action_pressed("interact") and reachable():
-  cross_door()
+ if event.is_action_pressed("interact"):
+  if selected and selected == choose_target():
+   if selected.body:
+    $HUD/Prompt.text = "[E] Hablar · " + ("Comerciante" if selected.id == &"merchant" else "Vecina")
+    talk_requested.emit(selected.id)
+   else:
+    cross_door(selected.id)
+   get_viewport().set_input_as_handled()
  elif event.is_action_pressed("pause"):
   pause_game()
   get_viewport().set_input_as_handled()
@@ -82,7 +91,8 @@ func _input(event: InputEvent) -> void:
   Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _process(_delta: float) -> void:
- update_prompt()
+ # A compressed spring arm can put the lens inside the player's shoulders.
+ player.visual.visible = player.rig.camera.global_position.distance_to(player.rig.global_position) > .85
  if not requesting_lock and not session.controlled:
   return
  var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -103,9 +113,9 @@ func arrive(at: Vector3, yaw: float) -> void:
  var rig = player.rig
  rig.yaw = yaw
  rig.rotation.y = yaw
- rig.pitch = -.21 if inside else -.08
+ rig.pitch = -.25 if inside else -.08
  rig.arm.rotation.x = rig.pitch
- rig.camera.fov = 68 if inside else 61
+ rig.camera.fov = 74 if inside else 61
  rig.home_distance = 2.2 if inside else 3.2
  rig.zoom_limit = 2.8 if inside else 6.0
  rig.desired_distance = rig.home_distance if inside else exterior_zoom
@@ -113,23 +123,71 @@ func arrive(at: Vector3, yaw: float) -> void:
  rig.global_position = player.position + Vector3.UP*1.3
  player.visual.rotation.y = yaw
 
-func reachable() -> bool:
- return session.controlled and not switching and player.position.distance_to(world.doors[inside].position) < 1.65
+func choose_target() -> Brisa.Target:
+ if not session.controlled or switching:
+  return null
+ var camera: Camera3D = player.rig.camera
+ var origin: Vector3 = player.position + Vector3.UP*1.48
+ var forward: Vector3 = -player.rig.global_basis.z
+ var space := get_world_3d().direct_space_state
+ var best: Brisa.Target
+ var best_alignment := -INF
+ var nearest := INF
+ for target in world.targets:
+  var offset: Vector3 = target.point-origin
+  var distance := offset.length()
+  if not target.available or not target.mesh.is_visible_in_tree():
+   continue
+  if distance > (2.1 if target.body else 1.4):
+   continue
+  if target.id == &"merchant" and player.position.z < Brisa.SHOP.z+2.14:
+   continue
+  if not camera.is_position_in_frustum(target.point):
+   continue
+  if not target.body and offset.dot(target.mesh.basis.z) >= 0:
+   continue
+  var alignment := forward.dot(offset.normalized())
+  if alignment < 0:
+   continue
+  if is_equal_approx(alignment,best_alignment):
+   if distance >= nearest:
+    continue
+  elif alignment < best_alignment:
+   continue
+  if not clear_path(space,origin,target) or not clear_path(space,camera.global_position,target):
+   continue
+  best = target
+  nearest = distance
+  best_alignment = alignment
+ return best
+
+func clear_path(space: PhysicsDirectSpaceState3D, origin: Vector3, target: Brisa.Target) -> bool:
+ var ray := PhysicsRayQueryParameters3D.create(origin,target.point,1)
+ if target.body:
+  ray.exclude = [target.body.get_rid()]
+ return space.intersect_ray(ray).is_empty()
+
+func _physics_process(_delta: float) -> void:
+ update_prompt()
 
 func update_prompt() -> void:
- var door = world.doors[inside]
+ var next := choose_target()
  var prompt = $HUD/Prompt
- prompt.visible = reachable()
- door.material_overlay = world.glow if prompt.visible else null
- if prompt.visible:
-  prompt.text = "[E] Salir" if inside else "[E] Entrar"
-  var camera = player.rig.camera
-  var target = door.position + Vector3(0,2.1,.2)
+ if selected != next:
+  if selected:
+   selected.mesh.material_overlay = null
+  selected = next
+  prompt.visible = selected != null
+  if selected:
+   selected.mesh.material_overlay = world.glow
+   prompt.text = "[E] Hablar" if selected.body else ("[E] Salir" if inside else "[E] Entrar")
+ if selected:
+  var point := selected.point+Vector3.UP*(.52 if selected.body else .6)
   var size := get_viewport().get_visible_rect().size
-  var pos = size * Vector2(.5,.2) if camera.is_position_behind(target) else camera.unproject_position(target)
+  var pos: Vector2 = player.rig.camera.unproject_position(point)
   prompt.position = (pos-prompt.size*.5).clamp(Vector2(16,65),size-prompt.size-Vector2(16,16))
 
-func cross_door() -> void:
+func cross_door(id: StringName) -> void:
  switching = true
  set_control(session.controlled)
  update_prompt()
@@ -137,7 +195,11 @@ func cross_door() -> void:
  if not inside:
   exterior_zoom = player.rig.desired_distance
  inside = not inside
- arrive(Brisa.RETURN if inside else Brisa.STREET_SPAWN,PI if inside else -2.0)
+ match id:
+  &"home": arrive(Brisa.RETURN,PI)
+  &"leave_home": arrive(Brisa.STREET_SPAWN,-2.0)
+  &"market": arrive(Brisa.SHOP_SPAWN,0)
+  &"leave_market": arrive(Brisa.MARKET,-2.0)
  await get_tree().physics_frame
  await get_tree().physics_frame
  await create_tween().tween_property($HUD/Fade,"color:a",0.0,.18).finished

@@ -84,3 +84,17 @@ Miniatura sin editar de [Stylized low poly woman wearing a hoodie](https://sketc
 
 ## Character Showcase · Lu Arantes
 Kayque Rotondo, radio_host_lu.glb, CC0 1.0, coste 0 €. [Procedencia, revisión y permisos de uso, modificación y redistribución](art/research/character-casting/licencias.md) y [texto](art/research/character-casting/CC0.txt). Copia íntegra del casting, SHA-256 98bacd3987f6e506035f288b6252e3374430b6c02f22cc6cccb6db92a9b01a9b. Orientación, filtrado y adaptación de clips en Godot.
+
+## D1-T03 · Mercado e interlocutores provisionales · 22/12/2026
+
+Verificados antes de integrar los originales de `builds/character-casting/models` por SHA-256 contra [las fichas del casting, enlaces directos y licencias](art/research/character-casting/licencias.md). Los tres permiten uso comercial, modificación y redistribución sin atribución obligatoria bajo [CC0 1.0](art/research/character-casting/CC0.txt). Coste 0 €. [Preparación en Blender](../tools/prepare_cast_d1.py) conserva mallas, materiales y esqueletos, retira auxiliares y selecciona y renombra clips. En Woman Casual se completa la rotación ausente de UpperArm.R en Female_Idle con la pose final de Female_Standing del mismo original. Escala en Godot. Los originales permanecen fuera del juego.
+
+| Destino | Fuente | SHA-256 del GLB derivado |
+|---|---|---|
+| `assets/characters/d1/merchant.glb` · reposo | Rafa Okumura, Kayque Rotondo, revisión 06fb177e | `055d9d9e1849339419596ed63e923d845d4d9ba5599d70d43a66dfc8fca293d7` |
+| `assets/characters/d1/neighbor.glb` · reposo | Woman Casual, Quaternius vía Poly Pizza | `769d555230d3fc5038b7d818a773bfe7bb88f746c7d06f18ab5526d6f14686ee` |
+| `tests/mvp/rig_trial.glb` · reposo, marcha y carrera, solo prueba nativa | Man, Quaternius vía Poly Pizza | `78a5c550b32d44bef54205ab0258b2705d3f7ddd139665de74cd282a366b8ff2` |
+
+`assets/environment/market_d1.glb` (SHA-256 `bdc4c7e0621ad06aedb17a88d70bc7bcb6455fbc745e9374342cd8844ceca129`) es modelado local de tienda, mostrador, estantes, envases, rótulos y puertas. [Fuente Blender](../tools/build_market_d1.py) con funciones del laboratorio y madera local de Street bajo los permisos de T02. Godot extrae la madera JPG y la textura PNG de Rafa. Web MVP añade `licenses/NPC.txt` y conserva CC0, Lu, Street y MakeHuman.
+
+Para reproducir, ejecutar Blender 4.5.9 con `-b --python-exit-code 1 -P` y cada script desde la raíz. Escriben en `builds/mvp/blender`. Importar una copia en Godot 4.8 sin sobrescribir los originales.
