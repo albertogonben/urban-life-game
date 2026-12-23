@@ -1,0 +1,119 @@
+extends CanvasLayer
+
+var qa := false
+var timer := 0.0
+var panel := Label.new()
+var probe: JavaScriptObject
+var meters := 0.0
+
+func _ready() -> void:
+ panel.position = Vector2(24, 670)
+ panel.add_theme_constant_override("outline_size",5)
+ panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ panel.hide()
+ add_child(panel)
+ set_physics_process(false)
+ if OS.has_feature("web"):
+  qa = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('qa') === '1'"))
+  if qa and JavaScriptBridge.eval("typeof window.mvpProbe?.draw === 'function'"):
+   probe = JavaScriptBridge.get_interface("mvpProbe")
+   set_physics_process(true)
+   RenderingServer.frame_post_draw.connect(sample_draw)
+
+ elif "--capture-mvp" in OS.get_cmdline_user_args():
+  await capture_route()
+
+func _physics_process(_delta: float) -> void:
+ # Metrics follows Player in the scene. Only count move_and_slide, never arrive().
+ var player: CharacterBody3D = get_parent().player
+ if player.is_physics_processing():
+  var movement := player.get_position_delta()
+  meters += Vector2(movement.x,movement.z).length()
+
+func sample_draw() -> void:
+ var main = get_parent()
+ probe.draw(meters,main.session.controlled,main.switching,main.inside,main.in_shop)
+
+func capture_route() -> void:
+ var main = get_parent()
+ await capture("native")
+ main.set_process(false)
+ main.set_control(true)
+ main.inside = false
+ main.session.crossed(&"leave_home")
+ main.arrive(main.Brisa.STREET_SPAWN,-2.0)
+ await capture("native-street")
+ main.arrive(main.Brisa.MARKET,0)
+ await capture("native-market")
+ main.inside = true
+ main.in_shop = true
+ main.session.crossed(&"market")
+ main.arrive(main.Brisa.SHOP_SPAWN,0)
+ await capture("native-shop")
+ main.arrive(main.Brisa.SHOP+Vector3(-.25,0,2.52),0)
+ await capture("native-counter")
+ main.start_dialog(&"merchant")
+ main.hud.show_dialog(main.Dialog.OFFER)
+ await capture("native-offer")
+ main.accept_offer()
+ main.set_control(true)
+ main.arrive(main.Brisa.SHOP+Vector3(2.92,0,3.54),PI/2)
+ await capture("native-shelves")
+ main.arrive(main.Brisa.SHOP+Vector3(0,0,6.12),PI)
+ await capture("native-exit")
+ main.inside = false
+ main.in_shop = false
+ main.arrive(main.Brisa.PLAZA+Vector3(-3,0,2),-1.25)
+ await capture("native-plaza")
+ main.arrive(main.Brisa.PLAZA+Vector3.LEFT*1.3,-PI/2)
+ await capture("native-neighbor")
+ main.start_dialog(&"neighbor")
+ await capture("native-thanks")
+ main.hud.show_dialog(main.Dialog.NONE)
+ main.set_control(true)
+ await capture("native-reward")
+
+func capture(file: String) -> void:
+ for i in 4:
+  await get_tree().physics_frame
+ # The native fixture disables Main._process to bypass pointer capture.
+ get_parent().update_player_visibility()
+ await RenderingServer.frame_post_draw
+ if get_viewport().get_texture().get_image().save_png("res://builds/qa/"+file+".png") != OK:
+  push_error("Native capture failed")
+
+func _unhandled_input(event: InputEvent) -> void:
+ if event.is_action_pressed("toggle_fps"):
+  panel.visible = not panel.visible
+
+func _process(delta: float) -> void:
+ timer += delta
+ if timer < 0.1:
+  return
+ timer = 0
+ if panel.visible:
+  panel.text = "%d FPS" % Engine.get_frames_per_second()
+ if qa:
+  var main = get_parent()
+  var p = main.player
+  var hud = main.hud
+  var session = main.session
+  var destination = main.destination()
+  var stats := {"scene":main.scene_file_path,"players":get_tree().get_nodes_in_group("player").size(),
+   "objective":hud.objective.text if hud.objective.visible else "",
+   "destination":destination.id if destination else "","marker":hud.marker.visible,
+   "hint":hud.hint.text if hud.hint.visible else "","dialog":main.Dialog.keys()[hud.dialog],
+   "notice":hud.notice.text if hud.notice.visible else "","seconds":hud.notice_left,
+   "warning":hud.warning.text if hud.warning.visible else "","date":session.date,
+   "save":main.Autosave.Status.keys()[main.autosave.status],"shop":main.in_shop,
+   "restricted":main.world.west_limit.collision_layer != 0 or main.world.east_limit.collision_layer != 0,
+   "balance":session.balance,"xp":session.xp,"free":session.free_slots,"parcel":session.has_package,
+   "completed":session.completed,"shopping":session.shopping_unlocked,"next":session.mis002_unlocked,
+   "view":str(p.rig.camera.global_transform),"facing":p.visual.rotation.y,
+   "visible":p.visual.visible,"arm":p.rig.camera.global_position.distance_to(p.rig.global_position),
+   "time":main.session.time_label(),"active":main.session.controlled,"x":p.position.x,"z":p.position.z,
+   "inside":main.inside,"prompt":main.get_node("HUD/Prompt").text if main.selected else "",
+   "target":main.selected.id if main.selected else "",
+   "door":main.selected != null and not main.selected.body,"switching":main.switching,
+   "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
+  JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(stats))

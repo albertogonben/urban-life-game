@@ -1,0 +1,89 @@
+param(
+ [ValidateSet('Validate','Run','Export','Serve')][string]$Action = 'Validate',
+ [string]$Godot = $env:GODOT_PATH,
+ [int]$Port = 8070,
+ [int]$QuitAfter = 0
+)
+. "$PSScriptRoot/Common.ps1"
+if ($Action -eq 'Serve') {
+ & "$PSScriptRoot/Serve-Web.ps1" -Mvp -Port $Port
+ return
+}
+$exe = (Resolve-Path -LiteralPath (Find-Godot $Godot)).Path
+$source = $ProjectRoot
+$out = Join-Path $source 'builds/mvp'
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+if (!(Test-Path "$source/builds/.gdignore")) { New-Item "$source/builds/.gdignore" -ItemType File | Out-Null }
+$utf8 = New-Object Text.UTF8Encoding($false)
+$temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+if ($temp.StartsWith($source + '\',[StringComparison]::OrdinalIgnoreCase)) { throw 'TEMP inside project' }
+$ProjectRoot = Join-Path $temp ("ulg-mvp-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $ProjectRoot | Out-Null
+try {
+ # Copy runtime inputs only. Common.ps1 writes logs relative to ProjectRoot.
+ foreach ($pattern in @('export_presets.cfg','assets/ui/icon.svg*','assets/environment/street*','assets/environment/brisa_d1*',
+   'assets/environment/market_d1*','assets/characters/d1','assets/characters/radio_host_lu*','scenes/player','scenes/world','scenes/camera','scenes/mvp',
+   'scripts/mvp','scripts/player.gd*','scripts/orbit_camera.gd*','scripts/humanoid.gd*',
+   'scripts/neighborhood.gd*','scripts/rivermont_assets.gd*','tests/mvp','tools/Write-Notices.gd*')) {
+  $parent = Split-Path $pattern
+  $dest = if ($parent) { Join-Path $ProjectRoot $parent } else { $ProjectRoot }
+  New-Item -ItemType Directory -Force -Path $dest | Out-Null
+  Copy-Item -Path "$source/$pattern" -Destination $dest -Recurse
+ }
+ $scene = 'res://scenes/mvp/main.tscn'
+ $config = [IO.File]::ReadAllText("$source/project.godot").Replace('res://scenes/main/main.tscn',$scene)
+ if (!$config.Contains('run/main_scene="' + $scene + '"')) { throw 'Unexpected main scene' }
+ [IO.File]::WriteAllText("$ProjectRoot/project.godot",($config -replace 'config/name=.*','config/name="Urban Life MVP"'),$utf8)
+ $base = @('--headless','--path',$ProjectRoot)
+ Invoke-Godot $exe ($base + @('--editor','--import','--quit')) 'import.log'
+ if ($Action -eq 'Run') {
+  $options = @('--path',$ProjectRoot,$scene)
+  if ($QuitAfter -gt 0) { $options += @('--quit-after',"$QuitAfter","--","--capture-mvp") }
+  New-Item -ItemType Directory -Force -Path "$out/qa" | Out-Null
+  Invoke-Godot $exe $options 'native.log'
+  if ($QuitAfter -gt 0) {
+   Invoke-Godot $exe @('--path',$ProjectRoot,'--quit-after','450','--fixed-fps','60','--script','res://tests/mvp/rig_trial.gd') 'rig.log'
+   if (!(Select-String -Quiet -Path "$ProjectRoot/builds/qa/rig.log" -Pattern 'Rig trial complete')) { throw 'Incomplete trial' }
+   Copy-Item "$ProjectRoot/builds/qa/native*.png" "$out/qa" -Force
+  }
+  return
+ }
+ Invoke-Godot $exe ($base + @('--fixed-fps','60','--script','res://tests/mvp/runtime.gd')) 'runtime.log'
+ if ($Action -ne 'Export') { return }
+ $web = "$ProjectRoot/builds/mvp/web"
+ New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
+ Invoke-Godot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
+ $pack = Get-Content "$ProjectRoot/builds/qa/export.log" -Raw
+ if (!$pack.Contains('scripts/mvp/hud.gdc')) { throw 'Missing mission HUD' }
+ foreach ($script in @('autosave','browser','checkpoint')) {
+  if (!$pack.Contains("scripts/mvp/storage/$script.gdc")) { throw "Missing $script" }
+ }
+ foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','brisa_d1.glb.import','market_d1.glb.import','merchant.glb.import','neighbor.glb.import','street.glb.import','radio_host_lu.glb.import')) {
+  if (!$pack.Contains($part)) { throw "Missing $part" }
+ }
+ if ($pack -match 'tests/mvp/|art_lab/|scripts/main.gdc|mensajero_v5.glb|Brisa.glb') { throw 'Unexpected dependency' }
+ Invoke-Godot $exe ($base + @('--script','res://tools/Write-Notices.gd','--','mvp')) 'notices.log'
+ Copy-Item "$source/art/licenses/*" "$web/licenses"
+ Copy-Item "$source/assets/characters/rivermont/licenses/*" "$web/licenses/makehuman"
+ 'Lu Arantes - radio_host_lu.glb - Kayque Rotondo - CC0 1.0 (CC0.txt)' | Set-Content "$web/licenses/Lu.txt" -Encoding ASCII
+ @('Rafa Okumura - Kayque Rotondo - merchant.glb (idle)',
+   'Woman Casual - Quaternius - neighbor.glb (idle)',
+   'CC0 1.0 (CC0.txt)') | Set-Content "$web/licenses/NPC.txt" -Encoding ASCII
+ foreach ($name in @('index.html','index.js','index.pck','index.wasm','THIRD_PARTY_NOTICES.txt',
+  'licenses/NPC.txt','licenses/Lu.txt','licenses/Street.md','licenses/CC0.txt','licenses/makehuman/LICENSE.md',
+  'licenses/makehuman/LICENSE.ASSETS.md','licenses/makehuman/procedencia.json')) {
+  if (!(Get-Item "$web/$name").Length) { throw "Missing $name" }
+ }
+ if (Test-Path "$out/web") { Rename-Item -LiteralPath "$out/web" -NewName ("previous-" + [guid]::NewGuid()) }
+ Copy-Item -LiteralPath $web -Destination "$out/web" -Recurse
+ Write-Host "MVP: $out/web/index.html"
+} finally {
+ if (Test-Path "$ProjectRoot/builds/qa") {
+  New-Item -ItemType Directory -Path "$out/qa" -Force | Out-Null
+  Copy-Item "$ProjectRoot/builds/qa/*.log" "$out/qa" -Force
+ }
+ $resolved = (Resolve-Path -LiteralPath $ProjectRoot).Path
+ if ((Split-Path $resolved) -eq $temp.TrimEnd('\') -and (Split-Path $resolved -Leaf) -match '^ulg-mvp-[a-f0-9-]{36}$') {
+  Remove-Item -LiteralPath $resolved -Recurse -Force
+ }
+}

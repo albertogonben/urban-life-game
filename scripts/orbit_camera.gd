@@ -4,6 +4,8 @@ const DEFAULT_DISTANCE := 3.2
 const MIN_DISTANCE := 1.8
 const MAX_DISTANCE := 6.0
 const DEFAULT_PITCH := -0.10
+var zoom_limit := MAX_DISTANCE
+var home_distance := DEFAULT_DISTANCE
 var yaw := 0.0
 var pitch := DEFAULT_PITCH
 var desired_distance := DEFAULT_DISTANCE
@@ -42,12 +44,12 @@ func _unhandled_input(event: InputEvent) -> void:
   rotate_from_mouse(event.relative)
 
 func zoom(amount: float) -> void:
- desired_distance = clampf(desired_distance + amount,MIN_DISTANCE,MAX_DISTANCE)
+ desired_distance = clampf(desired_distance + amount,MIN_DISTANCE,zoom_limit)
 
 func reset_view() -> void:
  yaw = get_parent().visual.rotation.y
  pitch = DEFAULT_PITCH
- desired_distance = DEFAULT_DISTANCE
+ desired_distance = home_distance
 
 func rotate_from_mouse(relative: Vector2) -> void:
  yaw -= relative.x * SENSITIVITY
