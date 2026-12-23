@@ -80,6 +80,21 @@ func persistence() -> void:
   check(save.status == (Autosave.Status.INCOMPATIBLE if bad == future else Autosave.Status.INVALID),"reject malformed point")
   save.save_result(state)
   check(store.writes.size() == before and not recovered.completed and store.data.primary == bad,"preserve unknown")
+ for auxiliary in ["backup","candidate"]:
+  store.data = {"primary":initial,"backup":initial,"candidate":null}
+  store.data[auxiliary] = future
+  var protected_records := store.data.duplicate()
+  recovered = Session.new()
+  save = Autosave.new(store)
+  save.start(recovered)
+  check(save.status == Autosave.Status.INCOMPATIBLE,"unknown "+auxiliary)
+  recovered.crossed(&"leave_home")
+  recovered.crossed(&"market")
+  recovered.accept()
+  recovered.deliver()
+  save.save_result(recovered)
+  save.retry(recovered)
+  check(store.data == protected_records and store.writes.size() == before,"protect "+auxiliary)
  for failure in ["candidate","truncate","backup","read","verification"]:
   store = Storage.new()
   store.fail = failure

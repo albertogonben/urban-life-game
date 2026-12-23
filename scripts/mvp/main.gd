@@ -146,9 +146,12 @@ func _input(event: InputEvent) -> void:
   requesting_lock = true
   Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func _process(_delta: float) -> void:
+func update_player_visibility() -> void:
  # A compressed spring arm can put the lens inside the player's shoulders.
  player.visual.visible = player.rig.camera.global_position.distance_to(player.rig.global_position) > .85
+
+func _process(_delta: float) -> void:
+ update_player_visibility()
  if not requesting_lock and not session.controlled:
   return
  var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED

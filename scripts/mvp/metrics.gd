@@ -3,6 +3,8 @@ extends CanvasLayer
 var qa := false
 var timer := 0.0
 var panel := Label.new()
+var probe: JavaScriptObject
+var meters := 0.0
 
 func _ready() -> void:
  panel.position = Vector2(24, 670)
@@ -10,11 +12,27 @@ func _ready() -> void:
  panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
  panel.hide()
  add_child(panel)
+ set_physics_process(false)
  if OS.has_feature("web"):
   qa = bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('qa') === '1'"))
+  if qa and JavaScriptBridge.eval("typeof window.mvpProbe?.draw === 'function'"):
+   probe = JavaScriptBridge.get_interface("mvpProbe")
+   set_physics_process(true)
+   RenderingServer.frame_post_draw.connect(sample_draw)
 
  elif "--capture-mvp" in OS.get_cmdline_user_args():
   await capture_route()
+
+func _physics_process(_delta: float) -> void:
+ # Metrics follows Player in the scene. Only count move_and_slide, never arrive().
+ var player: CharacterBody3D = get_parent().player
+ if player.is_physics_processing():
+  var movement := player.get_position_delta()
+  meters += Vector2(movement.x,movement.z).length()
+
+func sample_draw() -> void:
+ var main = get_parent()
+ probe.draw(meters,main.session.controlled,main.switching,main.inside,main.in_shop)
 
 func capture_route() -> void:
  var main = get_parent()
@@ -58,6 +76,8 @@ func capture_route() -> void:
 func capture(file: String) -> void:
  for i in 4:
   await get_tree().physics_frame
+ # The native fixture disables Main._process to bypass pointer capture.
+ get_parent().update_player_visibility()
  await RenderingServer.frame_post_draw
  if get_viewport().get_texture().get_image().save_png("res://builds/qa/"+file+".png") != OK:
   push_error("Native capture failed")
@@ -90,6 +110,7 @@ func _process(delta: float) -> void:
    "balance":session.balance,"xp":session.xp,"free":session.free_slots,"parcel":session.has_package,
    "completed":session.completed,"shopping":session.shopping_unlocked,"next":session.mis002_unlocked,
    "view":str(p.rig.camera.global_transform),"facing":p.visual.rotation.y,
+   "visible":p.visual.visible,"arm":p.rig.camera.global_position.distance_to(p.rig.global_position),
    "time":main.session.time_label(),"active":main.session.controlled,"x":p.position.x,"z":p.position.z,
    "inside":main.inside,"prompt":main.get_node("HUD/Prompt").text if main.selected else "",
    "target":main.selected.id if main.selected else "",

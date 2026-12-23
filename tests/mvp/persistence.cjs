@@ -12,7 +12,7 @@ const profile = mkdtempSync(resolve(out,'chrome-d1-'));
 const errors = [];
 let page, initial, result;
 
-async function run(label, test) {
+async function run(label, test, probe) {
  const server = spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File','tools/Mvp.ps1','Serve'],{windowsHide:true});
  let context;
  try {
@@ -26,7 +26,8 @@ async function run(label, test) {
   page = context.pages()[0];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
-  await page.addInitScript(key => {
+  if (probe) await page.addInitScript(probe);
+  else await page.addInitScript(key => {
    const original = Storage.prototype.setItem;
    window.writes = [];
    Storage.prototype.setItem = function(name, value) {
@@ -40,12 +41,12 @@ async function run(label, test) {
   await page.bringToFront();
   await page.goto(url+'?qa=1');
   await ready();
-  await test();
+  await test({page,market,collect,deliver,move,face,door,press,wait,state});
   assert.deepEqual(errors,[]);
  } catch (error) {
-  if (context && !page.isClosed()) {
+  if (page && !page.isClosed()) {
    console.log(await state(),errors);
-   await capture('failure');
+   if (!probe) await capture('failure');
   }
   throw error;
  } finally {
@@ -188,7 +189,13 @@ async function journey() {
  await home();
  assert.deepEqual(await read(),[initial,initial,null]);
  await street();
+ await face(0);
+ await door(true);
+ assert.equal((await state()).objective,'Ve a Mercado Brisa');
+ assert.equal((await state()).destination,'leave_home');
  assert.deepEqual(await writes(),[]);
+ await face(0);
+ await door(false);
  await reload();
  await home();
  await market();
@@ -197,6 +204,17 @@ async function journey() {
  await home();
  await market();
  await collect();
+ await face(0);
+ await door(true);
+ await move('w',()=>window.mvpQA.z<2.8);
+ await press('e');
+ await press('Enter');
+ await press('g');
+ await page.waitForTimeout(400);
+ assert.equal((await state()).dialog,'NONE');
+ progress(await state(),false,true);
+ await face(Math.PI);
+ await door(false);
  await face(Math.PI/2);
  await move('w',()=>window.mvpQA.x<14.4,true);
  await face(0);
@@ -328,7 +346,8 @@ async function faults() {
  console.log('Simulated storage failures OK');
 }
 
-(async () => {
+module.exports = {run};
+if (require.main === module) (async () => {
  if (process.argv.includes('--faults')) await run('faults',faults);
  else {
   await run('create',create);

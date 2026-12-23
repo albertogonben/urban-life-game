@@ -5,18 +5,18 @@ Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
 | Entrega | Estado |
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
-| D1 · Primer reparto | En curso |
+| D1 · Primer reparto | Candidata integrada para QA independiente |
 | D2 · Partidas y protagonistas | Sin iniciar |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
-**D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Pendiente T06 integración.
+**D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Esperar autorización de T06 en esta rama. QA independiente al integrar D1.
+**Próximo paso.** Revisión QA independiente de la candidata D1 en otra conversación. D2 sin iniciar.
 
 ## D1-T01 · Base ejecutable
 
@@ -129,4 +129,56 @@ node tests/mvp/persistence.cjs --faults
 - PoC aislada en `builds/mvp/poc-t05-*`. `Export-Web.ps1` ejecutó `Validate.ps1`, con 41 comprobaciones de integración y movimiento sin fallos. Exportación sin recursos del MVP. Salidas históricas intactas. Sin revisión gráfica nueva de la PoC.
 - Evidencias locales en `builds/mvp/qa` con `runtime.log`, `rig.log`, `chrome-t05.log`, `persistence-t05.log`, `persistence--faults-t05.log`, `poc-t05.log`, `native*.png`, `reward.png` y `save-*.png`. Los perfiles `chrome-d1-*` y las partidas quedan fuera de Git.
 
-**Pendiente.** T06 debe comprobar la integración del recorrido y medir el rendimiento de D1 antes de la revisión independiente. D2 deberá ampliar el formato para ranuras y puntos manuales, decidir la migración del punto provisional de Lu y ofrecer gestión y recuperación explícitas. D1 presupone una sola pestaña de juego por partida. No hay sincronización entre sesiones simultáneas.
+**Dependencia para D2.** Ampliar el formato para ranuras y puntos manuales, decidir la migración del punto provisional de Lu y ofrecer gestión y recuperación explícitas. D1 presupone una sola pestaña de juego por partida. No hay sincronización entre sesiones simultáneas.
+
+## D1-T06 · Integración del primer reparto · 23 de diciembre de 2026
+
+DEV en `codex/d1-primer-reparto`, sobre T05 `b8c5aec`. Se mantienen la escala de T02, el estudio, el paseo diurno y el mercado, Lu y los dos NPC provisionales de T03, el HUD y las reglas de T04 y el punto automático v1 de T05. El marcador guía sin mapa. Compras y MIS-002 son desbloqueos internos. El menú, las ranuras y los protagonistas definitivos quedan fuera de D1.
+
+### Reproducción
+
+Desde la raíz en Windows PowerShell 5.1 con `GODOT_PATH` y `PLAYWRIGHT_MODULE` según T01. Mantener Chrome visible y en primer plano. Cada prueba usa un perfil aislado en el origen `http://127.0.0.1:8070/`.
+
+~~~powershell
+.\tools\Mvp.ps1 Validate
+.\tools\Mvp.ps1 Run -QuitAfter 180
+.\tools\Mvp.ps1 Export
+.\tools\Mvp.ps1 Serve
+# En otra consola con Serve activo
+node tests/mvp/chrome.cjs
+# Tras detener Serve con Ctrl+C, ejecutar en serie con el puerto libre
+node tests/mvp/persistence.cjs
+node tests/mvp/persistence.cjs --faults
+node tests/mvp/performance.cjs
+~~~
+
+### Comprobaciones DEV
+
+Evidencias DEV conservadas en `builds/mvp/qa/d1-t06-b8c5aec/`. Godot 4.8 estable `6b1d9928d`, Compatibility, 1280 × 720, Google Chrome 159.0.8154.113.
+
+- **Headless.** Importación limpia, reglas, autoguardado, física a 60 pasos/s y recorrido de 45 + 56 m andando y corriendo superados. Incluye suelo, límites, puertas, bloqueo por obstáculo, interacción repetida y recuperación. Una prueba nueva verifica que completar y reintentar respeta una copia o candidato de versión posterior. Ver `runtime.log`.
+- **Gráficos nativos.** OpenGL 3.3, GTX 1650, controlador 555.99. Revisión de `native*.png` en posiciones de control. El ensayo del segundo esqueleto de T03 pasó en ambos interiores con reposo, marcha y carrera (`rig.log`). La captura junto al estante desactivaba también la ocultación de Lu con el brazo comprimido. Ahora aplica la misma regla de cámara que el juego. Comparar `before-t06-shelves.png` y `native-shelves.png`.
+- **Web de producción.** Verificados inicio MVP, hilos desactivados, seis GLB, scripts compartidos y de D1, avisos de Godot, CC0, Street, Lu, NPC y las tres copias históricas de MakeHuman. Sin ensayo, laboratorios, escena de inicio ni barrio de la PoC. SHA-256 de Lu conforme al registro. Ver `export.log`. La conexión al medidor se limita a QA con el instrumento presente para evitar el error de interfaz ausente en el recorrido normal.
+- **Chrome visible.** [Recorrido](../../tests/mvp/chrome.cjs) completo por teclado y ratón. **68,21 s** desde el clic inicial hasta el agradecimiento, con carrera, capturas, pausas, desvíos y reapertura de la oferta. Los 2–4 minutos son una referencia humana sin evaluar. Se comprobaron los controles de T01 y T04, pérdida de captura y de foco, tecla mantenida sin movimiento residual, encuadre del diálogo y cierre por capas. E fuera del alcance no cruza la puerta. Al alejarse del estante reaparece Lu. Objetivos, rótulos, marcadores, acciones y condiciones visibles sin solapamientos que impidan el recorrido. Un solo paquete y una tarjeta con la recompensa y el guardado. Regreso al estudio tras cruzar el antiguo límite oeste. Ver `chrome-t06.log`, `chrome.png`, `exit.png`, `limit.png`, `market-entry.png`, `shelves.png`, `offer.png`, `details.png`, `collected.png`, `plaza.png`, `neighbor.png`, `thanks.png`, `reward.png` y `return.png`.
+
+- **Persistencia real.** Tres aperturas del mismo perfil con cierre de Chrome y reinicio de Serve entre ellas. Una creación inicial antes de la guía. Volver a casa durante la guía y visitar el mercado y el estudio con paquete no produjo escrituras. Recargar antes de entregar recuperó el inicio. La única actualización del resultado se verificó con el agradecimiento abierto. Tres recargas desde entonces y reapertura en casa con exploración, ambos desbloqueos, 20 urbanitos, 10 XP, 10 huecos libres, 10:00 y cámara inicial. Sin paquete, diálogos, aviso ni nuevo cobro al visitar ambos NPC. Partida ordinaria separada. Ver `persistence-t06.log`, `save-parcel-home.png`, `save-thanks.png` y `save-reopened.png`.
+- **Fallos simulados.** En otro perfil se repitieron los casos de T05 de escritura interrumpida, lectura denegada, truncamiento con y sin copia, XP incoherente y versión posterior. Se conservó el punto válido, sin sobrescribir datos desconocidos ni confirmar un éxito falso. «Solo esta sesión» sobrevivió a la tarjeta temporal. G guardó el mismo resultado sin pagar de nuevo. Ver `faults-t06.log`, `save-interrupted.png`, `save-RECOVERED.png`, `save-INVALID.png` y `save-INCOMPATIBLE.png`.
+- **Regresión PoC.** En una carpeta nueva `builds/mvp/poc-t06-*` con copias de project.godot, export_presets.cfg, assets, scenes, scripts, tests, tools y art/licenses se ejecutó `.\tools\Export-Web.ps1`. Incluyó `Validate.ps1`, 41 comprobaciones de integración y movimiento sin fallos. Exportación sin recursos MVP. Coinciden los hashes de los 15 archivos históricos antes y después. Ver `poc-t06.log`. Sin nueva revisión gráfica de la PoC.
+
+### Medición diurna
+
+[Prueba de rendimiento](../../tests/mvp/performance.cjs) en la misma exportación, sin vídeo ni capturas. Excluye la carga y un primer reparto completo de calentamiento hasta que desaparece el aviso. Desde la plaza, caminar al mercado, entrar, acercarse al mostrador, salir, regresar al estudio, entrar y salir, pasar de nuevo por el mercado y volver a la plaza. Incluye giros de ratón, paradas y cuatro transiciones. Sin cambios de velocidad ni posición por la prueba.
+
+Con `?qa=1` y el medidor instalado, [Metrics](../../scripts/mvp/metrics.gd) suma la longitud horizontal del desplazamiento de cada paso de `move_and_slide` con física activa. Excluye los cambios de coordenadas de las puertas. En cada `frame_post_draw` se lee `performance.now()` en Chrome. Los intervalos miden la cadencia de dibujo de Godot, sin acreditar la presentación física en el monitor. Media por número de intervalos dividido por segundos, percentiles por rango superior, sin retirar extremos. La pérdida de foco, visibilidad, contexto gráfico o captura invalida la muestra. `performance.json` conserva tiempos, metros acumulados, zonas e incidencias.
+
+Intel Core i5-13600K, 31,75 GiB de RAM disponibles para el sistema, GTX 1650 mediante ANGLE D3D11 y WebGL 2. Área CSS y búfer de dibujo de 1280 × 720, sin hilos. Ver `performance-t06.log`.
+
+| Duración | Distancia | Intervalos | FPS medios | P95 | P99 | Máximo | Pausas > 100 ms |
+|---|---|---|---|---|---|---|---|
+| 139,35 s | 204,87 m | 8.361 | 60,00 | 16,9 ms | 17,0 ms | 21,1 ms | 0 (0 ms) |
+
+Sin incidencias de foco, captura o interrupción. Los metros acumulados se mantuvieron constantes en las cuatro transiciones. Ningún intervalo superó 33,33 ms. Muestra estable en este equipo, en torno al objetivo de 60 FPS y por encima de la referencia de 30. Sin optimizaciones justificadas. Quedan fuera la noche y la carga de NPC de D6.
+
+### Revisión pendiente
+
+QA independiente debe repetir el recorrido desde un perfil limpio, contrastar orientación, legibilidad y cámara en interiores, revisar foco y teclas mantenidas, verificar la recuperación de ambos estados tras cerrar Chrome y las incidencias de guardado, y repetir la medición sin capturas. Los comandos reutilizan nombres en `builds/mvp/qa/`. Permanecen las limitaciones de T02–T05 y la dependencia de D2 indicada arriba. Aceptación del propietario reservada para D6.
