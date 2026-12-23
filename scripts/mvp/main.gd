@@ -11,7 +11,10 @@ var switching := false
 var exterior_zoom := 3.2
 @onready var world = $BarrioBrisa
 const Session = preload("res://scripts/mvp/session/session.gd")
+const Browser = preload("res://scripts/mvp/storage/browser.gd")
+const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
 var session := Session.new()
+var autosave: Autosave
 var requesting_lock := false
 @onready var player = $Player
 @onready var hud: Hud = $HUD
@@ -20,7 +23,7 @@ func _enter_tree() -> void:
  for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],
   ["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3],
   ["reset_camera",KEY_R],["interact",KEY_E],["pause",KEY_ESCAPE],
-  ["confirm",KEY_ENTER],["details",KEY_TAB]]:
+  ["confirm",KEY_ENTER],["details",KEY_TAB],["retry_save",KEY_G]]:
   if not InputMap.has_action(binding[0]):
    InputMap.add_action(binding[0])
    var key := InputEventKey.new()
@@ -28,6 +31,9 @@ func _enter_tree() -> void:
    InputMap.action_add_event(binding[0],key)
 
 func _ready() -> void:
+ if not autosave:
+  autosave = Autosave.new(Browser.new($Metrics.qa))
+ autosave.start(session)
  talk_requested.connect(start_dialog)
  world.update_route(session.has_package,session.completed)
  arrive(Brisa.START,0)
@@ -81,8 +87,9 @@ func start_dialog(id: StringName) -> void:
  if id == &"merchant":
   hud.show_dialog(Dialog.MENU)
  elif session.deliver():
+  autosave.save_result(session)
   world.update_route(session.has_package,session.completed)
-  hud.rewarded()
+  hud.rewarded(autosave.status)
   hud.show_dialog(Dialog.THANKS)
  set_control(true)
 
@@ -113,6 +120,11 @@ func _notification(what: int) -> void:
   pause_game()
 
 func _input(event: InputEvent) -> void:
+ if event.is_action_pressed("retry_save") and session.controlled and not switching and autosave.can_retry(session):
+  autosave.retry(session)
+  hud.retried(autosave.status)
+  get_viewport().set_input_as_handled()
+  return
  if session.controlled and hud.dialog != Dialog.NONE:
   if not event.is_action_pressed("toggle_fps"):
    dialog_input(event)
@@ -231,7 +243,7 @@ func destination() -> Brisa.Target:
 func _physics_process(delta: float) -> void:
  update_prompt()
  var limit: bool = not inside and world.near_limit(player.position.x)
- hud.refresh(session,switching,limit,delta)
+ hud.refresh(session,switching,limit,delta,autosave)
  var target := destination()
  if switching or hud.dialog != Dialog.NONE or selected == target:
   target = null

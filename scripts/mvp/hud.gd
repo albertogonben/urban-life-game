@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const Session = preload("res://scripts/mvp/session/session.gd")
+const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
 const OBJECTIVES := {
  Session.Step.EXIT:"Sal del apartamento", Session.Step.MARKET:"Ve a Mercado Brisa",
  Session.Step.MERCHANT:"Habla con el comerciante", Session.Step.DELIVERY:"Entrega el paquete a la vecina"}
@@ -46,6 +47,7 @@ var details: Label
 var speech: Label
 var actions: Label
 var pause: Label
+var warning: Label
 
 func card(size: int, color := Color.WHITE, accent := Color.TRANSPARENT) -> Label:
  var label := Label.new()
@@ -84,6 +86,7 @@ func _ready() -> void:
  actions = card(18,GOLD)
  details = card(18,Color.WHITE,MINT)
  pause = card(20)
+ warning = card(17,Color.WHITE,GOLD)
  move_child($Fade,-1)
 
 func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
@@ -134,15 +137,54 @@ func collected(session: Session) -> void:
  notice.reset_size()
  notice_left = 4
 
-func rewarded() -> void:
+func rewarded(status: Autosave.Status) -> void:
  badge.shape = Icon.Shape.CHECK
  badge.queue_redraw()
- notice.text = tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
- notice.reset_size()
+ reward_text(status)
  notice_left = 7
 
-func refresh(session: Session, switching: bool, at_limit: bool, delta: float) -> void:
+func reward_text(status: Autosave.Status) -> void:
+ notice.text = tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
+ notice.text += "\n" + (tr("Partida guardada") if status == Autosave.Status.OK else tr("No se pudo guardar"))
+ notice.reset_size()
+
+func retried(status: Autosave.Status) -> void:
+ if notice_left > 0:
+  reward_text(status)
+ elif status == Autosave.Status.OK:
+  badge.shape = Icon.Shape.CHECK
+  badge.queue_redraw()
+  notice.text = tr("Partida guardada")
+  notice.reset_size()
+  notice_left = 3
+
+func storage_warning(autosave: Autosave, session: Session, width: float) -> void:
+ if autosave.status == Autosave.Status.OK:
+  warning.hide()
+  return
+ var reason := ""
+ match autosave.status:
+  Autosave.Status.RECOVERED:
+   reason = tr("Copia recuperada. Revisa el progreso.\nSe conserva el original sin cambios.")
+  Autosave.Status.INVALID:
+   reason = tr("Datos dañados o distintos.\nSe conservan sin cambios.")
+  Autosave.Status.INCOMPATIBLE:
+   reason = tr("Versión de partida incompatible.\nSe conservan los datos.")
+  Autosave.Status.UNAVAILABLE:
+   reason = tr("Almacenamiento local no disponible.")
+   if not OS.has_feature("web"):
+    reason = tr("El guardado solo está disponible en Chrome.")
+  Autosave.Status.WRITE_FAILED:
+   reason = tr("No se pudo verificar el guardado.")
+ if OS.has_feature("web") and autosave.can_retry(session):
+  reason += tr("\n[G] Reintentar al jugar")
+ show_text(warning,tr("!   Solo esta sesión") + "\n" + reason,Vector2(width-24,90),1)
+
+func refresh(session: Session, switching: bool, at_limit: bool, delta: float, autosave: Autosave) -> void:
  var size := get_viewport().get_visible_rect().size
+ storage_warning(autosave,session,size.x)
+ if dialog == Dialog.DETAILS:
+  details.position.y = warning.position.y + warning.size.y + 8 if warning.visible else 112.0
  show_text(wallet,tr("%s     /     %d urbanitos") % [session.time_label(),session.balance],Vector2(size.x-24,22),1)
  var exploring := dialog == Dialog.NONE and not switching
  objective.visible = exploring and not session.completed
@@ -188,5 +230,7 @@ func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:
  pos.y -= 64
  show_text(marker,caption,pos,.5)
  marker.position = marker.position.clamp(Vector2(24,160),size-marker.size-Vector2(24,100))
+ if warning.visible and marker.get_rect().intersects(warning.get_rect()):
+  marker.position.y = warning.position.y + warning.size.y + 8
  if $Prompt.visible and marker.get_rect().intersects($Prompt.get_rect()):
   marker.position.y = $Prompt.position.y + $Prompt.size.y + 8

@@ -1,6 +1,116 @@
 extends SceneTree
 
 const Brisa = preload("res://scripts/mvp/brisa.gd")
+const Session = preload("res://scripts/mvp/session/session.gd")
+const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
+const Checkpoint = preload("res://scripts/mvp/storage/checkpoint.gd")
+
+class Storage:
+ var data := {"primary":null,"backup":null,"candidate":null}
+ var writes := []
+ var fail := ""
+
+ func read() -> Dictionary:
+  return {} if fail == "read" else data.duplicate()
+
+ func replace(key: String, previous: Variant, value: Variant) -> bool:
+  writes.append(key)
+  if key == fail or data[key] != previous:
+   return false
+  data[key] = value
+  if key == "candidate" and fail == "truncate":
+   data[key] = value.left(40)
+  return key != "primary" or fail != "verification"
+
+func persistence() -> void:
+ var store := Storage.new()
+ var save := Autosave.new(store)
+ var state := Session.new()
+ save.start(state)
+ var initial: String = store.data.primary
+ check(store.writes.count("primary") == 1 and store.data.backup == initial,"first point")
+ var before := store.writes.size()
+ save = Autosave.new(store)
+ save.start(state)
+ state.crossed(&"leave_home")
+ state.crossed(&"market")
+ save.save_result(state)
+ state.accept()
+ save.save_result(state)
+ save.retry(state)
+ check(Checkpoint.encode(state) == "" and store.writes.size() == before,"no write in guide or delivery")
+ state.deliver()
+ store.fail = "primary"
+ save.save_result(state)
+ var result := save.pending
+ check(save.status == Autosave.Status.WRITE_FAILED and store.data.primary == initial,"interrupted promotion")
+ check(store.data.candidate == result and store.data.backup == initial,"staged only")
+ var recovered := Session.new()
+ Autosave.new(store).start(recovered)
+ check(not recovered.completed and recovered.balance == 0,"ignore uncommitted candidate")
+ store.fail = ""
+ save.retry(state)
+ before = store.writes.size()
+ save.retry(state)
+ save.save_result(state)
+ check(not state.deliver() and store.writes.size() == before,"no duplicate promotion")
+ check(store.data.primary == result and store.data.backup == initial and store.data.candidate == null,"retry identical point")
+ for i in 3:
+  recovered = Session.new()
+  Autosave.new(store).start(recovered)
+  check(recovered.completed and recovered.balance == 20 and recovered.xp == 10 and recovered.free_slots == 10,"load result")
+  check(not recovered.deliver() and not recovered.accept() and store.writes.size() == before,"no replay on load")
+ store.data.primary = "{"
+ save = Autosave.new(store)
+ recovered = Session.new()
+ save.start(recovered)
+ check(save.status == Autosave.Status.RECOVERED and not recovered.completed,"previous copy")
+ store.data.backup = null
+ var future := result.replace('"version":1','"version":2')
+ for bad in ["","{",result.left(-1),future,result.replace('"version":1','"version":"1"'),
+  result.replace("MIS-001","MIS-002"),result.replace('"completed":["MIS-001"]','"completed":true'),
+  result.replace("lu_arantes","other"),result.replace("2027-01-01","2027-02-01"),
+  result.replace("600","601"),result.replace('"xp":10','"xp":"10"'),
+  result.replace('"balance":20','"balance":-2'),result.replace('"capacity":10','"capacity":9'),
+  result.replace('"completed":["MIS-001"]','"completed":[]'),result.replace("{",'{"parcel":true,')]:
+  store.data.primary = bad
+  save = Autosave.new(store)
+  recovered = Session.new()
+  save.start(recovered)
+  check(save.status == (Autosave.Status.INCOMPATIBLE if bad == future else Autosave.Status.INVALID),"reject malformed point")
+  save.save_result(state)
+  check(store.writes.size() == before and not recovered.completed and store.data.primary == bad,"preserve unknown")
+ for failure in ["candidate","truncate","backup","read","verification"]:
+  store = Storage.new()
+  store.fail = failure
+  save = Autosave.new(store)
+  recovered = Session.new()
+  save.start(recovered)
+  check(save.status != Autosave.Status.OK and store.data.primary == (save.pending if failure == "verification" else null),"failure "+failure)
+  if failure == "truncate":
+   continue
+  store.fail = ""
+  save.retry(recovered)
+  check(save.status == Autosave.Status.OK and store.writes.count("primary") == 1,"verified retry "+failure)
+ for failure in ["primary","read","verification"]:
+  store = Storage.new()
+  store.fail = failure
+  save = Autosave.new(store)
+  recovered = Session.new()
+  save.start(recovered)
+  initial = save.pending
+  recovered.crossed(&"leave_home")
+  recovered.crossed(&"market")
+  recovered.accept()
+  before = store.writes.size()
+  store.fail = ""
+  save.retry(recovered)
+  check(store.writes.size() == before,"retry blocked until delivery")
+  recovered.deliver()
+  save.save_result(recovered)
+  check(save.status == Autosave.Status.OK and store.data.backup == initial,"storage recovered at delivery")
+  check(Checkpoint.decode(store.data.primary).balance == 20,"saved after first write failure")
+ print("MIS-001 autosave OK")
 
 func press(main, echo := false, code := KEY_E) -> void:
  var key := InputEventKey.new()
@@ -164,8 +274,12 @@ func check(ok: bool, message: String) -> void:
 
 func run() -> void:
  rules()
+ persistence()
  var main = load("res://scenes/mvp/main.tscn").instantiate()
+ var store := Storage.new()
+ main.autosave = Autosave.new(store)
  root.add_child(main)
+ var initial := store.data.duplicate()
  check(Brisa.DISTRICT.encloses(Brisa.CORE),"district")
  check(Brisa.CORE.encloses(Rect2(-6,-6,138,30)),"D1 footprint")
  var session = main.session
@@ -243,6 +357,8 @@ func run() -> void:
    await walk(player,Brisa.HOME+Vector3.BACK)
    await crossing(main,&"home")
    check(main.destination().id == &"leave_home" and session.has_package,"home with parcel")
+   press(main,false,KEY_G)
+   check(store.data == initial and store.writes.count("primary") == 1,"doors and focus never save")
    await walk(player,Brisa.ROOM+Vector3.BACK)
    await crossing(main,&"leave_home")
    await walk(player,Brisa.MARKET)
@@ -264,6 +380,7 @@ func run() -> void:
   if not running:
    check(main.get_node("HUD/Prompt").text == "[E] Entregar","delivery prompt")
    talk(main,&"neighbor")
+   check(store.writes.count("primary") == 2 and Checkpoint.decode(store.data.primary).balance == 20,"saved before thanks")
    check(main.hud.notice_left == 7 and main.hud.dialog == main.Dialog.THANKS,"result")
    for i in 12:
     await physics_frame
@@ -302,5 +419,6 @@ func run() -> void:
  player.position.y -= 15
  await physics_frame
  check(player.position.distance_to(Brisa.RETURN)<.1,"recovery")
+ check(store.writes.count("primary") == 2,"no other autosaves")
  print("MVP OK")
  quit()

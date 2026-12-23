@@ -12,11 +12,11 @@ Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
-**D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC y T04 MIS-001 completadas por DEV. Pendientes T05 persistencia y T06 integración.
+**D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Pendiente T06 integración.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Esperar autorización de T05 en esta rama. QA independiente al integrar D1.
+**Próximo paso.** Esperar autorización de T06 en esta rama. QA independiente al integrar D1.
 
 ## D1-T01 · Base ejecutable
 
@@ -101,3 +101,32 @@ Siempre a las 10:00 y con el mercado abierto. T04 solo mantiene la sesión en me
 - [Chrome visible](../../tests/mvp/chrome.cjs) 159.0.8154.112 con teclado y ratón automatizados. **59,4 s reales** desde la toma de control en el estudio hasta la entrega, incluyendo carrera, desvío, capturas, pausa, cambio de pestaña y reapertura de menú y oferta. No mide la duración humana orientativa de 2–4 minutos ni el rendimiento de D1. Comprobados los cuatro objetivos, marcadores, E e Intro repetidos y mantenidos, Tab, Esc por capas, captura, F3 y encuadre idéntico durante la conversación y tras recuperar el foco. La comparación parte del menú reabierto para excluir el ajuste de zoom entre conversaciones.
 - Resultado en Chrome tras cruzar el antiguo límite oeste y volver a casa a pie con el aviso ya retirado. Un jugador, 10:00, 20 urbanitos, 10 XP, 10 huecos libres, ambos desbloqueos y ninguna misión activa. Evidencias locales en `builds/mvp/qa` con `runtime.log`, `native*.png`, `rig.log`, `chrome-t04.log`, `limit.png`, `offer.png`, `details.png`, `collected.png`, `neighbor.png`, `thanks.png`, `reward.png` y `return.png`.
 - PoC en copia aislada bajo `builds/mvp/poc-t04-*`. `Export-Web.ps1` ejecutó `Validate.ps1` con 41 comprobaciones de integración y pruebas de movimiento sin fallos. Paquete sin dependencias MVP y salidas históricas intactas. Registro `poc-t04.log`. Sin nueva revisión gráfica de la PoC.
+
+## D1-T05 · Persistencia del primer reparto · 22 de diciembre de 2026
+
+Base `e7d46e5`. El recorrido y los controles de T04 se mantienen. En [el MVP local](http://127.0.0.1:8070/) se recupera el punto automático antes de mostrar la guía. Si faltan los datos se crea el punto inicial. La carga siempre empieza en pausa en el estudio con Lu, el 1 de enero de 2027 a las 10:00 y el mercado abierto. Clic para tomar el control. Los dos estados recuperables son Inicio y Resultado de la tabla de T04.
+
+### Punto automático y recuperación
+
+- [Almacenamiento](../../scripts/mvp/storage/browser.gd) en `localStorage` de Chrome, por perfil y origen. Prefijo ordinario `ulg.mvp.brisa-d1.auto.` y prefijo `ulg.mvp.qa.brisa-d1.auto.` con `?qa=1`. Cambiar el origen o perfil separa las partidas. Borrar los datos del sitio elimina también la copia. La ejecución nativa solo conserva la sesión en memoria.
+- [JSON v1](../../scripts/mvp/storage/checkpoint.gd) compacto con claves ordenadas, identificadores `brisa-d1`, `auto` y `lu_arantes`, instante de escritura Unix, fecha y minutos del barrio, saldo, XP, capacidad y lista de misiones completadas, vacía o con `MIS-001`. Se valida el registro completo frente a los dos estados coherentes. La sesión deriva los desbloqueos y el mundo reconstruye los límites. Cámara, posición, entradas, diálogos, avisos y paquete quedan fuera.
+- [Autoguardado](../../scripts/mvp/storage/autosave.gd) al crear la partida y justo después de resolver la entrega, antes del agradecimiento. Se escribe y relee `candidate`, se valida y se conserva en `backup` el punto anterior, inicialmente una copia del primero. Se sustituye `primary` en una operación, se verifica por lectura y se retira el candidato. Un candidato suelto nunca se carga. Puertas, pausa, foco y cierre no guardan. Recargar con paquete descarta el intento.
+- Ante un fallo de escritura se conserva el resultado en memoria. **G** con control y sin encargo reintenta el mismo punto pendiente. «Solo esta sesión» sigue visible aunque caduque la tarjeta de recompensa. Si el principal es ilegible se intenta cargar la copia y se avisa. Los datos dañados, desconocidos o incompatibles se protegen frente a escritura, incluso al jugar desde una copia. Sin punto recuperable se juega desde el inicio en memoria.
+
+### Verificación DEV
+
+Usar las órdenes de T01 con PowerShell 5.1 y Godot 4.8. Para las capturas nativas, `.\tools\Mvp.ps1 Run -QuitAfter 180`. Tras Export, ejecutar `node tests/mvp/chrome.cjs` con Serve activo. Detener Serve antes de las dos pruebas siguientes. Cada orden crea su propio perfil persistente desechable y gestiona el servidor de T01.
+
+~~~powershell
+node tests/mvp/persistence.cjs
+node tests/mvp/persistence.cjs --faults
+~~~
+
+- Validate y Export con [reglas y física](../../tests/mvp/runtime.gd) a 60 pasos/s, incluidas interrupciones simuladas al preparar, copiar, promover y verificar el punto. Corregida la falta de scripts de persistencia en Web MVP y añadida su comprobación al exportar. Paquete sin hilos con licencias y avisos.
+- Run en Compatibility, GTX 1650. Inspección nativa del estudio, la oferta y la recompensa. Ensayo de esqueleto de T03 completado. En Chrome visible 159.0.8154.112 a 1280 × 720, recorrido de T04 con foco, puntero, encuadre y aviso único de recompensa con «Partida guardada».
+- [Persistencia real](../../tests/mvp/persistence.cjs) con teclado y ratón. Cierre completo de Chrome y reinicio de Serve entre tres aperturas con el mismo perfil y origen. Se recuperaron por separado el inicio y el resultado. Recargas en el estudio, la calle y el mercado antes de aceptar. Con paquete, regreso a casa, pausa, cambio de pestaña y recarga sin escrituras. Tras repetir el recorrido, una sola actualización verificada durante el agradecimiento. Tres recargas y visita a ambos NPC después de reabrir, con 20 urbanitos, 10 XP, 10 huecos libres y sin guía ni pago repetido. Comprobada la separación de la partida ordinaria.
+- Fallos simulados en otro perfil de Chrome. Se interrumpió la escritura de `primary` tras validar el candidato. El punto inicial permaneció intacto, la recompensa en memoria y el aviso crítico visible tras los siete segundos. G recuperó el guardado exacto sin repetir efectos. También se ensayaron lectura denegada, punto truncado con y sin copia, XP incoherente y versión posterior. Sin pérdida ni sobrescritura de los datos de prueba protegidos.
+- PoC aislada en `builds/mvp/poc-t05-*`. `Export-Web.ps1` ejecutó `Validate.ps1`, con 41 comprobaciones de integración y movimiento sin fallos. Exportación sin recursos del MVP. Salidas históricas intactas. Sin revisión gráfica nueva de la PoC.
+- Evidencias locales en `builds/mvp/qa` con `runtime.log`, `rig.log`, `chrome-t05.log`, `persistence-t05.log`, `persistence--faults-t05.log`, `poc-t05.log`, `native*.png`, `reward.png` y `save-*.png`. Los perfiles `chrome-d1-*` y las partidas quedan fuera de Git.
+
+**Pendiente.** T06 debe comprobar la integración del recorrido y medir el rendimiento de D1 antes de la revisión independiente. D2 deberá ampliar el formato para ranuras y puntos manuales, decidir la migración del punto provisional de Lu y ofrecer gestión y recuperación explícitas. D1 presupone una sola pestaña de juego por partida. No hay sincronización entre sesiones simultáneas.
