@@ -1,12 +1,12 @@
 # Seguimiento del MVP
 
-Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
+Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la PoC.
 
 | Entrega | Estado |
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
-| D1 · Primer reparto | Candidata integrada para QA independiente |
-| D2 · Partidas y protagonistas | Sin iniciar |
+| D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
+| D2 · Partidas y protagonistas | En curso. T01 implementada. Nueve tareas previstas y QA independiente al cierre. |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Revisión QA independiente de la candidata D1 en otra conversación. D2 sin iniciar.
+**Próximo paso.** D2-T02, guardado y recuperación, pendiente de autorización en otra conversación. La migración de Lu (opción C aprobada) sigue pendiente.
 
 ## D1-T01 · Base ejecutable
 
@@ -179,6 +179,31 @@ Intel Core i5-13600K, 31,75 GiB de RAM disponibles para el sistema, GTX 1650 med
 
 Sin incidencias de foco, captura o interrupción. Los metros acumulados se mantuvieron constantes en las cuatro transiciones. Ningún intervalo superó 33,33 ms. Muestra estable en este equipo, en torno al objetivo de 60 FPS y por encima de la referencia de 30. Sin optimizaciones justificadas. Quedan fuera la noche y la carga de NPC de D6.
 
-### Revisión pendiente
+### Cierre de D1
 
-QA independiente debe repetir el recorrido desde un perfil limpio, contrastar orientación, legibilidad y cámara en interiores, revisar foco y teclas mantenidas, verificar la recuperación de ambos estados tras cerrar Chrome y las incidencias de guardado, y repetir la medición sin capturas. Los comandos reutilizan nombres en `builds/mvp/qa/`. Permanecen las limitaciones de T02–T05 y la dependencia de D2 indicada arriba. Aceptación del propietario reservada para D6.
+QA independiente emitió **APTO** sobre `af2589d`. El árbol integrado por la [PR #4](https://github.com/albertogonben/urban-life-game/pull/4) coincide con la candidata. **Menor aplazada a D6.** Al entrar en el mercado, el marcador del comerciante tapa parcialmente el rótulo interior. Ajustar su posición vertical. El recorrido sigue siendo practicable.
+
+## D2-T01 · Formato v2 y tres ranuras · 24 de diciembre de 2026
+
+Versión probada por DEV en `codex/d2-partidas-protagonistas`, cambios locales de T01 sobre `8563e28`. Se verificaron la base, `main`, `origin/main` y GitHub antes de editar. El arranque sigue usando el autoguardado v1 de D1. Sin migración, cambios de interfaz ni incorporación de personajes.
+
+- [Formato JSON v2](../../scripts/mvp/storage/slot_v2.gd). Ranuras 1–3, ID propio de partida, modelo, nombre de hasta 18 caracteres y título inicialmente igual al nombre. Límites técnicos de 64 caracteres para el título y 4096 bytes por documento. El modelo identifica la futura miniatura. Solo se admite la referencia existente `lu_arantes`.
+- Cada punto `manual` o `auto` conserva su ID, partida, tipo, fecha Unix, segundos jugados, distrito, vivienda, fecha y minutos del juego, saldo, XP, capacidad y misiones resueltas. Se validan los dos estados coherentes de D1. Un borrador sin puntos y una sesión con paquete no se guardan.
+- [Almacenamiento](../../scripts/mvp/storage/slots.gd). Un documento por ranura en `localStorage`, con claves `ulg.mvp.slot-N.primary` o `ulg.mvp.qa.slot-N.primary`. La escritura comprueba el contenido anterior y solo actualiza el título o un punto cada vez. Protege registros ilegibles, versiones desconocidas y auxiliares huérfanos. Las claves de D1 permanecen separadas. Se mantiene la premisa de una pestaña por partida.
+
+### Verificación DEV
+
+Desde la raíz, Windows PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, con la plantilla web sin hilos. En el entorno restringido se usó una copia portátil del mismo ejecutable con perfil y temporales de prueba para evitar escribir en el perfil personal.
+
+~~~powershell
+$env:GODOT_PATH = 'D:\Desarrollo\Godot\4.8\Godot_v4.8-stable_win64_console.exe'
+.\tools\Mvp.ps1 Export
+~~~
+
+- **Correcto.** Importación, [pruebas v2](../../tests/mvp/slots.gd) con almacenamiento simulado, [reglas y física](../../tests/mvp/runtime.gd) a 60 pasos/s y exportación Web MVP con los dos scripts nuevos. Ver `builds/mvp/qa/d2-t01-run.log`. Se probaron tres ranuras exactas, mismo modelo y nombre con IDs distintos, ida y vuelta con tildes, aislamiento de puntos, cambio de título, escrituras obsoletas, tipos, referencias, límites y v3 en principal, copia y candidato. MIS-001 y autoguardado v1 correctos, recorrido andando y corriendo, sin repetir la recompensa.
+- **Adaptador.** Dos procesos Node 22.15.0 con `--experimental-webstorage` y el mismo archivo temporal ejecutaron los fragmentos JavaScript de `browser.gd` con JSON generado por Godot. Escritura y reapertura correctas, incluidos Unicode, ambos puntos, rechazo de una escritura obsoleta y conservación de claves de prueba de D1 y personales. Ver `builds/mvp/qa/d2-t01-storage.log`.
+- **Pendiente en Chrome.** Chrome 159.0.8154.113 terminó con código `-2147483645` incluso en `about:blank` con perfil desechable. Falta comprobar v2 en el navegador al conectar el guardado. Se reutilizan las evidencias de D1-T05 y T06 para el recorrido web, persistencia v1 y rendimiento. Sin cambios visuales o de física. Se omite la PoC porque solo cambia el preajuste Web MVP y código exclusivo del MVP.
+
+**Cierre local.** Diff revisado sin cambios ajenos. El entorno denegó la creación de `.git/index.lock` durante `git add`. Los cambios quedaron en el árbol de trabajo para su commit local.
+
+**Dependencia de D2-T02.** Usar el formato y la comparación con el valor anterior para integrar guardado manual y automático, conservar la copia válida anterior de cada punto por separado, verificar la promoción y probar interrupciones, recuperación y reapertura en Chrome. T01 no activa esas operaciones de juego.

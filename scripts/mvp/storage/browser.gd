@@ -3,7 +3,10 @@ extends RefCounted
 var prefix: String
 
 func _init(qa: bool) -> void:
- prefix = "ulg.mvp.qa.brisa-d1.auto." if qa else "ulg.mvp.brisa-d1.auto."
+ prefix = namespace_prefix(qa) + "brisa-d1.auto."
+
+static func namespace_prefix(qa: bool) -> String:
+ return "ulg.mvp.qa." if qa else "ulg.mvp."
 
 # One synchronous snapshot. A missing key is null. An inaccessible store returns {}.
 func read() -> Dictionary:
@@ -22,7 +25,7 @@ func read() -> Dictionary:
  var result = JSON.parse_string(raw)
  return result if result is Dictionary else {}
 
-# Only called with internal key names and validated, canonical ASCII records.
+# Only called with internal key names. JSON quoting preserves Unicode labels.
 func replace(key: String, previous: Variant, value: Variant) -> bool:
  if not OS.has_feature("web"):
   return false

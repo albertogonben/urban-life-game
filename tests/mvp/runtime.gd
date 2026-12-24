@@ -290,6 +290,7 @@ func check(ok: bool, message: String) -> void:
 func run() -> void:
  rules()
  persistence()
+ preload("res://tests/mvp/slots.gd").run(check,Storage)
  var main = load("res://scenes/mvp/main.tscn").instantiate()
  var store := Storage.new()
  main.autosave = Autosave.new(store)
