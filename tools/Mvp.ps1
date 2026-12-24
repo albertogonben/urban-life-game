@@ -66,7 +66,7 @@ try {
  $pack = Get-Content "$ProjectRoot/builds/qa/export.log" -Raw
  if ($pack.Contains('scripts/mvp/save_probe.gdc') -ne [bool]$StorageProbe) { throw 'Unexpected storage probe configuration' }
  if (!$pack.Contains('scripts/mvp/hud.gdc')) { throw 'Missing mission HUD' }
- foreach ($script in @('autosave','browser','checkpoint','slots','slot_v2','saves')) {
+ foreach ($script in @('autosave','browser','checkpoint','slots','slot_v2','saves','migration')) {
   if (!$pack.Contains("scripts/mvp/storage/$script.gdc")) { throw "Missing $script" }
  }
  foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/metrics.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','brisa_d1.glb.import','market_d1.glb.import','merchant.glb.import','neighbor.glb.import','street.glb.import','radio_host_lu.glb.import')) {

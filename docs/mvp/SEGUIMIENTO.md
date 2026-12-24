@@ -6,7 +6,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
-| D2 · Partidas y protagonistas | En curso. T01 y T02 implementadas. Nueve tareas previstas y QA independiente al cierre. |
+| D2 · Partidas y protagonistas | En curso. T01 a T03 implementadas. Nueve tareas previstas y QA independiente al cierre. |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** D2-T03, pendiente de autorización en otra conversación. La migración de Lu (opción C aprobada) sigue pendiente.
+**Próximo paso.** D2-T04, pendiente de autorización en otra conversación. Conexión de la migración a la interfaz en T06–T07.
 
 ## D1-T01 · Base ejecutable
 
@@ -231,3 +231,30 @@ node tests/mvp/saves.cjs
 - **Límites.** Se reutilizan las evidencias del recorrido web, persistencia v1 y rendimiento de D1 y las de formato de T01. Sin cambios de control, arte, física ni dependencias de la PoC. No se repitió la PoC. El arranque ordinario continúa en v1. Quedan fuera la migración de Lu, la conexión a las interfaces y el posicionamiento desde ellas. QA independiente al cierre de D2.
 
 **Cierre local.** Diff revisado, 15 archivos propios. El entorno denegó la creación de `.git/index.lock` durante `git add`. Cambios locales sin preparar para commit.
+
+## D2-T03 · Recuperación voluntaria del progreso de Lu · 24 de diciembre de 2026
+
+Versión probada por DEV en `codex/d2-partidas-protagonistas`, cambios locales de T03 sobre `f3d0b79`. T01 (`da8e03c`) y T02 consolidadas, árbol limpio al comenzar. Decisión D2-01, opción C.
+
+- [Migración](../../scripts/mvp/storage/migration.gd). Crear `Migration.new(qa)` y llamar a `inspect()` antes de iniciar el autoguardado v1. Solo lee las claves de D1 del mismo perfil y origen. Devuelve el punto validado y las ranuras libres con `CONFIRM` o `RECOVERED` si usó la copia. Nunca carga un candidato. Una versión posterior bloquea la conversión. `FULL` indica que no hay destino libre. `cancel()` descarta la oferta sin escribir.
+- Tras elegir y confirmar, llamar a `await confirm(ranura, modelo, nombre)`. Solo `nico` o `diego`, nombre de 1 a 18 caracteres. Los v2 provisionales con Lu siguen siendo legibles. El título inicial es el nombre confirmado. Se generan IDs de partida y punto, automático en Brisa y estudio, manual vacío, 0 segundos jugados y 0 microsegundos. Se conserva el instante Unix de D1, la fecha y hora del barrio, el saldo, la XP, la capacidad y las misiones. Restaurar Inicio o MIS-001 completada con `Saves.load_point(ranura,"auto")` reconstruye la guía o los desbloqueos sin ejecutar la entrega.
+- Una recuperación por perfil, origen y espacio de datos. Web Lock de migración y bloqueo de ranura de T02. `ulg.mvp.migration-d1.candidate` conserva la operación confirmada durante un corte. Ante `PENDING`, ofrecer reintentar con la misma ranura, modelo y nombre de `pending`. Cerrar la oferta mantiene la operación pendiente. Solo tras verificar la escritura y la copia se registra el ID en `migration-d1.primary`. `VALID` confirma el éxito y `MIGRATED` impide otra conversión. Las pruebas usan el prefijo `ulg.mvp.qa.`. El servicio nunca escribe en D1.
+
+### Verificación DEV
+
+Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d` portátil, perfil temporal, Node 22.15.0 y Playwright. Desde la raíz, configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Puerto 8070 libre, órdenes en serie.
+
+~~~powershell
+.\tools\Mvp.ps1 Export -StorageProbe
+node tests/mvp/saves.cjs --migration
+node tests/mvp/saves.cjs
+.\tools\Mvp.ps1 Export
+~~~
+
+- **Godot headless.** [Pruebas sintéticas](../../tests/mvp/migration.gd) superadas para los dos estados con ambos modelos, nombres, cancelación, cambio del origen, copia, corrupción, versión posterior, almacenamiento inaccesible, auxiliares huérfanos y tres ranuras ocupadas. 23 cortes simulados con reintento tras reapertura, incluidas confirmaciones perdidas. Misma partida, original intacto y sin pagos repetidos. Validate y ambas exportaciones correctas, reglas de D1, T01–T02 y recorrido físico a 60 pasos/s. Paquete ordinario con migración y sin sonda.
+- **[Google Chrome visible](../../tests/mvp/migration.cjs) 159.0.8154.113 a 1280 × 720.** Cinco aperturas del perfil aislado con datos sintéticos. Diego desde copia válida con principal dañado, segunda pestaña obsoleta, cortes antes de promover y antes de registrar el éxito, reintentos tras cierres completos y tres cargas con 20 urbanitos, 10 XP, 10 huecos y ambos desbloqueos. Nico desde Inicio y un único cobro al entregar. Regresión de [T02](../../tests/mvp/saves.cjs) en otro perfil por el cambio del bloqueo asíncrono. Correctos los dos puntos, concurrencia, errores de almacenamiento y recuperación.
+- **Evidencias locales** en `builds/mvp/qa/`, registros `d2-t03-probe.log`, `d2-t03-chrome.log`, `d2-t03-saves.log` y `d2-t03-export.log`. Se reutilizan las evidencias del recorrido web de D1-T05 y T06, gráficos y rendimiento. Sin riesgo para la PoC, solo cambia el preajuste Web MVP y código exclusivo del MVP.
+
+**Pendiente de integración.** El arranque ordinario sigue en v1. En T06–T07 conectar la oferta, el selector, la confirmación, los avisos y la carga en el estudio. Sin interfaz definitiva ni modelos nuevos en T03.
+
+**Cierre local.** Diff revisado, 15 archivos propios. El entorno de DEV denegó crear `.git/index.lock` durante `git add`. Cambios sin preparar para commit. Script local de verificación y commit en `builds/mvp/qa/commit-d2-t03.ps1`, fuera de Git.

@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const {mkdtempSync} = require('node:fs');
 const {resolve} = require('node:path');
 const out = resolve('builds/mvp/qa');
-const profile = mkdtempSync(resolve(out,'chrome-d2-t02-'));
+const migration = process.argv.includes('--migration');
+const profile = mkdtempSync(resolve(out,migration?'chrome-d2-t03-':'chrome-d2-t02-'));
 const url = 'http://127.0.0.1:8070/';
 const prefix = 'ulg.mvp.qa.slot-';
 const errors = [];
@@ -48,6 +49,8 @@ const save = (page,kind,seconds,confirmed=false,status)=>command(page,'save',{ki
 
 function progress(s,done) {
  assert.equal(s.completed,done);
+ assert.equal(s.shopping,done);
+ assert.equal(s.next,done);
  assert.equal(s.balance,done?20:0);
  assert.equal(s.xp,done?10:0);
  assert.equal(s.parcel,false);
@@ -56,6 +59,7 @@ function progress(s,done) {
  assert.equal(s.time,'10:00');
 }
 async function main() {
+ if (migration) return require('./migration.cjs')({run,command,read,progress});
  let result;
  await run('create',async page=>{
   await page.evaluate(()=>localStorage.setItem('ulg.mvp.slot-1.primary','personal'));

@@ -4,13 +4,15 @@ const Session = preload("res://scripts/mvp/session/session.gd")
 const VERSION := 2
 const SLOTS := [1,2,3]
 const POINTS := ["manual","auto"]
-const MODELS := ["lu_arantes"]
+const MODELS := ["nico","diego"]
 const MAX_TIME := 253402300799
 const MAX_BYTES := 4096
 enum Status { EMPTY, VALID, INVALID, INCOMPATIBLE, UNAVAILABLE, CONFLICT, WRITE_FAILED,
- RECOVERED, READ_ONLY, ACTIVE, CONFIRM, BUSY }
+ RECOVERED, READ_ONLY, ACTIVE, CONFIRM, BUSY, FULL, PENDING, MIGRATED }
 
 static func new_game(slot: int, model: String, protagonist: String) -> Dictionary:
+ if model not in MODELS:
+  return {}
  var game := {
   "version":VERSION, "slot":slot, "game":_id(), "model":model,
   "name":protagonist, "title":protagonist, "manual":null, "auto":null
@@ -117,7 +119,9 @@ static func _label(value: Variant, limit: int) -> bool:
 static func _valid_header(game: Dictionary, slot: Variant) -> bool:
  return (game.size() == 8 and game.has_all(["version","slot","game","model","name","title","manual","auto"])
   and game.version is int and game.version == VERSION and game.slot is int and game.slot in SLOTS
-  and game.slot == slot and _valid_id(game.game) and game.model is String and game.model in MODELS
+  # Read provisional T01/T02 records without offering Lu for new games.
+  and game.slot == slot and _valid_id(game.game) and game.model is String
+  and (game.model in MODELS or game.model == "lu_arantes")
   and _label(game.name,18) and _label(game.title,64))
 
 static func _valid(game: Dictionary, slot: Variant) -> bool:

@@ -17,15 +17,15 @@ static func run(check: Callable, storage: GDScript) -> void:
   slots._stores[slot] = storage.new()
   check.call(slots.read(slot).status == Status.EMPTY,"empty slot")
  for slot in [-1,0,4]:
-  check.call(slots.read(slot).status == Status.INVALID and Format.new_game(slot,"lu_arantes","Ana").is_empty(),"invalid slot")
+  check.call(slots.read(slot).status == Status.INVALID and Format.new_game(slot,"nico","Ana").is_empty(),"invalid slot")
  for label in ["","  ","A\nB","a".repeat(19)]:
-  check.call(Format.new_game(1,"lu_arantes",label).is_empty(),"invalid name")
- check.call(not Format.new_game(1,"lu_arantes","á".repeat(18)).is_empty(),"name limit")
+  check.call(Format.new_game(1,"nico",label).is_empty(),"invalid name")
+ check.call(not Format.new_game(1,"nico","á".repeat(18)).is_empty(),"name limit")
  check.call(Format.new_game(1,"missing","Ana").is_empty(),"unknown model")
  var session := Session.new()
  var games := []
  for slot in [1,2,3]:
-  var draft := Format.new_game(slot,"lu_arantes","Álex")
+  var draft := Format.new_game(slot,"nico","Álex")
   check.call(draft.title == draft.name and Format.encode(draft).is_empty(),"draft")
   var game := Format.snapshot(draft,"auto",session,0)
   check.call(await slots.replace(slot,{},game) and slots.read(slot).data == game,"round trip")
@@ -34,7 +34,7 @@ static func run(check: Callable, storage: GDScript) -> void:
  var first: Dictionary = games[0]
  check.call(first.game != games[1].game and first.auto.id != games[1].auto.id,"same model and name, distinct games")
  check.call(not await slots.replace(2,games[1],first),"wrong slot")
- check.call(not await slots.replace(1,first,Format.snapshot(Format.new_game(1,"lu_arantes","Álex"),"auto",session,0)),"different game")
+ check.call(not await slots.replace(1,first,Format.snapshot(Format.new_game(1,"nico","Álex"),"auto",session,0)),"different game")
  var manual := Format.snapshot(first,"manual",session,12)
  check.call(await slots.replace(1,first,manual) and manual.auto == first.auto and first.manual == null,"manual only")
  session.crossed(&"leave_home")

@@ -9,7 +9,7 @@ static func namespace_prefix(qa: bool) -> String:
  return "ulg.mvp.qa." if qa else "ulg.mvp."
 
 # localStorage comparisons alone do not serialize two renderer processes.
-# Keep the lock across the synchronous transaction, including its final read.
+# A migration also waits for the destination slot lock inside this lock.
 func exclusive(action: Callable, unavailable: int) -> int:
  if not OS.has_feature("web"):
   return unavailable
@@ -34,7 +34,7 @@ func exclusive(action: Callable, unavailable: int) -> int:
   await Engine.get_main_loop().process_frame
  if gate.state != "ready":
   return unavailable
- var result: int = action.call()
+ var result: int = await action.call()
  gate.release()
  return result
 

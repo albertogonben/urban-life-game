@@ -295,6 +295,7 @@ func run() -> void:
  persistence()
  await preload("res://tests/mvp/slots.gd").run(check,Storage)
  await preload("res://tests/mvp/saves.gd").run(check)
+ await preload("res://tests/mvp/migration.gd").run(check)
  var main = load("res://scenes/mvp/main.tscn").instantiate()
  var store := Storage.new()
  main.autosave = Autosave.new(store)

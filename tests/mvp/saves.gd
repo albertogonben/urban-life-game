@@ -40,7 +40,7 @@ static func deliver(saves: Saves) -> void:
 static func run(check: Callable) -> void:
  var store := Store.new()
  var saves := service(store)
- var draft := Format.new_game(1,"lu_arantes","Álex")
+ var draft := Format.new_game(1,"nico","Álex")
  check.call(await saves.start(draft) == Status.VALID,"create")
  check.call(await saves.save("manual",12) == Status.VALID,"manual")
  check.call(await saves.save("auto",15) == Status.VALID,"second auto")
