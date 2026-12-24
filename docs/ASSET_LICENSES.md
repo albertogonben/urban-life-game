@@ -98,3 +98,21 @@ Verificados antes de integrar los originales de `builds/character-casting/models
 `assets/environment/market_d1.glb` (SHA-256 `bdc4c7e0621ad06aedb17a88d70bc7bcb6455fbc745e9374342cd8844ceca129`) es modelado local de tienda, mostrador, estantes, envases, rótulos y puertas. [Fuente Blender](../tools/build_market_d1.py) con funciones del laboratorio y madera local de Street bajo los permisos de T02. Godot extrae la madera JPG y la textura PNG de Rafa. Web MVP añade `licenses/NPC.txt` y conserva CC0, Lu, Street y MakeHuman.
 
 Para reproducir, ejecutar Blender 4.5.9 con `-b --python-exit-code 1 -P` y cada script desde la raíz. Escriben en `builds/mvp/blender`. Importar una copia en Godot 4.8 sin sobrescribir los originales.
+
+## D2-T04 · Nico · 24/12/2026
+
+[Fuente editable](../art/nico/Nico.blend) de Urban Life Game. Malla, UV, pesos, atlas de 256 × 512 y reposo `shift` de creación local. Modelado por secciones y vértices propios mediante la API de Blender, con textura empaquetada. No contiene geometría, imágenes ni materiales de Lu. Coste adicional 0 €.
+
+El esqueleto y las pistas de tren superior de `andar` y `correr` proceden de Lu Arantes, Kayque Rotondo, revisión `06fb177e`. Se cotejó el SHA-256 del [GLB original](../assets/characters/radio_host_lu.glb) con la [ficha y licencia](art/research/character-casting/licencias.md#lu-arantes--kayque-rotondo) antes de integrarlo. [CC0 1.0](art/research/character-casting/CC0.txt) permite uso comercial, adaptación y redistribución sin atribución obligatoria. Se conservan el original, los créditos y el texto de licencia. Web MVP añade `licenses/Nico.txt`. La pelvis, piernas y pies se animaron de nuevo para las zancadas y suelas de Nico.
+
+| Recurso | SHA-256 |
+|---|---|
+| `art/nico/Nico.blend` | `17f2b66515ee7e15a823b962286eed7a5aa5360feb065c037071cb2e9e6c6340` |
+| `assets/characters/d2/nico.glb` | `145b209dc77754d1844d22031dc15b04f8d56104aa16993ea70c0a806efb9417` |
+| `assets/characters/d2/nico_Nico.png` extraído por Godot | `395a682f75d855d8b2f8cd639dcee0e6327ae98b7ea4697e1f01da4089cdd813` |
+
+Para reexportar desde la raíz con Blender 4.5.9 LTS, usar una ruta de salida nueva. La prueba de reexportación desde el editable dio el mismo SHA-256 del GLB.
+
+```powershell
+& .\Rivermont\.tools\blender-4.5.9-windows-x64\blender.exe -b art/nico/Nico.blend --python-exit-code 1 --python-expr "import bpy,os; bpy.ops.export_scene.gltf(filepath=os.path.abspath('builds/mvp/nico-check.glb'),export_format='GLB',export_animation_mode='NLA_TRACKS',export_frame_range=False)"
+```

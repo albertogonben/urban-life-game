@@ -110,6 +110,7 @@ func _process(delta: float) -> void:
    "balance":session.balance,"xp":session.xp,"free":session.free_slots,"parcel":session.has_package,
    "completed":session.completed,"shopping":session.shopping_unlocked,"next":session.mis002_unlocked,
    "view":str(p.rig.camera.global_transform),"facing":p.visual.rotation.y,
+   "model":p.visual.character_id,"motion":p.visual.current_state,"pitch":p.rig.pitch,
    "visible":p.visual.visible,"arm":p.rig.camera.global_position.distance_to(p.rig.global_position),
    "time":main.session.time_label(),"active":main.session.controlled,"x":p.position.x,"z":p.position.z,
    "inside":main.inside,"prompt":main.get_node("HUD/Prompt").text if main.selected else "",

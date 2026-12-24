@@ -6,7 +6,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
-| D2 · Partidas y protagonistas | En curso. T01 a T03 implementadas. Nueve tareas previstas y QA independiente al cierre. |
+| D2 · Partidas y protagonistas | En curso. T01 a T04 implementadas. Nueve tareas previstas y QA independiente al cierre. |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** D2-T04, pendiente de autorización en otra conversación. Conexión de la migración a la interfaz en T06–T07.
+**Próximo paso.** D2-T05, pendiente de autorización en otra conversación. Conexión de la migración a la interfaz en T06–T07.
 
 ## D1-T01 · Base ejecutable
 
@@ -258,3 +258,38 @@ node tests/mvp/saves.cjs
 **Pendiente de integración.** El arranque ordinario sigue en v1. En T06–T07 conectar la oferta, el selector, la confirmación, los avisos y la carga en el estudio. Sin interfaz definitiva ni modelos nuevos en T03.
 
 **Cierre local.** Diff revisado, 15 archivos propios. El entorno de DEV denegó crear `.git/index.lock` durante `git add`. Cambios sin preparar para commit. Script local de verificación y commit en `builds/mvp/qa/commit-d2-t03.ps1`, fuera de Git.
+
+## D2-T04 · Nico · 24 de diciembre de 2026
+
+DEV en `codex/d2-partidas-protagonistas`, cambios de T04 sobre `a8ab915` (T03 consolidada). Árbol limpio al inicio. GDD-021, 130, 149 y 07E.1–3. [Editable, GLB, atlas, licencias y huellas](../ASSET_LICENSES.md#d2-t04--nico--24122026).
+
+- [Escena reutilizable](../../scenes/mvp/nico.tscn) con identificador v2 `nico`. Al instanciarla, el adaptador de D1 reproduce el reposo. En el MVP de prueba sustituye solo `Player/Visual` antes de inicializar el jugador. El arranque ordinario y el guardado provisional v1 conservan a Lu. La vista web de Nico usa el espacio de prueba `qa=1`.
+- Chico de 21 años, complexión estándar, piel morena media, rostro ovalado, afeitado y estático. Pelo negro corto con rizos, sudadera verde azulada con capucha bajada, vaquero negro y zapatillas blancas. Sin accesorios. GLB 2.0, 4.280 triángulos frente a 1.726 en Lu, una superficie, un material, atlas de 256 × 512 y 19 articulaciones. Altura en reposo de 1,703–1,705 m frente a 1,688 m en Lu. Giro de 180° hacia −Z. Reposo de 4 s con desplazamiento lateral de pelvis de −40 a +40 mm. Zancadas de 1,56 y 2,42 m por ciclo.
+
+### Reproducción y evidencias DEV
+
+Windows PowerShell 5.1, Blender 4.5.9 LTS, Godot 4.8 estable `6b1d9928d` portátil con perfil aislado y plantilla web sin hilos. Desde la raíz, configurar `GODOT_PATH` como en D1-T01. Para jugar en nativo, usar `.\tools\Mvp.ps1 Run -Nico`. Para repetir las comprobaciones, ejecutar en serie.
+
+```powershell
+.\tools\Mvp.ps1 Validate -Nico
+.\tools\Mvp.ps1 Run -Nico -QuitAfter 1050
+.\tools\Mvp.ps1 Export
+.\tools\Mvp.ps1 Serve
+```
+
+En otra consola, `node tests/mvp/nico.cjs` con Playwright y su FFmpeg instalados, Chrome en primer plano y puerto 8070. [Vista local de prueba](http://127.0.0.1:8070/?qa=1&model=nico). Evidencias locales bajo `builds/mvp/qa/`, excluidas de Git.
+
+- **Física headless.** [Recorrido](../../tests/mvp/runtime.gd) a 60 pasos/s con Nico y, durante Export, con Lu. MIS-001, estudio, acera, mercado, plaza, giros, ambas puertas en los dos sentidos andando y corriendo, colisiones y regreso. Pruebas de guardado y migración superadas. Ver `nico-runtime.log` y `runtime.log`. Web MVP incluye escena, malla, atlas, créditos de Nico y avisos previos. Ver `export.log`.
+- **Godot nativo.** Compatibility, OpenGL 3.3, GTX 1650, controlador 555.99, 1280 × 720, reloj fijo de 60 Hz. [Ensayo](../../tests/mvp/nico.gd) basado en D1-T03, 48 fases por clip y desplazamiento real mediante el controlador. Se corrigieron hundimientos de hasta 49 mm y un pico de arrastre de 17,91 mm al despegar en carrera. Medida final en recta sobre suelo plano, siguiendo el mismo vértice inferior entre dos fotogramas consecutivos dentro de 6 mm del apoyo y reevaluando el contacto al rodar la suela. Umbral interno de prueba de 12 mm por paso de simulación. Ver `nico.log`, `nico-idle-*.png`, `nico-walk-*.png`, `nico-run-*.png` y `nico-turn-*.png`.
+
+| Estado | Distancia y tiempo | Altura mínima de la malla sobre el suelo | Pico de deslizamiento por fotograma |
+|---|---|---|---|
+| Reposo | 0 m en 4 s | 0 mm | 0,32 mm |
+| Marcha | 3,20 m en 2 s | −2 a +3 mm | 6,15 mm |
+| Carrera | 6,75 m en 1,5 s | −1 a +97 mm con vuelo | 7,46 mm |
+
+- **Google Chrome visible** 159.0.8154.113 a 1280 × 720, Node 22.15.0 y Playwright, contexto nuevo. [Teclado y ratón](../../tests/mvp/nico.cjs) desde el estudio, salida, marcha, carrera, parada, giro de cámara, zoom, entrada al mercado, mostrador y vuelta al exterior. Un jugador con `nico`, sin errores de consola. Ver `nico-chrome.log` y `nico-chrome.webm` de 55,16 s, con reproducción comprobada en Chrome.
+- **Inspección visual.** Comparar `nico-{front,profile,back,game}.png` y `nico-chrome-{front,profile,back,game}.png`. Vistas a 2 m y cámara habitual a 3,2 m sobre la misma acera. Cuerpo entero y calzado visibles. Se distinguen rostro y rizos de frente, volumen de la capucha de perfil y color y pliegues de espalda al jugar. Se corrigieron la unión de los hombros y una línea de color en la cintura. Ver también las capturas `studio` y `market` de ambas ejecuciones. Persiste la incidencia menor conocida de D1 del marcador sobre el rótulo, aplazada a D6.
+- **Límites.** Giro y transiciones revisados visualmente. Las cifras de apoyo en recta no cubren cambios bruscos de dirección, mezclas ni bordillos. Sin medición de rendimiento. Sin cambios en controlador, cápsula, cámara, escenario, GLB de Lu ni preset de la PoC. No se repitió la PoC. Pendientes el segundo protagonista y el selector en sus tareas, QA independiente al cierre de D2 y aceptación en D6.
+
+**Cierre local.** 17 archivos revisados. El entorno de DEV denegó crear `.git/index.lock` durante `git add`. Sin cambios preparados ni commit. Verificador y commit local en `builds/mvp/qa/commit-d2-t04.ps1`, fuera de Git.

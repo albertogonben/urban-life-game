@@ -3,6 +3,7 @@ extends Node3D
 const Brisa = preload("res://scripts/mvp/brisa.gd")
 const Hud = preload("res://scripts/mvp/hud.gd")
 const Dialog = Hud.Dialog
+const Nico = preload("res://scenes/mvp/nico.tscn")
 signal talk_requested(id: StringName)
 var selected: Brisa.Target
 var inside := true
@@ -20,6 +21,17 @@ var requesting_lock := false
 @onready var hud: Hud = $HUD
 
 func _enter_tree() -> void:
+ # The provisional v1 game still belongs to Lu. Only preview Nico in QA.
+ var preview := "--nico" in OS.get_cmdline_user_args()
+ if OS.has_feature("web"):
+  preview = bool(JavaScriptBridge.eval("""(() => {
+   const params = new URLSearchParams(location.search);
+   return params.get('qa') === '1' && params.get('model') === 'nico';
+  })()"""))
+ if preview:
+  var original := $Player/Visual
+  original.replace_by(Nico.instantiate())
+  original.free()
  for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],
   ["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3],
   ["reset_camera",KEY_R],["interact",KEY_E],["pause",KEY_ESCAPE],
