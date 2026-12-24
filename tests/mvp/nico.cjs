@@ -1,6 +1,8 @@
 // tools/Mvp.ps1 Export, then tools/Mvp.ps1 Serve on loopback.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
+const expected = process.argv[2] || 'nico';
+assert.ok(['nico','diego'].includes(expected));
 const out = 'builds/mvp/qa';
 const url = 'http://127.0.0.1:8070/';
 const viewport = {width:1280,height:720};
@@ -18,9 +20,9 @@ const viewport = {width:1280,height:720};
  const capture = async label => {
   const {model,motion,x,z,yaw,pitch,arm,visible} = await state();
   console.log(label,model,motion,x,z,yaw,pitch,arm);
-  assert.equal(model,'nico');
+  assert.equal(model,expected);
   assert.ok(visible);
-  await page.screenshot({path:out+'/nico-chrome-'+label+'.png'});
+  await page.screenshot({path:out+'/'+expected+'-chrome-'+label+'.png'});
  };
  const move = async condition => {
   await page.keyboard.down('w');
@@ -49,7 +51,7 @@ const viewport = {width:1280,height:720};
  };
  try {
   await page.bringToFront();
-  await page.goto(url+'?qa=1&model=nico');
+  await page.goto(url+'?qa=1&model='+expected);
   await wait(()=>window.mvpQA?.inside);
   console.log('Chrome',browser.version(),viewport);
   assert.equal((await state()).players,1);
@@ -95,13 +97,13 @@ const viewport = {width:1280,height:720};
   await door(false);
   await capture('return');
   assert.deepEqual(errors,[]);
-  console.log('Nico Chrome OK');
+  console.log(expected+' Chrome OK');
  } finally {
   console.log('Errors',errors);
   try {
    const video=page.video();
    await context.close();
-   await video.saveAs(out+'/nico-chrome.webm');
+   await video.saveAs(out+'/'+expected+'-chrome.webm');
    await video.delete();
   } finally {
    await browser.close();

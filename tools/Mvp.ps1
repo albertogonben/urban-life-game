@@ -4,11 +4,14 @@ param(
  [int]$Port = 8070,
  [int]$QuitAfter = 0,
  [switch]$StorageProbe,
- [switch]$Nico
+ [switch]$Nico,
+ [switch]$Diego
 )
 . "$PSScriptRoot/Common.ps1"
 if ($StorageProbe -and $Action -ne 'Export') { throw 'StorageProbe requires Export' }
-if ($Nico -and $Action -notin @('Run','Validate')) { throw 'Nico requires Run or Validate' }
+if ($Nico -and $Diego) { throw 'Choose a single model' }
+$model = if ($Diego) { 'diego' } elseif ($Nico) { 'nico' }
+if ($model -and $Action -notin @('Run','Validate')) { throw 'Preview requires Run or Validate' }
 if ($Action -eq 'Serve') {
  & "$PSScriptRoot/Serve-Web.ps1" -Mvp -Port $Port
  return
@@ -53,14 +56,14 @@ try {
   $options = @('--path',$ProjectRoot,$scene)
   if ($QuitAfter -gt 0) { $options += @('--quit-after',"$QuitAfter","--","--capture-mvp") }
   New-Item -ItemType Directory -Force -Path "$out/qa" | Out-Null
-  if ($Nico) {
+  if ($model) {
    if ($QuitAfter -gt 0) {
-    $options = @('--path',$ProjectRoot,'--fixed-fps','60','--quit-after',"$QuitAfter",'--script','res://tests/mvp/nico.gd','--','--nico')
-    Invoke-Godot $exe $options 'nico.log'
-    if (!(Select-String -Quiet -Path "$ProjectRoot/builds/qa/nico.log" -Pattern 'Nico complete')) { throw 'Incomplete Nico trial' }
-    Copy-Item "$ProjectRoot/builds/qa/nico-*.png" "$out/qa" -Force
+    $options = @('--path',$ProjectRoot,'--fixed-fps','60','--quit-after',"$QuitAfter",'--script','res://tests/mvp/nico.gd','--',"--$model")
+    Invoke-Godot $exe $options "$model.log"
+    if (!(Select-String -Quiet -Path "$ProjectRoot/builds/qa/$model.log" -Pattern "$model complete")) { throw "Incomplete $model trial" }
+    Copy-Item "$ProjectRoot/builds/qa/$model-*.png" "$out/qa" -Force
    } else {
-    Invoke-Godot $exe ($options + @('--','--nico')) 'nico.log'
+    Invoke-Godot $exe ($options + @('--',"--$model")) "$model.log"
    }
    return
   }
@@ -73,8 +76,8 @@ try {
   return
  }
  $runtime = $base + @('--fixed-fps','60','--script','res://tests/mvp/runtime.gd')
- if ($Nico) {
-  Invoke-Godot $exe ($runtime + @('--','--nico')) 'nico-runtime.log'
+ if ($model) {
+  Invoke-Godot $exe ($runtime + @('--',"--$model")) "$model-runtime.log"
  } else {
   Invoke-Godot $exe $runtime 'runtime.log'
  }
@@ -86,6 +89,7 @@ try {
  if ($pack.Contains('scripts/mvp/save_probe.gdc') -ne [bool]$StorageProbe) { throw 'Unexpected storage probe configuration' }
  if (!$pack.Contains('scripts/mvp/hud.gdc')) { throw 'Missing mission HUD' }
  if (!$pack.Contains('nico.glb.import') -or !$pack.Contains('nico.tscn')) { throw 'Missing Nico' }
+ if (!$pack.Contains('diego.glb.import') -or !$pack.Contains('diego.tscn')) { throw 'Missing Diego' }
  foreach ($script in @('autosave','browser','checkpoint','slots','slot_v2','saves','migration')) {
   if (!$pack.Contains("scripts/mvp/storage/$script.gdc")) { throw "Missing $script" }
  }
@@ -100,11 +104,14 @@ try {
  @('Nico - Urban Life Game - original mesh, atlas and idle',
    'Rig and adapted walk/run from Lu Arantes by Kayque Rotondo - CC0 1.0 (CC0.txt)') |
    Set-Content "$web/licenses/Nico.txt" -Encoding ASCII
+ @('Diego - Urban Life Game - original mesh, atlas and idle',
+   'Rig and adapted walk/run from Lu Arantes by Kayque Rotondo - CC0 1.0 (CC0.txt)') |
+   Set-Content "$web/licenses/Diego.txt" -Encoding ASCII
  @('Rafa Okumura - Kayque Rotondo - merchant.glb (idle)',
    'Woman Casual - Quaternius - neighbor.glb (idle)',
    'CC0 1.0 (CC0.txt)') | Set-Content "$web/licenses/NPC.txt" -Encoding ASCII
  foreach ($name in @('index.html','index.js','index.pck','index.wasm','THIRD_PARTY_NOTICES.txt',
-  'licenses/Nico.txt','licenses/NPC.txt','licenses/Lu.txt','licenses/Street.md','licenses/CC0.txt','licenses/makehuman/LICENSE.md',
+  'licenses/Diego.txt','licenses/Nico.txt','licenses/NPC.txt','licenses/Lu.txt','licenses/Street.md','licenses/CC0.txt','licenses/makehuman/LICENSE.md',
   'licenses/makehuman/LICENSE.ASSETS.md','licenses/makehuman/procedencia.json')) {
   if (!(Get-Item "$web/$name").Length) { throw "Missing $name" }
  }

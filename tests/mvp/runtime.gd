@@ -307,6 +307,8 @@ func run() -> void:
  var player = main.player
  check(get_nodes_in_group("player").size() == 1 and not session.controlled, "startup")
  var model := &"nico" if "--nico" in OS.get_cmdline_user_args() else &"lu_arantes"
+ if "--diego" in OS.get_cmdline_user_args():
+  model = &"diego"
  check(player.visual.character_id == model and player.visual.skeleton != null, "protagonist")
  print("model=",model)
  main.set_process(false) # No pointer lock on the headless display.

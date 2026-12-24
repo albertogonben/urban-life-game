@@ -116,3 +116,17 @@ Para reexportar desde la raíz con Blender 4.5.9 LTS, usar una ruta de salida nu
 ```powershell
 & .\Rivermont\.tools\blender-4.5.9-windows-x64\blender.exe -b art/nico/Nico.blend --python-exit-code 1 --python-expr "import bpy,os; bpy.ops.export_scene.gltf(filepath=os.path.abspath('builds/mvp/nico-check.glb'),export_format='GLB',export_animation_mode='NLA_TRACKS',export_frame_range=False)"
 ```
+
+## D2-T05 · Diego · 24/12/2026
+
+[Fuente editable](../art/diego/Diego.blend) de Urban Life Game con atlas propio de 256 × 512 empaquetado. Malla construida en Blender desde secciones y vértices, con rostro, pelo, ropa y reposo `relax` propios. Se reutilizaron de T04 las rutinas de modelado de manos, piernas y calzado, pesos, esqueleto y locomoción. No se importó la malla de Nico ni se incorporaron mallas o texturas de Lu. Coste adicional 0 €.
+
+Origen del esqueleto y pistas superiores de marcha y carrera según [T04](#d2-t04--nico--24122026). Se verificó el SHA-256 de Lu Arantes de Kayque Rotondo, revisión `06fb177e`, contra la [ficha](art/research/character-casting/licencias.md#lu-arantes--kayque-rotondo) antes de modelar. [CC0 1.0](art/research/character-casting/CC0.txt) permite uso comercial, modificación y redistribución sin atribución obligatoria. Original y avisos conservados. La exportación MVP incluye `licenses/Diego.txt` y `licenses/CC0.txt`.
+
+| Recurso | SHA-256 |
+|---|---|
+| `art/diego/Diego.blend` | `b968b6fd2e44dcd6760db4def1bd6fd2a5fb641040d27f41b0325f9b83f90add` |
+| `assets/characters/d2/diego.glb` | `a49ec0c47175ab199b14adf6243697cd9cb01702c8d84c61e4f90742462e83eb` |
+| `assets/characters/d2/diego_Diego.png` | `8ece3622c1ee9b1767640afe06cd70af9dc131228d0c78a7162faa36019d93f3` |
+
+Para reexportar con Blender 4.5.9, usar el comando de T04 con el editable de Diego y una salida separada `builds/mvp/diego-check.glb`.

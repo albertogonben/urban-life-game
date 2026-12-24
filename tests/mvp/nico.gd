@@ -1,6 +1,7 @@
 extends SceneTree
 ## Native rendering is required to bake the deformed vertices (D1-T03).
 const Brisa = preload("res://scripts/mvp/brisa.gd")
+var model := "diego" if "--diego" in OS.get_cmdline_user_args() else "nico"
 var main
 var player: CharacterBody3D
 var visual: Node3D
@@ -17,7 +18,7 @@ func check(ok: bool, message: String) -> void:
   push_error(message)
 
 func capture(label: String) -> void:
- var path := "res://builds/qa/nico-"+label+".png"
+ var path := "res://builds/qa/"+model+"-"+label+".png"
  check(root.get_texture().get_image().save_png(path) == OK,"capture "+label)
 
 func vertices() -> PackedVector3Array:
@@ -33,6 +34,8 @@ func cycle(state: String) -> void:
  var support := []
  var heights := []
  var hips := []
+ var turns := []
+ var drops := []
  for i in 48:
   animator.seek(animator.current_animation_length*i/48.0,true)
   await RenderingServer.frame_post_draw
@@ -47,6 +50,10 @@ func cycle(state: String) -> void:
     soles[int(local.x>0)].append(j)
   support.append(roundi(low*1000))
   heights.append(roundi(high*1000))
+  if model == "diego" and state == "idle":
+   var rig: Skeleton3D = visual.skeleton
+   turns.append(rig.get_bone_pose_rotation(rig.find_bone("Cabeca")))
+   drops.append(rig.get_bone_global_pose(rig.find_bone("Braco_E")).origin.y)
   hips.append(roundi(visual.skeleton.get_bone_global_pose(0).origin.x*1000))
  print(state," height mm=",heights.min(),"..",heights.max()," support mm=",support)
  check(support.min() >= -6 and support.min() <= 6,state+" contact")
@@ -56,7 +63,14 @@ func cycle(state: String) -> void:
   check(support.max()<=6,state+" continuous support")
  if state == "idle":
   print("hip X mm=",hips.min(),"..",hips.max()," soles=",soles[0].size(),"/",soles[1].size())
-  check(heights.min()>1660 and heights.max()<1730 and hips.min()<-35 and hips.max()>35,"idle")
+  check(heights.min()>1660 and heights.max()<1730,"idle")
+  if model == "nico":
+   check(hips.min()<-35 and hips.max()>35,"shift")
+  else:
+   var arc := rad_to_deg(turns[12].angle_to(turns[36]))
+   var drop := float(drops.max()-drops.min())*1000
+   print("head arc deg=",arc," shoulder travel mm=",drop)
+   check(arc>15 and arc<30 and drop>8 and drop<25,"relax")
   for foot in soles:
    check(not foot.is_empty(),"sole vertices")
 
@@ -114,8 +128,8 @@ func run() -> void:
  player.input_override = true
  visual = player.visual
  mesh = visual.find_children("*","MeshInstance3D",true,false)[0]
- check(visual.character_id==&"nico" and visual.skeleton.get_bone_count()==19,"Nico rig")
- check(mesh.mesh.get_surface_count()==1 and visual.clips.size()==3,"Nico surface and clips")
+ check(visual.character_id==model and visual.skeleton.get_bone_count()==19,model+" rig")
+ check(mesh.mesh.get_surface_count()==1 and visual.clips.size()==3,model+" surface and clips")
  for i in 12:
   await RenderingServer.frame_post_draw
  capture("studio")
@@ -159,5 +173,5 @@ func run() -> void:
   await RenderingServer.frame_post_draw
  capture("market")
  if not failed:
-  print("Nico complete")
+  print(model+" complete")
  quit(int(failed))

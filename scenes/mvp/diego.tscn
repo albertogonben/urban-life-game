@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/humanoid.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/characters/d2/diego.glb" id="2"]
+
+[node name="Visual" type="Node3D"]
+script = ExtResource("1")
+character_id = &"diego"
+display_name = "Diego"
+model_scene = ExtResource("2")
+clip_names = {"idle":"relax","walk":"andar","run":"correr"}
+support_mm = {"idle":[0,0],"walk":[1,1],"run":[0,0,0,0,0,0,0,0,0,0,9,9,0,2,2,4,6,5,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,9,0,2,2,4,6,5,2,0,0,0,0,0]}
+walk_stride = 1.56
+run_stride = 2.42
