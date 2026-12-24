@@ -2,9 +2,11 @@ param(
  [ValidateSet('Validate','Run','Export','Serve')][string]$Action = 'Validate',
  [string]$Godot = $env:GODOT_PATH,
  [int]$Port = 8070,
- [int]$QuitAfter = 0
+ [int]$QuitAfter = 0,
+ [switch]$StorageProbe
 )
 . "$PSScriptRoot/Common.ps1"
+if ($StorageProbe -and $Action -ne 'Export') { throw 'StorageProbe requires Export' }
 if ($Action -eq 'Serve') {
  & "$PSScriptRoot/Serve-Web.ps1" -Mvp -Port $Port
  return
@@ -31,6 +33,14 @@ try {
   Copy-Item -Path "$source/$pattern" -Destination $dest -Recurse
  }
  $scene = 'res://scenes/mvp/main.tscn'
+ if ($StorageProbe) {
+  # Instrument only this temporary copy. Keep the ordinary web build intact.
+  Copy-Item "$ProjectRoot/tests/mvp/save_probe.gd" "$ProjectRoot/scripts/mvp/save_probe.gd"
+  $main = "$ProjectRoot/scenes/mvp/main.tscn"
+  [IO.File]::WriteAllText($main,[IO.File]::ReadAllText($main).Replace('scripts/mvp/metrics.gd','scripts/mvp/save_probe.gd'),$utf8)
+  $preset = "$ProjectRoot/export_presets.cfg"
+  [IO.File]::WriteAllText($preset,[IO.File]::ReadAllText($preset).Replace('"res://scripts/mvp/storage/saves.gd"','"res://scripts/mvp/storage/saves.gd", "res://scripts/mvp/metrics.gd"'),$utf8)
+ }
  $config = [IO.File]::ReadAllText("$source/project.godot").Replace('res://scenes/main/main.tscn',$scene)
  if (!$config.Contains('run/main_scene="' + $scene + '"')) { throw 'Unexpected main scene' }
  [IO.File]::WriteAllText("$ProjectRoot/project.godot",($config -replace 'config/name=.*','config/name="Urban Life MVP"'),$utf8)
@@ -54,11 +64,12 @@ try {
  New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
  Invoke-Godot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
  $pack = Get-Content "$ProjectRoot/builds/qa/export.log" -Raw
+ if ($pack.Contains('scripts/mvp/save_probe.gdc') -ne [bool]$StorageProbe) { throw 'Unexpected storage probe configuration' }
  if (!$pack.Contains('scripts/mvp/hud.gdc')) { throw 'Missing mission HUD' }
- foreach ($script in @('autosave','browser','checkpoint','slots','slot_v2')) {
+ foreach ($script in @('autosave','browser','checkpoint','slots','slot_v2','saves')) {
   if (!$pack.Contains("scripts/mvp/storage/$script.gdc")) { throw "Missing $script" }
  }
- foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','brisa_d1.glb.import','market_d1.glb.import','merchant.glb.import','neighbor.glb.import','street.glb.import','radio_host_lu.glb.import')) {
+ foreach ($part in @('scripts/mvp/main.gdc','scripts/mvp/metrics.gdc','scripts/mvp/session/session.gdc','rivermont_assets.gdc','brisa_d1.glb.import','market_d1.glb.import','merchant.glb.import','neighbor.glb.import','street.glb.import','radio_host_lu.glb.import')) {
   if (!$pack.Contains($part)) { throw "Missing $part" }
  }
  if ($pack -match 'tests/mvp/|art_lab/|scripts/main.gdc|mensajero_v5.glb|Brisa.glb') { throw 'Unexpected dependency' }
@@ -74,9 +85,10 @@ try {
   'licenses/makehuman/LICENSE.ASSETS.md','licenses/makehuman/procedencia.json')) {
   if (!(Get-Item "$web/$name").Length) { throw "Missing $name" }
  }
- if (Test-Path "$out/web") { Rename-Item -LiteralPath "$out/web" -NewName ("previous-" + [guid]::NewGuid()) }
- Copy-Item -LiteralPath $web -Destination "$out/web" -Recurse
- Write-Host "MVP: $out/web/index.html"
+ $destination = if ($StorageProbe) { "$out/qa/storage-web" } else { "$out/web" }
+ if (Test-Path $destination) { Rename-Item -LiteralPath $destination -NewName ("previous-" + [guid]::NewGuid()) }
+ Copy-Item -LiteralPath $web -Destination $destination -Recurse
+ Write-Host "MVP: $destination/index.html"
 } finally {
  if (Test-Path "$ProjectRoot/builds/qa") {
   New-Item -ItemType Directory -Path "$out/qa" -Force | Out-Null

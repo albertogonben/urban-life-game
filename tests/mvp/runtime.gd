@@ -10,6 +10,9 @@ class Storage:
  var writes := []
  var fail := ""
 
+ func exclusive(action: Callable, _unavailable: int) -> int:
+  return action.call()
+
  func read() -> Dictionary:
   return {} if fail == "read" else data.duplicate()
 
@@ -290,7 +293,8 @@ func check(ok: bool, message: String) -> void:
 func run() -> void:
  rules()
  persistence()
- preload("res://tests/mvp/slots.gd").run(check,Storage)
+ await preload("res://tests/mvp/slots.gd").run(check,Storage)
+ await preload("res://tests/mvp/saves.gd").run(check)
  var main = load("res://scenes/mvp/main.tscn").instantiate()
  var store := Storage.new()
  main.autosave = Autosave.new(store)

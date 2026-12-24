@@ -7,7 +7,8 @@ const POINTS := ["manual","auto"]
 const MODELS := ["lu_arantes"]
 const MAX_TIME := 253402300799
 const MAX_BYTES := 4096
-enum Status { EMPTY, VALID, INVALID, INCOMPATIBLE, UNAVAILABLE }
+enum Status { EMPTY, VALID, INVALID, INCOMPATIBLE, UNAVAILABLE, CONFLICT, WRITE_FAILED,
+ RECOVERED, READ_ONLY, ACTIVE, CONFIRM, BUSY }
 
 static func new_game(slot: int, model: String, protagonist: String) -> Dictionary:
  var game := {
@@ -22,9 +23,10 @@ static func snapshot(game: Dictionary, kind: String, session: Session, played: i
  if kind not in POINTS or session.has_package or not _valid_header(game,game.get("slot")):
   return {}
  var next := game.duplicate(true)
+ var now := Time.get_unix_time_from_system()
  next[kind] = {
   "id":_id(), "game":game.game, "kind":kind,
-  "written":int(Time.get_unix_time_from_system()), "played":played,
+  "written":int(now), "usec":int((now-int(now))*1000000), "played":played,
   "district":"brisa", "home":"studio", "date":session.date, "minutes":session.minutes,
   "balance":session.balance, "xp":session.xp, "capacity":session.capacity,
   "completed":["MIS-001"] if session.completed else []
@@ -33,6 +35,27 @@ static func snapshot(game: Dictionary, kind: String, session: Session, played: i
 
 static func encode(game: Dictionary) -> String:
  return JSON.stringify(game) if _valid(game,game.get("slot")) else ""
+
+# For read-only recovery only. Validate each sibling with the original header.
+static func salvage(raw: Variant, slot: int) -> Dictionary:
+ if not raw is String or raw.to_utf8_buffer().size() > MAX_BYTES:
+  return {}
+ var json := JSON.new()
+ if json.parse(raw) != OK or not json.data is Dictionary:
+  return {}
+ var data: Dictionary = json.data
+ if not _integer(data,"version") or not _integer(data,"slot") or not _valid_header(data,slot):
+  return {}
+ var damaged := false
+ for kind in POINTS:
+  var point = data[kind]
+  if point == null:
+   continue
+  if not point is Dictionary or not _numbers(point) or not _valid_point(point,data.game,kind):
+   data[kind] = null
+   damaged = true
+ # If both points pass, the rejection was structural (e.g. duplicate keys).
+ return data if damaged else {}
 
 static func decode(raw: Variant, slot: int) -> Dictionary:
  if slot not in SLOTS:
@@ -53,13 +76,17 @@ static func decode(raw: Variant, slot: int) -> Dictionary:
   if not _integer(data,field):
    return {"status":Status.INVALID}
  for kind in POINTS:
-  if data.get(kind) is Dictionary:
-   for field in ["written","played","minutes","balance","xp","capacity"]:
-    if not _integer(data[kind],field):
-     return {"status":Status.INVALID}
+  if data.get(kind) is Dictionary and not _numbers(data[kind]):
+   return {"status":Status.INVALID}
  if not _valid(data,slot) or JSON.stringify(data) != raw:
   return {"status":Status.INVALID}
  return {"status":Status.VALID,"data":data}
+
+static func _numbers(point: Dictionary) -> bool:
+ for field in ["written","played","minutes","balance","xp","capacity"]:
+  if not _integer(point,field):
+   return false
+ return not point.has("usec") or _integer(point,"usec")
 
 static func _integer(data: Dictionary, field: String) -> bool:
  var number = data.get(field)
@@ -103,7 +130,10 @@ static func _valid(game: Dictionary, slot: Variant) -> bool:
  return game.manual == null or game.auto == null or game.manual.id != game.auto.id
 
 static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
- if point.size() != 13 or not point.has_all(["id","game","kind","written","played","district","home",
+ # T01 points have second resolution. New points also order same-second saves.
+ if point.has("usec") and (not point.usec is int or point.usec < 0 or point.usec >= 1000000):
+  return false
+ if point.size() != 13 + int(point.has("usec")) or not point.has_all(["id","game","kind","written","played","district","home",
   "date","minutes","balance","xp","capacity","completed"]):
   return false
  if not _valid_id(point.id) or point.id == game or not point.game is String or point.game != game:

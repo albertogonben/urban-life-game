@@ -8,6 +8,36 @@ func _init(qa: bool) -> void:
 static func namespace_prefix(qa: bool) -> String:
  return "ulg.mvp.qa." if qa else "ulg.mvp."
 
+# localStorage comparisons alone do not serialize two renderer processes.
+# Keep the lock across the synchronous transaction, including its final read.
+func exclusive(action: Callable, unavailable: int) -> int:
+ if not OS.has_feature("web"):
+  return unavailable
+ JavaScriptBridge.eval("""
+  window.ulgAcquireSlot = name => {
+   const gate = {state:'waiting'};
+   try {
+    // A background tab may suspend its frames. Never queue behind it.
+    navigator.locks.request(name, {ifAvailable:true}, lock => {
+     if (!lock) { gate.state = 'failed'; return; }
+     return new Promise(resolve => {
+      gate.release = resolve;
+      gate.state = 'ready';
+     });
+    }).catch(() => { gate.state = 'failed'; });
+   } catch { gate.state = 'failed'; }
+   return gate;
+  };
+ """)
+ var gate = JavaScriptBridge.get_interface("window").ulgAcquireSlot(prefix)
+ while gate.state == "waiting":
+  await Engine.get_main_loop().process_frame
+ if gate.state != "ready":
+  return unavailable
+ var result: int = action.call()
+ gate.release()
+ return result
+
 # One synchronous snapshot. A missing key is null. An inaccessible store returns {}.
 func read() -> Dictionary:
  if not OS.has_feature("web"):

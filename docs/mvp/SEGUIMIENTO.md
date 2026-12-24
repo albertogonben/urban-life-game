@@ -6,7 +6,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
-| D2 · Partidas y protagonistas | En curso. T01 implementada. Nueve tareas previstas y QA independiente al cierre. |
+| D2 · Partidas y protagonistas | En curso. T01 y T02 implementadas. Nueve tareas previstas y QA independiente al cierre. |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** D2-T02, guardado y recuperación, pendiente de autorización en otra conversación. La migración de Lu (opción C aprobada) sigue pendiente.
+**Próximo paso.** D2-T03, pendiente de autorización en otra conversación. La migración de Lu (opción C aprobada) sigue pendiente.
 
 ## D1-T01 · Base ejecutable
 
@@ -207,3 +207,27 @@ $env:GODOT_PATH = 'D:\Desarrollo\Godot\4.8\Godot_v4.8-stable_win64_console.exe'
 **Cierre local.** Diff revisado sin cambios ajenos. El entorno denegó la creación de `.git/index.lock` durante `git add`. Los cambios quedaron en el árbol de trabajo para su commit local.
 
 **Dependencia de D2-T02.** Usar el formato y la comparación con el valor anterior para integrar guardado manual y automático, conservar la copia válida anterior de cada punto por separado, verificar la promoción y probar interrupciones, recuperación y reapertura en Chrome. T01 no activa esas operaciones de juego.
+
+## D2-T02 · Guardado y recuperación v2 · 24 de diciembre de 2026
+
+Versión probada por DEV en `codex/d2-partidas-protagonistas`, cambios locales de T02 sobre `da8e03c` (T01 consolidada, árbol limpio al comenzar).
+
+- [Servicio](../../scripts/mvp/storage/saves.gd). Una instancia por partida. `await start(borrador)` crea el automático inicial. `await save(tipo, segundos, confirmado)` bloquea ambos tipos con paquete y pide confirmación al reemplazar el manual. Para el resultado, invocar una vez tras resolver la misión. `await retry()` reutiliza las instantáneas pendientes en orden, sin volver a ejecutar efectos. Solo `VALID` confirma la escritura. `session_only` indica el aviso persistente.
+- `query(ranura, tipo)` consulta sin cambiar la sesión. `load_point(ranura, tipo)` restaura en memoria el estado elegido sin encargo y conserva la vivienda en el punto. Omitir tipo selecciona el más reciente y omitir ambos busca en las tres ranuras. `usec` opcional ordena escrituras del mismo segundo y permite leer los puntos de T01. En empate exacto se prefiere automático y después menor número de ranura.
+- [Persistencia](../../scripts/mvp/storage/slots.gd). Web Locks por prefijo y ranura. Si no se obtiene el bloqueo se conserva la sesión. Se compara el principal con la base cargada, se escribe, relee y valida el candidato, se conserva en `backup` el punto anterior de ese tipo y se promueve y verifica `primary`. La primera copia se crea tras la promoción. Nunca se carga un candidato. Una ranura dañada permite consultar el punto sano (`READ_ONLY`) o recuperar su copia (`RECOVERED`) sin reparar ni sobrescribir datos. El principal de versión posterior queda bloqueado.
+
+### Verificación DEV
+
+Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d` portátil con perfil temporal, Web MVP sin hilos, Node 22.15.0 y Playwright. Desde la raíz con el puerto 8070 libre y `GODOT_PATH` configurado como en T01. Si hace falta, indicar en `PLAYWRIGHT_MODULE` la instalación local descrita en D1-T01.
+
+~~~powershell
+.\tools\Mvp.ps1 Export -StorageProbe
+node tests/mvp/saves.cjs
+.\tools\Mvp.ps1 Export
+~~~
+
+- **Godot headless.** [Pruebas v2](../../tests/mvp/saves.gd) correctas con ocho cortes en creación y doce en actualización, incluidas las cuatro confirmaciones perdidas tras modificar datos. Verificados candidato truncado, recuperación independiente y completa, datos desconocidos y v3, reintento idéntico, compatibilidad T01 y desempate. Validación común con reglas, autoguardado v1, T01 y recorrido físico a 60 pasos/s. Exportación ordinaria con servicio v2 y sin instrumentación de almacenamiento. Registros locales en `builds/mvp/qa/d2-t02-probe.log` y `d2-t02-export.log`.
+- **[Google Chrome visible](../../tests/mvp/saves.cjs) 159.0.8154.113 a 1280 × 720.** La opción de prueba instrumenta solo la copia temporal y exporta a `builds/mvp/qa/storage-web`. El script sirve esa web en `127.0.0.1:8070/?qa=1` con perfil nuevo. Tras cierre completo y reapertura se recuperaron tres veces el manual previo y el automático posterior a MIS-001, con 0/0 y 20/10 urbanitos/XP respectivamente, sin repetir pagos. Correctas las tres ranuras, la selección global, la confirmación manual, el bloqueo con paquete, la separación de claves personales, el bloqueo entre pestañas y el rechazo de la base obsoleta. Lectura denegada y cuota agotada simuladas, v3 en las tres claves, daño parcial y total con y sin copia, progreso en memoria y reintento verificado. Ver `builds/mvp/qa/d2-t02-chrome.log`. Cerrada la comprobación web pendiente de T01.
+- **Límites.** Se reutilizan las evidencias del recorrido web, persistencia v1 y rendimiento de D1 y las de formato de T01. Sin cambios de control, arte, física ni dependencias de la PoC. No se repitió la PoC. El arranque ordinario continúa en v1. Quedan fuera la migración de Lu, la conexión a las interfaces y el posicionamiento desde ellas. QA independiente al cierre de D2.
+
+**Cierre local.** Diff revisado, 15 archivos propios. El entorno denegó la creación de `.git/index.lock` durante `git add`. Cambios locales sin preparar para commit.

@@ -28,15 +28,15 @@ static func run(check: Callable, storage: GDScript) -> void:
   var draft := Format.new_game(slot,"lu_arantes","Álex")
   check.call(draft.title == draft.name and Format.encode(draft).is_empty(),"draft")
   var game := Format.snapshot(draft,"auto",session,0)
-  check.call(slots.replace(slot,{},game) and slots.read(slot).data == game,"round trip")
-  check.call(not slots.replace(slot,{},game),"occupied")
+  check.call(await slots.replace(slot,{},game) and slots.read(slot).data == game,"round trip")
+  check.call(not await slots.replace(slot,{},game),"occupied")
   games.append(game)
  var first: Dictionary = games[0]
  check.call(first.game != games[1].game and first.auto.id != games[1].auto.id,"same model and name, distinct games")
- check.call(not slots.replace(2,games[1],first),"wrong slot")
- check.call(not slots.replace(1,first,Format.snapshot(Format.new_game(1,"lu_arantes","Álex"),"auto",session,0)),"different game")
+ check.call(not await slots.replace(2,games[1],first),"wrong slot")
+ check.call(not await slots.replace(1,first,Format.snapshot(Format.new_game(1,"lu_arantes","Álex"),"auto",session,0)),"different game")
  var manual := Format.snapshot(first,"manual",session,12)
- check.call(slots.replace(1,first,manual) and manual.auto == first.auto and first.manual == null,"manual only")
+ check.call(await slots.replace(1,first,manual) and manual.auto == first.auto and first.manual == null,"manual only")
  session.crossed(&"leave_home")
  session.crossed(&"market")
  session.accept()
@@ -45,15 +45,15 @@ static func run(check: Callable, storage: GDScript) -> void:
  session.deliver()
  var result := Format.snapshot(manual,"auto",session,45)
  check.call(result.manual == manual.manual and result.auto.completed == ["MIS-001"],"automatic only")
- check.call(not slots.replace(1,first,result) and slots.replace(1,manual,result),"reject stale write")
+ check.call(not await slots.replace(1,first,result) and await slots.replace(1,manual,result),"reject stale write")
  var renamed := result.duplicate(true)
  renamed.title = "Mi barrio"
- check.call(slots.replace(1,result,renamed) and slots.read(1).data == renamed and renamed.name == "Álex","independent title")
+ check.call(await slots.replace(1,result,renamed) and slots.read(1).data == renamed and renamed.name == "Álex","independent title")
  var dropped := renamed.duplicate(true)
  dropped.manual = null
- check.call(not slots.replace(1,renamed,dropped),"preserve the manual point")
+ check.call(not await slots.replace(1,renamed,dropped),"preserve the manual point")
  var both := Format.snapshot(Format.snapshot(renamed,"auto",session,50),"manual",session,55)
- check.call(not slots.replace(1,renamed,both) and slots.read(1).data == renamed,"one point per update")
+ check.call(not await slots.replace(1,renamed,both) and slots.read(1).data == renamed,"one point per update")
  check.call(Format.snapshot(renamed,"other",session,60).is_empty(),"unknown point kind")
  check.call(Format.snapshot(renamed,"auto",session,-1).is_empty(),"negative play time")
  for slot in [2,3]:
@@ -63,7 +63,7 @@ static func run(check: Callable, storage: GDScript) -> void:
  check.call(not loaded.completed and loaded.balance == 0,"restore manual start")
  loaded.restore(slots.read(1).data.auto)
  check.call(loaded.completed and loaded.balance == 20 and loaded.xp == 10 and not loaded.deliver(),"restore result once")
- invalid_cases(check,slots,renamed)
+ await invalid_cases(check,slots,renamed)
  print("V2 OK: 3 slots, identities, independent points, invalid and protected data")
 
 static func invalid_cases(check: Callable, slots: Slots, game: Dictionary) -> void:
@@ -88,15 +88,15 @@ static func invalid_cases(check: Callable, slots: Slots, game: Dictionary) -> vo
   invalid.append(JSON.stringify(bad))
  for bad in invalid:
   store.data.primary = bad
-  check.call(slots.read(1).status == Status.INVALID and not slots.replace(1,{},game),"invalid slot protected")
+  check.call(slots.read(1).status == Status.INVALID and not await slots.replace(1,{},game),"invalid slot protected")
   check.call(store.data.primary == bad,"invalid bytes preserved")
  for key in ["primary","backup","candidate"]:
   store.data = {"primary":raw,"backup":null,"candidate":null}
   store.data[key] = future
   var before: Dictionary = store.data.duplicate()
-  check.call(slots.read(1).status == Status.INCOMPATIBLE and not slots.replace(1,game,game),"unknown "+key)
+  check.call(slots.read(1).status == Status.INCOMPATIBLE and not await slots.replace(1,game,game),"unknown "+key)
   check.call(store.data == before and slots.read(2).status == Status.VALID,"protected and isolated")
  store.data = {"primary":null,"backup":raw,"candidate":null}
- check.call(slots.read(1).status == Status.INVALID and not slots.replace(1,{},game),"orphaned copy")
+ check.call(slots.read(1).status == Status.INVALID and not await slots.replace(1,{},game),"orphaned copy")
  store.fail = "read"
- check.call(slots.read(1).status == Status.UNAVAILABLE and not slots.replace(1,{},game),"inaccessible store")
+ check.call(slots.read(1).status == Status.UNAVAILABLE and not await slots.replace(1,{},game),"inaccessible store")
