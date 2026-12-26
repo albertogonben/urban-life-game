@@ -1,13 +1,21 @@
 param(
- [ValidateSet('Validate','Run','Export','Serve')][string]$Action = 'Validate',
+ [ValidateSet('Validate','Run','Export','Serve','Web')][string]$Action = 'Validate',
  [string]$Godot = $env:GODOT_PATH,
  [int]$Port = 8070,
  [int]$QuitAfter = 0,
  [switch]$StorageProbe,
  [switch]$Nico,
- [switch]$Diego
+ [switch]$Diego,
+ [ValidateSet('All','Rules','Storage','Route')][string]$Scope = 'All',
+ [ValidateSet('Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego')][string]$Suite,
+ [switch]$Captures
 )
 . "$PSScriptRoot/Common.ps1"
+. "$PSScriptRoot/Mvp-Report.ps1"
+if ($Scope -ne 'All' -and $Action -ne 'Validate') { throw 'Scope requires Validate' }
+if (($Nico -or $Diego) -and $Scope -in @('Rules','Storage')) { throw 'Model requires route' }
+if (($Action -eq 'Web') -ne [bool]$Suite) { throw 'Web requires -Suite and vice versa' }
+if ($Captures -and $Action -ne 'Web') { throw 'Captures requires Web' }
 if ($StorageProbe -and $Action -ne 'Export') { throw 'StorageProbe requires Export' }
 if ($Nico -and $Diego) { throw 'Choose a single model' }
 $model = if ($Diego) { 'diego' } elseif ($Nico) { 'nico' }
@@ -16,23 +24,43 @@ if ($Action -eq 'Serve') {
  & "$PSScriptRoot/Serve-Web.ps1" -Mvp -Port $Port
  return
 }
-$exe = (Resolve-Path -LiteralPath (Find-Godot $Godot)).Path
 $source = $ProjectRoot
 $out = Join-Path $source 'builds/mvp'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 if (!(Test-Path "$source/builds/.gdignore")) { New-Item "$source/builds/.gdignore" -ItemType File | Out-Null }
-$utf8 = New-Object Text.UTF8Encoding($false)
-$temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
-if ($temp.StartsWith($source + '\',[StringComparison]::OrdinalIgnoreCase)) { throw 'TEMP inside project' }
-$ProjectRoot = Join-Path $temp ("ulg-mvp-" + [guid]::NewGuid())
-New-Item -ItemType Directory -Path $ProjectRoot | Out-Null
+$timer = [Diagnostics.Stopwatch]::StartNew()
+$catalog = @('import','Rules','Storage','Route','native','rig','export','notices',
+ 'Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego')
+$fast = $Scope -in @('Rules','Storage')
+$cases = @(
+ if ($Action -eq 'Web') { $Suite }
+ else {
+  if (!$fast) { 'import' }
+  if ($Action -eq 'Run') {
+   'native'; if (!$model -and $QuitAfter -gt 0) { 'rig' }
+  } elseif ($Scope -eq 'All') { 'Rules','Storage','Route' }
+  else { $Scope }
+  if ($Action -eq 'Export') { 'export','notices' }
+ }
+)
+$report = Start-MvpReport $source $out $cases
 try {
- # Copy runtime inputs only. Common.ps1 writes logs relative to ProjectRoot.
- foreach ($pattern in @('export_presets.cfg','assets/ui/icon.svg*','assets/environment/street*','assets/environment/brisa_d1*',
+ if ($Action -eq 'Web') { Invoke-MvpWeb; return }
+ $exe = (Resolve-Path -LiteralPath (Find-Godot $Godot)).Path
+ $utf8 = New-Object Text.UTF8Encoding($false)
+ $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+ if ($temp.StartsWith($source + '\',[StringComparison]::OrdinalIgnoreCase)) { throw 'TEMP inside project' }
+ $ProjectRoot = Join-Path $temp ("ulg-mvp-" + [guid]::NewGuid())
+ New-Item -ItemType Directory -Path $ProjectRoot | Out-Null
+try {
+ # Copy runtime inputs only.
+ $inputs = @('export_presets.cfg','assets/ui/icon.svg*','assets/environment/street*','assets/environment/brisa_d1*',
    'assets/environment/market_d1*','assets/characters/d1','assets/characters/d2','assets/characters/radio_host_lu*',
    'scenes/player','scenes/world','scenes/camera','scenes/mvp',
    'scripts/mvp','scripts/player.gd*','scripts/orbit_camera.gd*','scripts/humanoid.gd*',
-   'scripts/neighborhood.gd*','scripts/rivermont_assets.gd*','tests/mvp','tools/Write-Notices.gd*')) {
+   'scripts/neighborhood.gd*','scripts/rivermont_assets.gd*','tests/mvp','tools/Write-Notices.gd*')
+ if ($fast) { $inputs = @('scripts/mvp/session','scripts/mvp/storage','tests/mvp/*.gd') }
+ foreach ($pattern in $inputs) {
   $parent = Split-Path $pattern
   $dest = if ($parent) { Join-Path $ProjectRoot $parent } else { $ProjectRoot }
   New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -51,7 +79,8 @@ try {
  if (!$config.Contains('run/main_scene="' + $scene + '"')) { throw 'Unexpected main scene' }
  [IO.File]::WriteAllText("$ProjectRoot/project.godot",($config -replace 'config/name=.*','config/name="Urban Life MVP"'),$utf8)
  $base = @('--headless','--path',$ProjectRoot)
- Invoke-Godot $exe ($base + @('--editor','--import','--quit')) 'import.log'
+ New-Item -ItemType Directory -Force -Path "$ProjectRoot/builds/qa" | Out-Null
+ if (!$fast) { Invoke-MvpGodot $exe ($base + @('--editor','--import','--quit')) 'import.log' }
  if ($Action -eq 'Run') {
   $options = @('--path',$ProjectRoot,$scene)
   if ($QuitAfter -gt 0) { $options += @('--quit-after',"$QuitAfter","--","--capture-mvp") }
@@ -59,33 +88,33 @@ try {
   if ($model) {
    if ($QuitAfter -gt 0) {
     $options = @('--path',$ProjectRoot,'--fixed-fps','60','--quit-after',"$QuitAfter",'--script','res://tests/mvp/nico.gd','--',"--$model")
-    Invoke-Godot $exe $options "$model.log"
-    if (!(Select-String -Quiet -Path "$ProjectRoot/builds/qa/$model.log" -Pattern "$model complete")) { throw "Incomplete $model trial" }
+    Invoke-MvpGodot $exe $options "$model.log"
+    if (!(Select-String -Quiet -Path "$($report.directory)/$model.log" -Pattern "$model complete")) { throw "Incomplete $model trial" }
     Copy-Item "$ProjectRoot/builds/qa/$model-*.png" "$out/qa" -Force
    } else {
-    Invoke-Godot $exe ($options + @('--',"--$model")) "$model.log"
+    Invoke-MvpGodot $exe ($options + @('--',"--$model")) "$model.log"
    }
    return
   }
-  Invoke-Godot $exe $options 'native.log'
+  Invoke-MvpGodot $exe $options 'native.log'
   if ($QuitAfter -gt 0) {
-   Invoke-Godot $exe @('--path',$ProjectRoot,'--quit-after','450','--fixed-fps','60','--script','res://tests/mvp/rig_trial.gd') 'rig.log'
-   if (!(Select-String -Quiet -Path "$ProjectRoot/builds/qa/rig.log" -Pattern 'Rig trial complete')) { throw 'Incomplete trial' }
+   Invoke-MvpGodot $exe @('--path',$ProjectRoot,'--quit-after','450','--fixed-fps','60','--script','res://tests/mvp/rig_trial.gd') 'rig.log'
+   if (!(Select-String -Quiet -Path "$($report.directory)/rig.log" -Pattern 'Rig trial complete')) { throw 'Incomplete trial' }
    Copy-Item "$ProjectRoot/builds/qa/native*.png" "$out/qa" -Force
   }
   return
  }
  $runtime = $base + @('--fixed-fps','60','--script','res://tests/mvp/runtime.gd')
- if ($model) {
-  Invoke-Godot $exe ($runtime + @('--',"--$model")) "$model-runtime.log"
- } else {
-  Invoke-Godot $exe $runtime 'runtime.log'
- }
+ $runtime += @('--',"--scope=$($Scope.ToLowerInvariant())")
+ $runtimeLog = 'runtime.log'
+ if ($model) { $runtime += "--$model"; $runtimeLog = "$model-runtime.log" }
+ if ($Scope -ne 'All') { $runtimeLog = "$Scope-$runtimeLog" }
+ Invoke-MvpGodot $exe $runtime $runtimeLog
  if ($Action -ne 'Export') { return }
  $web = "$ProjectRoot/builds/mvp/web"
  New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
- Invoke-Godot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
- $pack = Get-Content "$ProjectRoot/builds/qa/export.log" -Raw
+ Invoke-MvpGodot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
+ $pack = Get-Content "$($report.directory)/export.log" -Raw
  if ($pack.Contains('scripts/mvp/save_probe.gdc') -ne [bool]$StorageProbe) { throw 'Unexpected storage probe configuration' }
  if (!$pack.Contains('scripts/mvp/hud.gdc')) { throw 'Missing mission HUD' }
  if (!$pack.Contains('nico.glb.import') -or !$pack.Contains('nico.tscn')) { throw 'Missing Nico' }
@@ -97,7 +126,7 @@ try {
   if (!$pack.Contains($part)) { throw "Missing $part" }
  }
  if ($pack -match 'tests/mvp/|art_lab/|scripts/main.gdc|mensajero_v5.glb|Brisa.glb') { throw 'Unexpected dependency' }
- Invoke-Godot $exe ($base + @('--script','res://tools/Write-Notices.gd','--','mvp')) 'notices.log'
+ Invoke-MvpGodot $exe ($base + @('--script','res://tools/Write-Notices.gd','--','mvp')) 'notices.log'
  Copy-Item "$source/art/licenses/*" "$web/licenses"
  Copy-Item "$source/assets/characters/rivermont/licenses/*" "$web/licenses/makehuman"
  'Lu Arantes - radio_host_lu.glb - Kayque Rotondo - CC0 1.0 (CC0.txt)' | Set-Content "$web/licenses/Lu.txt" -Encoding ASCII
@@ -118,14 +147,22 @@ try {
  $destination = if ($StorageProbe) { "$out/qa/storage-web" } else { "$out/web" }
  if (Test-Path $destination) { Rename-Item -LiteralPath $destination -NewName ("previous-" + [guid]::NewGuid()) }
  Copy-Item -LiteralPath $web -Destination $destination -Recurse
+ $report.packSha256 = (Get-FileHash "$destination/index.pck").Hash
  Write-Host "MVP: $destination/index.html"
 } finally {
  if (Test-Path "$ProjectRoot/builds/qa") {
   New-Item -ItemType Directory -Path "$out/qa" -Force | Out-Null
-  Copy-Item "$ProjectRoot/builds/qa/*.log" "$out/qa" -Force
+  Copy-Item "$($report.directory)/*.log" "$out/qa" -Force
  }
  $resolved = (Resolve-Path -LiteralPath $ProjectRoot).Path
  if ((Split-Path $resolved) -eq $temp.TrimEnd('\') -and (Split-Path $resolved -Leaf) -match '^ulg-mvp-[a-f0-9-]{36}$') {
   Remove-Item -LiteralPath $resolved -Recurse -Force
  }
+}
+} catch {
+ $report.error = $_.Exception.Message
+ throw
+} finally {
+ if (!$report.error) { $report.result = 'PASS' }
+ Complete-MvpReport
 }

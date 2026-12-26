@@ -307,3 +307,27 @@ DEV en `codex/d2-partidas-protagonistas`, cambios locales sobre T04 `06fcfc9`. I
 - Evidencias locales en `builds/mvp/qa/` fuera de Git. Ver `diego-runtime.log`, `diego.log`, `diego-chrome.log`, `diego-chrome.webm`, capturas `diego-*.png`, `t05/comparativa.png` y registros de ejecución en `t05/`. Sin cambios en dependencias de la PoC ni en su preset, se omitió su validación. Pendientes selector en su tarea, QA al cierre de D2 y aceptación en D6.
 
 **Cierre local.** El entorno de DEV denegó crear `.git/index.lock` durante `git add`. Los 15 archivos revisados quedan sin preparar. Verificador de rama, base y contenido para el commit local en `builds/mvp/qa/commit-d2-t05.ps1`, fuera de Git.
+
+## OPT-01 · Pruebas y consumo de IA · 26 de diciembre de 2026
+
+DEV en `codex/d2-partidas-protagonistas`, base `2fc00f9` (D2-T01 a T05). Se aisló la candidata con git archive y solo los cambios técnicos de OPT-01. Los cinco archivos técnicos probados coinciden por hash con el índice. La copia sin Git figura como `unversioned` en los JSON. Trabajo local previo de selector, incluyendo fragmentos en tres archivos compartidos, excluido del commit. Sin avance funcional de D2.
+
+**Auditoría y cambios.** Cada Validate importaba el mundo y repetía reglas y persistencia incluso al cambiar solo el modelo. Export ya valida y Run importa para la presentación. Serve solo sirve la salida. En la PoC Export-Web ya incluye Validate. El recorrido web guardaba 19 imágenes por ejecución y las pruebas de persistencia capturaban estados ya comprobados automáticamente. Se mantienen los reinicios de Chrome para persistencia, la competencia real entre pestañas y las pruebas de puntero y foco. Se evitan aperturas por lógica cubierta sin navegador.
+
+- `tools/Mvp.ps1`, `tools/Mvp-Report.ps1` y `tests/mvp/runtime.gd` seleccionan casos, separan importación y registran resultado, entorno, duración, versión, ejecución, omisiones y logs. `tests/mvp/chrome.cjs` y `persistence.cjs` admiten salida sin capturas rutinarias. Los comandos directos conservan su comportamiento.
+- `AGENTS.md`, las tres skills ulg, [CODEX](../CODEX.md#selección-de-pruebas-del-mvp), [plan](Urban_Life_Plan_Tecnico_MVP.md) y este seguimiento fijan A–E, reutilización, QA independiente, aceptación en D6 y pasos futuros para Windows. La prioridad web y el almacenamiento siguen intactos.
+
+**Comprobaciones.** Windows 10.0.26300, PowerShell 5.1, Godot 4.8 estable 6b1d9928d, perfiles y temporales aislados. Evidencia local en `builds/mvp/qa/opt01/`, salidas de consola `baseline.txt`, `full.txt`, `storage.txt`, `route.txt`, `export.txt`, `injected.txt`, `invalid.txt` y resúmenes bajo `builds/mvp/qa/runs/` de esa copia. Una observación por caso con cronómetro externo, incluido arranque de PowerShell. Volumen en caracteres de texto redirigido. Sin estimar tokens, créditos ni mejora estable de tiempo.
+
+| Comando tras `tools/Mvp.ps1` | Tiempo | Líneas | Caracteres | Resultado |
+|---|---:|---:|---:|---|
+| Validate anterior | 8,901 s | 210 | 13 357 | 0 |
+| Validate actual | 8,774 s | 1 | 152 | 0, mismos 12 mensajes de resultados en el log |
+| Validate -Scope Rules | 0,924 s | 1 | 130 | 0, sin importación |
+| Validate -Scope Storage | 1,056 s | 1 | 132 | 0, sin importación |
+| Validate -Scope Route -Diego | 7,381 s | 1 | 138 | 0, marcha y carrera |
+| Export | 10,581 s | 2 | 246 | 0, validación incluida, paquete y avisos |
+
+- Rules también pasó desde el repositorio para comprobar versión Git y cambios locales. Los primeros intentos con el temporal cifrado o el perfil restringido fallaron al copiar logs o abrir el log de usuario. Se usaron rutas aisladas escribibles. La primera sustitución negativa no modificó la copia y se contabiliza como Rules normal (`negative.txt`). Con aserción alterada y verificada solo en la copia, Godot registró ERROR con salida 0 y la herramienta devolvió 1. Se restauró el original. `Export -Scope Route` rechazado con 1. Sintaxis PowerShell y Node y diff revisados.
+- Riesgo de temporización al suprimir capturas. Playwright, Node 22.15.0 y Google Chrome visible 159.0.8154.113 en 127.0.0.1:8070. `Web -Suite Faults` (75,847 s) y `Serve` con `Web -Suite Journey` (110,739 s) pasaron con código 0, mismo SHA-256 del PCK que Export y cero PNG. Comprobados fallos simulados de almacenamiento, arranque, foco entre pestañas, captura y liberación del ratón, entrega y regreso. Ver `chrome.log` de cada ejecución.
+- Reutilizadas las evidencias de D2-T02/T03 para recuperación, concurrencia y migración web y T04/T05 para presentación nativa y visual de modelos en sus respectivas versiones. Sin cambios en esas funciones ni en la PoC. No se repitieron StorageProbe, batería web completa, ensayos gráficos, rendimiento ni PoC. Run y variantes web restantes revisados por código. No se certifica el selector local ni la candidata integrada de D2. Pendientes QA independiente de la entrega y aceptación del propietario en D6. Próxima tarea funcional sujeta a autorización.
