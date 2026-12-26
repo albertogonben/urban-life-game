@@ -69,6 +69,7 @@ function Invoke-MvpWeb {
  $tests = @{
   Journey = @('chrome.cjs')
   Selector = @('selector.cjs')
+  Pause = @('games.cjs','--pause')
   Games = @('games.cjs')
   Persistence = @('persistence.cjs')
   Faults = @('persistence.cjs','--faults')
@@ -80,7 +81,7 @@ function Invoke-MvpWeb {
  }
  $params = $tests[$Suite]
  $params[0] = 'tests/mvp/' + $params[0]
- if ($Suite -in @('Journey','Persistence','Faults','Selector','Games') -and !$Captures) { $params += '--compact' }
+ if ($Suite -in @('Journey','Persistence','Faults','Selector','Games','Pause') -and !$Captures) { $params += '--compact' }
  $log = Join-Path $report.directory 'chrome.log'
  Push-Location $source
  try {

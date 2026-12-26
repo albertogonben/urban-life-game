@@ -6,7 +6,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
-| D2 · Partidas y protagonistas | En curso. T01 a T07 implementadas. Nueve tareas previstas y QA independiente al cierre. |
+| D2 · Partidas y protagonistas | En curso. T01 a T08 implementadas. Nueve tareas previstas y QA independiente al cierre. |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** D2-T08, pendiente de autorización en otra conversación. T07 deja la gestión de partidas desde el menú principal.
+**Próximo paso.** D2-T09 pendiente de autorización en otra conversación.
 
 ## D1-T01 · Base ejecutable
 
@@ -378,3 +378,29 @@ Resúmenes y registros locales en `builds/mvp/qa/runs/20261226-*`. Capturas en `
 - Reutilizadas T02–T03 para los cortes de promoción, exclusión y migración sin cambios, y T06 (095013-198, 095026-821 y 095109-410) para modelos, selector y recorrido del reparto. Se comprobaron los accesos y la restauración afectados sin repetir StorageProbe, arte, rendimiento ni reparto completo en Chrome. Playwright cubrió el recorrido de T07 sin nivel E. Se omitió la PoC porque solo cambia el preset Web MVP y dependencias exclusivas del MVP.
 
 **Pendientes.** Sin bloqueos de T07. La pausa y el guardado manual desde UX-10 quedan fuera. Pendientes QA independiente al cierre de D2 y aceptación del propietario en D6.
+
+## D2-T08 · Pausa, guardado manual y vuelta al menú · 26 de diciembre de 2026
+
+Candidata local sobre T07 `5a106fd` en `codex/d2-partidas-protagonistas`, con OPT-01 `3332ba7`. Esc retrocede una pantalla. En exploración abre la [pausa](../../scripts/mvp/pause_menu.gd) con Continuar seleccionado. Arriba y abajo eligen, Intro confirma. La reanudación solicita la captura del ratón y limpia las acciones de movimiento. Si Chrome requiere otro gesto, el HUD indica que se haga clic. El panel derecho compara la sesión con el punto de la ranura. La fecha real de escritura se expresa en UTC.
+
+La [sesión v2](../../scripts/mvp/storage/saves.gd) verifica la promoción del manual antes de salir. La confirmación compara también la copia y el candidato observados con los que encuentra bajo el bloqueo de la ranura. Un reintento del mismo manual pendiente conserva su identificador. El formato sigue siendo v2.
+
+### Verificación DEV · OPT-01
+
+Desde la raíz, Windows PowerShell 5.1, Windows 10.0.26300, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720, perfil aislado y puerto 8070 libre. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Ejecutar en serie.
+
+~~~powershell
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Validate -Scope Storage
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Run -Pause
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Export
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Web -Suite Pause -Captures
+~~~
+
+- A/B · Storage en desarrollo PASS (`140658-110-Validate`). Export PASS (`140859-370-Export`) con Rules, Storage, Route, importación, avisos y paquete web ordinario sin hilos. SHA-256 del PCK `A49A9F32608924824F867AE86123C247A66DC7ED352F5FC5742700E994E8285C`.
+- B/C · [Run -Pause](../../tests/mvp/pause.gd) PASS (`140729-017-Run`). Primer manual, sobrescritura cancelada y confirmada, automático intacto, paquete protegido, salida sin punto válido y una promoción del principal al guardar y salir. La repetición cubrió el selector que aún recibía entradas durante el fotograma de su retirada. Capturas nativas `pause-studio.png`, `pause-overwrite.png` y `pause-exit.png` en `builds/mvp/qa/`.
+- Reutilizadas de T07 las evidencias `100502-582-Export`, `100444-498-Run`, `100521-512-Web` y `d2-t07-focus.log` para fichas, orden de puntos, gestión de tres ranuras y edición. T02–T03 siguen cubriendo cortes de promoción, recuperación y migración. T06 cubre modelos y selector. El recorrido D se repite por la nueva transición entre pausa, escritura, menú y carga. Las dependencias modificadas pertenecen al MVP, incluido su preset de exportación. Se omiten PoC, rendimiento y ensayos de arte.
+- D · [Recorrido de pausa en Chrome](../../tests/mvp/pause.cjs), PASS (`141237-065-Web`), misma huella de PCK que Export. Nico guardó antes de recoger el paquete. El manual quedó en 0 urbanitos, 0 XP y guía de salida. El automático tras la entrega quedó en 20 urbanitos, 10 XP, 38 s y exploración libre. Ambas cargas desde fichas, cada una tras cerrar y reabrir Chrome, conservaron identidad, fecha y las 10:00 en el estudio, sin paquete ni segundo pago. Se comprobaron Esc en detalles, pausa sin avance, captura y liberación del puntero, cambio de foco, salida cancelada y salida sin guardar. Capturas `web-games-pause-studio.png`, `web-games-pause-active.png` y `web-games-pause-overwrite.png` a 1280 × 720.
+- D · En esa misma ejecución, la inyección de un fallo al escribir el candidato de «Guardar y salir» conservó la pausa, el estado y el principal. El reintento con Intro repetido produjo una sola promoción y volvió al menú. En el intento previo `140921-054-Web` se agotó la espera al introducir el título en la segunda pestaña. Se sincronizó el editor y se repitió solo ese tramo desde una partida real con `node tests/mvp/games.cjs --pause-conflict`. PASS en `builds/mvp/qa/d2-t08-conflict.log`. El renombrado desde otra pestaña se conservó íntegro, el intento obsoleto mostró el conflicto en pausa y solo el descarte explícito abrió el menú. La ejecución integral final confirmó el caso corregido con el perfil ya reabierto y ambos puntos reales.
+- Durante el desarrollo se ajustaron la espera de la puerta a la de Journey y la lectura del aviso de recompensa al cierre del diálogo. Se reexportó tras corregir la pérdida del puntero cuando Chrome la comunica antes del evento de desbloqueo. La candidata verificó ese caso también sin enviar una tecla al juego. Playwright cubrió la interacción web y se omitió E.
+
+**Pendientes.** T08 cerrada por DEV. QA independiente de la entrega D2 y aceptación funcional del propietario en D6.

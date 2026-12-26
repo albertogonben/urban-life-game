@@ -90,8 +90,12 @@ async function rename(title) {
 async function concurrent(change) {
  const other = await context.newPage();
  await visit(other);
+ await other.bringToFront();
+ await other.locator('canvas').focus();
  await other.keyboard.press('l');
+ await other.waitForFunction(()=>window.mvpQA.mode==='LIST');
  await other.keyboard.press('r');
+ await other.waitForFunction(()=>window.mvpQA.mode==='TITLE');
  await other.keyboard.type(change,{delay:30});
  await other.keyboard.press('Enter');
  await other.waitForFunction(t=>window.mvpQA.title===t,change);
@@ -308,13 +312,18 @@ async function run() {
  try {
   assert.match(String(await Promise.race([once(server.stdout,'data'),once(server,'exit')])),/127.0.0.1:8070/);
   if (process.argv.includes('--focus')) await focus();
-  else await run();
+  else if (process.argv.includes('--pause') || process.argv.includes('--pause-conflict')) {
+   await open();
+   await require('./pause.cjs')({page,state,press,read,card,studio,fault,concurrent,capture,
+    reopen:async () => { await context.close(); await open(); return page; }});
+   assert.deepEqual(errors,[]);
+  } else await run();
   console.log('Games Chrome OK');
  } catch(e) {
   console.error(e,errors.slice(0,4));
   if (page && !page.isClosed()) {
    console.error(await state().catch(()=>null));
-   await capture('failure');
+   await capture(process.argv.some(arg=>arg.startsWith('--pause')) ? 'pause-failure' : 'failure');
   }
   throw e;
  } finally { server.kill(); await context?.close(); }

@@ -34,7 +34,7 @@ var warning: Label
 var error: Label
 var arrows: Label
 
-func panel(parent: Control, rect: Rect2, color: Color) -> Panel:
+static func panel(parent: Control, rect: Rect2, color: Color) -> Panel:
  var box := Panel.new()
  var style := StyleBoxFlat.new()
  style.bg_color = color
@@ -45,7 +45,7 @@ func panel(parent: Control, rect: Rect2, color: Color) -> Panel:
  parent.add_child(box)
  return box
 
-func label(parent: Control, x: int, y: int, font: int, color := Color.WHITE, value := "") -> Label:
+static func label(parent: Control, x: int, y: int, font: int, color := Color.WHITE, value := "") -> Label:
  var item := Label.new()
  item.position = Vector2(x,y)
  item.add_theme_font_size_override("font_size",font)

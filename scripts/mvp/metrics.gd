@@ -134,6 +134,10 @@ func _process(delta: float) -> void:
    "door":main.selected != null and not main.selected.body,"switching":main.switching,
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
   if main.autosave is GameAutosave:
+   stats.pause = main.pause_menu.Page.keys()[main.pause_menu.page] if main.pause_menu else ""
+   if main.pause_menu:
+    stats.choice = main.pause_menu.choice
+    stats.message = main.pause_menu.message.text
    stats.played = main.autosave.saves.played
    stats.game = main.autosave.saves._base.get("game","")
   JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(stats))

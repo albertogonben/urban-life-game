@@ -119,7 +119,7 @@ func draw_card(n: int) -> void:
   var point: Dictionary = entry.point
   card.time.text = "Día %d    ·    %s de juego" % [int(point.date.right(2)),duration(point.played)]
 
-func duration(seconds: int) -> String:
+static func duration(seconds: int) -> String:
  return "%02d:%02d:%02d" % [seconds / 3600.0,seconds % 3600 / 60.0,seconds % 60]
 
 func draw_detail(view: Dictionary) -> void:

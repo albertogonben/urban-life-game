@@ -9,6 +9,8 @@ const GameAutosave = preload("res://scripts/mvp/storage/game_autosave.gd")
 const Saves = GameAutosave.Saves
 const Migration = preload("res://scripts/mvp/storage/migration.gd")
 const Status = Saves.Status
+const PauseMenu = preload("res://scripts/mvp/pause_menu.gd")
+var pause_menu: PauseMenu
 var selector: Selector
 var migration: Migration
 var offer: Dictionary
@@ -28,6 +30,7 @@ const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
 var session := Session.new()
 var autosave: Autosave
 var requesting_lock := false
+var dialog_escape_ms := -1000
 @onready var player = $Player
 @onready var hud: Hud = $HUD
 
@@ -86,9 +89,12 @@ func _ready() -> void:
   world.update_route(session.has_package,session.completed)
   arrive(Brisa.START,0)
   return
+ migration = Migration.new($Metrics.qa)
+ open_menu()
+
+func open_menu() -> void:
  hud.hide()
  player.process_mode = PROCESS_MODE_DISABLED
- migration = Migration.new($Metrics.qa)
  selector = Selector.new()
  add_child(selector)
  selector.chosen.connect(create_game)
@@ -193,8 +199,14 @@ func play_saved(expected: Dictionary) -> void:
   selector.manage(migration.slots,number,"La ranura ha cambiado. Revisa los datos antes de cargar.")
 
 func enter_studio(saves: Saves) -> void:
+ selector.set_process_input(false)
  selector.queue_free()
  selector = null
+ inside = true
+ in_shop = false
+ exterior_zoom = 3.2
+ played_seconds = 0.0
+ hud.notice_left = 0
  session = saves.session
  autosave = GameAutosave.new(saves)
  player.visual.free()
@@ -206,6 +218,42 @@ func enter_studio(saves: Saves) -> void:
  arrive(Brisa.START,0)
  pause_game()
  hud.show()
+
+func open_pause() -> void:
+ if switching or not autosave is GameAutosave:
+  pause_game()
+  return
+ pause_game()
+ hud.hide()
+ player.rig.set_physics_process(false)
+ player.rig.arm.process_mode = PROCESS_MODE_DISABLED
+ pause_menu = PauseMenu.new()
+ add_child(pause_menu)
+ pause_menu.open(autosave)
+ pause_menu.resume.connect(resume_pause)
+ pause_menu.leave.connect(leave_game)
+
+func close_pause() -> void:
+ pause_menu.hide()
+ pause_menu.queue_free()
+ pause_menu = null
+
+func resume_pause() -> void:
+ close_pause()
+ hud.show()
+ request_control()
+
+func leave_game() -> void:
+ close_pause()
+ session = Session.new()
+ autosave = null
+ open_menu()
+
+func request_control() -> void:
+ if OS.has_feature("web"):
+  JavaScriptBridge.eval("window.mvpLost = false")
+ requesting_lock = true
+ Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func pause_game() -> void:
  requesting_lock = false
@@ -253,6 +301,7 @@ func accept_offer() -> void:
 
 func dialog_input(event: InputEvent) -> void:
  if event.is_action_pressed("pause"):
+  dialog_escape_ms = Time.get_ticks_msec()
   hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
  elif event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
   hud.show_dialog(Dialog.DETAILS)
@@ -265,21 +314,25 @@ func dialog_input(event: InputEvent) -> void:
    Dialog.THANKS:
     hud.show_dialog(Dialog.NONE)
  if hud.dialog == Dialog.NONE:
-  set_control(true)
+  set_control(session.controlled)
 
 func _notification(what: int) -> void:
- if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+ if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not pause_menu:
   pause_game()
 
 func _input(event: InputEvent) -> void:
  if selector:
+  return
+ if pause_menu:
+  get_viewport().set_input_as_handled()
+  pause_menu.handle(event)
   return
  if event.is_action_pressed("retry_save") and session.controlled and not switching and autosave.can_retry(session):
   get_viewport().set_input_as_handled()
   await autosave.retry(session)
   hud.retried(autosave.status)
   return
- if session.controlled and hud.dialog != Dialog.NONE:
+ if hud.dialog != Dialog.NONE and (session.controlled or event.is_action_pressed("pause")):
   if not event.is_action_pressed("toggle_fps"):
    dialog_input(event)
    get_viewport().set_input_as_handled()
@@ -292,30 +345,36 @@ func _input(event: InputEvent) -> void:
     cross_door(selected.id)
    get_viewport().set_input_as_handled()
  elif event.is_action_pressed("pause"):
-  pause_game()
+  open_pause()
   get_viewport().set_input_as_handled()
  elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not session.controlled:
-  if OS.has_feature("web"):
-   JavaScriptBridge.eval("window.mvpLost = false")
-  requesting_lock = true
-  Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+  request_control()
 
 func update_player_visibility() -> void:
  # A compressed spring arm can put the lens inside the player's shoulders.
  player.visual.visible = player.rig.camera.global_position.distance_to(player.rig.global_position) > .85
 
 func _process(_delta: float) -> void:
- if selector:
+ if selector or pause_menu:
   return
  update_player_visibility()
  if not requesting_lock and not session.controlled:
   return
  var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
  if OS.has_feature("web"):
-  if JavaScriptBridge.eval("window.mvpLost || document.hidden || !document.hasFocus()"):
+  if JavaScriptBridge.eval("document.hidden || !document.hasFocus()"):
    pause_game()
    return
   captured = bool(JavaScriptBridge.eval("!!document.pointerLockElement"))
+  if JavaScriptBridge.eval("window.mvpLost") or (session.controlled and not captured):
+   # Chrome may consume Escape itself and deliver only the pointer unlock.
+   if session.controlled and autosave is GameAutosave and Time.get_ticks_msec()-dialog_escape_ms > 300:
+    if hud.dialog == Dialog.NONE:
+     open_pause()
+     return
+    hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
+   pause_game()
+   return
  if requesting_lock and captured:
   requesting_lock = false
   set_control(true)
@@ -400,7 +459,7 @@ func destination() -> Brisa.Target:
  return null
 
 func _physics_process(delta: float) -> void:
- if selector:
+ if selector or pause_menu:
   return
  if autosave is GameAutosave and session.controlled:
   played_seconds += delta

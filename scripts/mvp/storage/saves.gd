@@ -12,6 +12,9 @@ var identity: Dictionary:
  get:
   var game: Dictionary = _base if _pending.is_empty() else _pending.back()
   return {} if game.is_empty() else {"model":game.model,"name":game.name}
+var current_game: Dictionary:
+ get: return _base if _pending.is_empty() else _pending.back()
+
 var status := Status.EMPTY
 var session_only: bool:
  get: return _protected or status == Status.UNAVAILABLE or not _pending.is_empty()
@@ -91,7 +94,7 @@ func start(draft: Dictionary) -> int:
  _pending.append(initial)
  return await retry()
 
-func save(kind: String, seconds: int, confirmed := false) -> int:
+func save(kind: String, seconds: int, confirmed := false, seen := {}) -> int:
  if _busy:
   return Status.BUSY
  if session.has_package:
@@ -107,10 +110,18 @@ func save(kind: String, seconds: int, confirmed := false) -> int:
  if next.is_empty():
   return Status.INVALID
  played = seconds
+ # Retry the same logical manual after a failed promotion.
+ if kind == "manual" and not _pending.is_empty() and game.manual != null and game.manual != _base.get("manual"):
+  var same := true
+  for field in next.manual:
+   if field not in ["id","written","usec"] and next.manual[field] != game.manual[field]:
+    same = false
+  if same:
+   return await retry(seen)
  _pending.append(next)
- return await retry()
+ return await retry(seen)
 
-func retry() -> int:
+func retry(seen := {}) -> int:
  if _busy:
   return Status.BUSY
  if session.has_package:
@@ -118,7 +129,10 @@ func retry() -> int:
  _busy = true
  while not _pending.is_empty():
   var next := _pending[0]
-  status = await slots.commit(next.slot,_base,next,_retrying,session)
+  status = await slots.commit(next.slot,_base,next,_retrying,session,seen)
+  if status == Status.CONFLICT and not seen.is_empty():
+   _protected = true
+  seen = {} # Further items follow our own verified promotion under a new lock.
   _retrying = status != Status.VALID
   if _retrying:
    break
