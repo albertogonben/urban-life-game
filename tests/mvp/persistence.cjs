@@ -39,7 +39,7 @@ async function run(label, test, probe) {
    };
   },prefix);
   await page.bringToFront();
-  await page.goto(url+'?qa=1');
+  await page.goto(url+'?qa=1&legacy=1');
   await ready();
   await test({page,market,collect,deliver,move,face,door,press,wait,state});
   assert.deepEqual(errors,[]);

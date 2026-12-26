@@ -20,7 +20,7 @@ async function run(label, test) {
    page.on('pageerror',error => errors.push(String(error)));
    page.on('console',m => { if (m.type()==='error') {errors.push(m.text()); console.error(m.text());} });
    await page.bringToFront();
-   await page.goto(url+'?qa=1');
+   await page.goto(url+'?qa=1&legacy=1');
    await page.waitForFunction(()=>window.mvpQA?.inside, null, {timeout:30000});
    return page;
   };

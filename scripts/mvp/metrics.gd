@@ -96,6 +96,14 @@ func _process(delta: float) -> void:
  if qa:
   var main = get_parent()
   var p = main.player
+  if main.selector:
+   var ui = main.selector
+   var state := {"step":ui.Step.keys()[ui.step],"name":ui.field.text,
+    "model":ui.Cast.IDS[ui.index],"active":main.session.controlled,
+    "turn":ui.model.rotation.y if ui.model else 0,"moving":p.is_physics_processing(),
+    "warning":ui.warning.text,"error":ui.error.text}
+   JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(state))
+   return
   var hud = main.hud
   var session = main.session
   var destination = main.destination()
@@ -110,7 +118,7 @@ func _process(delta: float) -> void:
    "balance":session.balance,"xp":session.xp,"free":session.free_slots,"parcel":session.has_package,
    "completed":session.completed,"shopping":session.shopping_unlocked,"next":session.mis002_unlocked,
    "view":str(p.rig.camera.global_transform),"facing":p.visual.rotation.y,
-   "model":p.visual.character_id,"motion":p.visual.current_state,"pitch":p.rig.pitch,
+   "model":p.visual.character_id,"name":p.visual.display_name,"motion":p.visual.current_state,"pitch":p.rig.pitch,
    "visible":p.visual.visible,"arm":p.rig.camera.global_position.distance_to(p.rig.global_position),
    "time":main.session.time_label(),"active":main.session.controlled,"x":p.position.x,"z":p.position.z,
    "inside":main.inside,"prompt":main.get_node("HUD/Prompt").text if main.selected else "",

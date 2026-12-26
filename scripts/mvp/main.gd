@@ -3,10 +3,18 @@ extends Node3D
 const Brisa = preload("res://scripts/mvp/brisa.gd")
 const Hud = preload("res://scripts/mvp/hud.gd")
 const Dialog = Hud.Dialog
-const Previews = {
- "nico": preload("res://scenes/mvp/nico.tscn"),
- "diego": preload("res://scenes/mvp/diego.tscn"),
-}
+const Cast = preload("res://scripts/mvp/protagonists.gd")
+const Selector = preload("res://scripts/mvp/selector.gd")
+const GameAutosave = preload("res://scripts/mvp/storage/game_autosave.gd")
+const Saves = GameAutosave.Saves
+const Migration = preload("res://scripts/mvp/storage/migration.gd")
+const Status = Saves.Status
+var selector: Selector
+var migration: Migration
+var offer: Dictionary
+var free_slot := 0
+var played_seconds := 0.0
+var legacy_trial := false
 signal talk_requested(id: StringName)
 var selected: Brisa.Target
 var inside := true
@@ -24,19 +32,21 @@ var requesting_lock := false
 @onready var hud: Hud = $HUD
 
 func _enter_tree() -> void:
- # The provisional v1 game still belongs to Lu. Preview D2 models only in QA.
+ # Preserve the isolated D1 and locomotion fixtures.
  var preview := ""
- for id in Previews:
+ legacy_trial = "--capture-mvp" in OS.get_cmdline_user_args() or $Player/Visual.character_id == &"rig_trial"
+ for id in Cast.IDS:
   if "--"+id in OS.get_cmdline_user_args():
    preview = id
  if OS.has_feature("web"):
   preview = str(JavaScriptBridge.eval("""(() => {
    const params = new URLSearchParams(location.search);
-   return params.get('qa') === '1' ? params.get('model') : '';
+   return params.get('qa') === '1' ? (params.get('model') || (params.has('legacy') ? 'legacy' : '')) : '';
   })()"""))
- if Previews.has(preview):
+ legacy_trial = legacy_trial or preview in Cast.IDS or preview == "legacy"
+ if preview in Cast.IDS:
   var original := $Player/Visual
-  original.replace_by(Previews[preview].instantiate())
+  original.replace_by(Cast.visual(preview))
   original.free()
  for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],
   ["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3],
@@ -49,12 +59,7 @@ func _enter_tree() -> void:
    InputMap.action_add_event(binding[0],key)
 
 func _ready() -> void:
- if not autosave:
-  autosave = Autosave.new(Browser.new($Metrics.qa))
- autosave.start(session)
  talk_requested.connect(start_dialog)
- world.update_route(session.has_package,session.completed)
- arrive(Brisa.START,0)
  if OS.has_feature("web"):
   JavaScriptBridge.eval("""
    window.mvpLost = false;
@@ -74,6 +79,92 @@ func _ready() -> void:
    }, true);
   """)
  pause_game()
+ if autosave or legacy_trial:
+  if not autosave:
+   autosave = Autosave.new(Browser.new($Metrics.qa))
+  autosave.start(session)
+  world.update_route(session.has_package,session.completed)
+  arrive(Brisa.START,0)
+  return
+ hud.hide()
+ player.process_mode = PROCESS_MODE_DISABLED
+ migration = Migration.new($Metrics.qa)
+ selector = Selector.new()
+ add_child(selector)
+ selector.chosen.connect(create_game)
+ selector.resume.connect(continue_game)
+ selector.retry_migration.connect(retry_migration)
+ show_entry()
+
+func show_entry(message := "") -> void:
+ offer = migration.inspect()
+ selector.pending = offer.status == Status.PENDING
+ selector.can_migrate = offer.status in [Status.CONFIRM,Status.RECOVERED]
+ var latest := Saves.new($Metrics.qa).query()
+ selector.can_resume = latest.has("point") and latest.data.model in Cast.IDS and not selector.pending
+ free_slot = 0
+ for number in Saves.Format.SLOTS:
+  if migration.slots.read(number).status == Status.EMPTY:
+   free_slot = number
+   break
+ if latest.status == Status.UNAVAILABLE:
+  free_slot = 1 # Session only, still subject to the empty-slot check on retry.
+ selector.can_create = free_slot != 0 and not selector.pending
+ if message == "":
+  if selector.pending:
+   message = "Recuperación pendiente de %s en la ranura %d." % [offer.pending.name,offer.pending.slot]
+  elif not selector.can_create:
+   message = "No hay ranuras libres. Se conservan las partidas existentes."
+  elif latest.status == Status.UNAVAILABLE:
+   message = "Solo esta sesión. El guardado requiere almacenamiento disponible en Chrome."
+  elif offer.status == Status.RECOVERED:
+   message = "Se puede recuperar la copia de seguridad de Lu."
+ selector.menu(message)
+
+func continue_game() -> void:
+ play_saved(0)
+
+func retry_migration() -> void:
+ var draft: Dictionary = offer.pending
+ await create_game(draft.model,draft.name,true)
+
+func create_game(model: String, protagonist: String, migrate: bool) -> void:
+ if migrate:
+  var number: int = offer.pending.slot if selector.pending else offer.free[0]
+  if await migration.confirm(number,model,protagonist) == Status.VALID:
+   play_saved(number)
+  else:
+   show_entry("No se pudo verificar la recuperación. Se conserva el original.")
+  return
+ var saves := Saves.new($Metrics.qa)
+ var result := await saves.start(Saves.Format.new_game(free_slot,model,protagonist))
+ if result in [Status.VALID,Status.UNAVAILABLE,Status.WRITE_FAILED]:
+  enter_studio(saves)
+ else:
+  show_entry("No se pudo crear la partida. Revisa las ranuras disponibles.")
+
+func play_saved(number: int) -> void:
+ var saves := Saves.new($Metrics.qa)
+ saves.load_point(number)
+ if saves.identity.get("model") in Cast.IDS:
+  enter_studio(saves)
+ else:
+  show_entry("No se pudo cargar la partida.")
+
+func enter_studio(saves: Saves) -> void:
+ selector.queue_free()
+ selector = null
+ session = saves.session
+ autosave = GameAutosave.new(saves)
+ player.visual.free()
+ player.visual = Cast.visual(saves.identity.model)
+ player.visual.display_name = saves.identity.name
+ player.add_child(player.visual)
+ player.process_mode = PROCESS_MODE_INHERIT
+ world.update_route(session.has_package,session.completed)
+ arrive(Brisa.START,0)
+ pause_game()
+ hud.show()
 
 func pause_game() -> void:
  requesting_lock = false
@@ -105,10 +196,12 @@ func start_dialog(id: StringName) -> void:
  if id == &"merchant":
   hud.show_dialog(Dialog.MENU)
  elif session.deliver():
-  autosave.save_result(session)
+  hud.show_dialog(Dialog.THANKS)
+  set_control(true)
+  await autosave.save_result(session)
   world.update_route(session.has_package,session.completed)
   hud.rewarded(autosave.status)
-  hud.show_dialog(Dialog.THANKS)
+  return
  set_control(true)
 
 func accept_offer() -> void:
@@ -138,10 +231,12 @@ func _notification(what: int) -> void:
   pause_game()
 
 func _input(event: InputEvent) -> void:
+ if selector:
+  return
  if event.is_action_pressed("retry_save") and session.controlled and not switching and autosave.can_retry(session):
-  autosave.retry(session)
-  hud.retried(autosave.status)
   get_viewport().set_input_as_handled()
+  await autosave.retry(session)
+  hud.retried(autosave.status)
   return
  if session.controlled and hud.dialog != Dialog.NONE:
   if not event.is_action_pressed("toggle_fps"):
@@ -169,6 +264,8 @@ func update_player_visibility() -> void:
  player.visual.visible = player.rig.camera.global_position.distance_to(player.rig.global_position) > .85
 
 func _process(_delta: float) -> void:
+ if selector:
+  return
  update_player_visibility()
  if not requesting_lock and not session.controlled:
   return
@@ -262,6 +359,12 @@ func destination() -> Brisa.Target:
  return null
 
 func _physics_process(delta: float) -> void:
+ if selector:
+  return
+ if autosave is GameAutosave and session.controlled:
+  played_seconds += delta
+  autosave.saves.played += int(played_seconds)
+  played_seconds = fmod(played_seconds,1.0)
  update_prompt()
  var limit: bool = not inside and world.near_limit(player.position.x)
  hud.refresh(session,switching,limit,delta,autosave)

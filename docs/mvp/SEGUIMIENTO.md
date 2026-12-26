@@ -6,7 +6,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
-| D2 · Partidas y protagonistas | En curso. T01 a T05 implementadas. Nueve tareas previstas y QA independiente al cierre. |
+| D2 · Partidas y protagonistas | En curso. T01 a T06 implementadas. Nueve tareas previstas y QA independiente al cierre. |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** D2-T06, pendiente de autorización en otra conversación. Conexión de la migración a la interfaz en T06–T07.
+**Próximo paso.** D2-T07, pendiente de autorización en otra conversación. El selector ya permite crear y recuperar una partida.
 
 ## D1-T01 · Base ejecutable
 
@@ -331,3 +331,21 @@ DEV en `codex/d2-partidas-protagonistas`, base `2fc00f9` (D2-T01 a T05). Se aisl
 - Rules también pasó desde el repositorio para comprobar versión Git y cambios locales. Los primeros intentos con el temporal cifrado o el perfil restringido fallaron al copiar logs o abrir el log de usuario. Se usaron rutas aisladas escribibles. La primera sustitución negativa no modificó la copia y se contabiliza como Rules normal (`negative.txt`). Con aserción alterada y verificada solo en la copia, Godot registró ERROR con salida 0 y la herramienta devolvió 1. Se restauró el original. `Export -Scope Route` rechazado con 1. Sintaxis PowerShell y Node y diff revisados.
 - Riesgo de temporización al suprimir capturas. Playwright, Node 22.15.0 y Google Chrome visible 159.0.8154.113 en 127.0.0.1:8070. `Web -Suite Faults` (75,847 s) y `Serve` con `Web -Suite Journey` (110,739 s) pasaron con código 0, mismo SHA-256 del PCK que Export y cero PNG. Comprobados fallos simulados de almacenamiento, arranque, foco entre pestañas, captura y liberación del ratón, entrega y regreso. Ver `chrome.log` de cada ejecución.
 - Reutilizadas las evidencias de D2-T02/T03 para recuperación, concurrencia y migración web y T04/T05 para presentación nativa y visual de modelos en sus respectivas versiones. Sin cambios en esas funciones ni en la PoC. No se repitieron StorageProbe, batería web completa, ensayos gráficos, rendimiento ni PoC. Run y variantes web restantes revisados por código. No se certifica el selector local ni la candidata integrada de D2. Pendientes QA independiente de la entrega y aceptación del propietario en D6. Próxima tarea funcional sujeta a autorización.
+
+## D2-T06 · Selector 3D y miniaturas · 26 de diciembre de 2026
+
+DEV en `codex/d2-partidas-protagonistas`. Inicio limpio en T05 `2fc00f9`. Candidata final con cambios locales de T06 sobre OPT-01 `3332ba7`. [Catálogo](../../scripts/mvp/protagonists.gd) y [selector](../../scripts/mvp/selector.gd) según UX-08B y 07E.1–2. Los IDs de v2 resuelven la misma escena para el jugador, el SubViewport y los retratos de un fotograma. Sin activos nuevos.
+
+- Desde PowerShell 5.1 con GODOT_PATH y PLAYWRIGHT_MODULE según D1-T01, ejecutar `.	oolsMvp.ps1 Run` o `Export` y después `Serve`. Abrir [Chrome local](http://127.0.0.1:8070/). N crea en la primera ranura libre, C continúa el punto más reciente y R ofrece recuperar D1 si procede. La consulta precede a cualquier escritura. Lu y el arranque v1 quedan para ensayos específicos, incluido `?qa=1&legacy=1`.
+- Arriba y abajo cambian de protagonista. Izquierda y derecha giran 30°. Intro edita, confirma y finalmente inicia en el estudio. Esc cancela o retrocede. El selector funciona solo con teclado. Clic para capturar el ratón al jugar. La persistencia requiere Chrome. Godot nativo permite una sesión en memoria.
+
+### Verificación DEV · OPT-01
+
+Resúmenes y logs locales en `builds/mvp/qa/runs/20261226-*`. Godot 4.8 estable 6b1d9928d, Windows, Node 22.15.0, Playwright y Google Chrome visible 159.0.8154.113. Los dos ensayos web usaron el PCK de Export, SHA-256 `DCF48F7ADB3AEFE18F8251FE4D788EAAF89B3AC92D38BB746433F128C809C54F`.
+
+- A/B · `Export` (094950-736-Export) PASS con Rules, Storage, Route, paquete sin hilos y avisos. Reexportación necesaria tras corregir tres scripts ausentes en Web MVP, la ayuda de giro ilegible en Chrome y la integración del guardado de MIS-001. Se comprueba la inclusión de scripts al exportar.
+- C · [Run -Selector](../../tests/mvp/selector.gd) (095013-198-Run) PASS. Compatibility, OpenGL 3.3, GTX 1650. Revisión del rótulo corregido. Eco de Intro bloqueado. Escala 1 y 0,91 al modificar cada escena solo en memoria, comprobada en vista, retrato y jugador con el mismo GLB.
+- D · [Web -Suite Selector -Captures](../../tests/mvp/selector.cjs) (095026-821-Web, puerto 8070 libre) PASS. Teclado, flechas durante edición, cancelación, vacío, espacios, límite de 18, confirmación sin duplicar, controles del mundo inactivos. Dos partidas «Ángel José» con IDs distintos, cierre y reapertura de Chrome para cada modelo. Eventos de tecla con tildes mediante CDP porque insertText no enviaba teclas al canvas. Recuperación voluntaria de Lu con Diego en la tercera ranura, 20 urbanitos y 10 XP, origen intacto.
+- C/D · Inspección a 1280 × 720 de frente, perfil, espalda, miniaturas y espalda en el estudio. Cuerpo entero y prendas distinguibles. Capturas locales en `builds/mvp/qa/` con prefijos `selector-` y `web-selector-`, modelo y sufijo `front/side/back/studio.png`.
+- D · `Serve` y [Web -Suite Journey](../../tests/mvp/chrome.cjs) (095109-410-Web) PASS. Nuevo arranque con Nico, captura y liberación del ratón, foco, reparto, regreso y recarga v2 con identidad y recompensa conservadas. Sin capturas rutinarias.
+- Reutilizadas T02–T03 para concurrencia, fallos y migración del almacenamiento sin cambios en bloqueos ni escrituras, T04–T05 para locomoción y OPT-01 para fallos v1. Sin repetir StorageProbe, rendimiento ni pruebas de arte. Playwright cubrió el recorrido sin nivel E. Sin riesgo para la PoC, cuyo preset y dependencias permanecen intactos. Pendientes gestión completa de partidas, QA de D2 y aceptación en D6.

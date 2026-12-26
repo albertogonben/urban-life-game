@@ -8,6 +8,10 @@ const Status = Format.Status
 var slots: Slots
 var session := Session.new()
 var played := 0
+var identity: Dictionary:
+ get:
+  var game: Dictionary = _base if _pending.is_empty() else _pending.back()
+  return {} if game.is_empty() else {"model":game.model,"name":game.name}
 var status := Status.EMPTY
 var session_only: bool:
  get: return _protected or status == Status.UNAVAILABLE or not _pending.is_empty()

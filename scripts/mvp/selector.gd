@@ -1,0 +1,206 @@
+extends CanvasLayer
+
+const Cast = preload("res://scripts/mvp/protagonists.gd")
+const INK := Color("102538")
+const MINT := Color("76ead2")
+const MUTED := Color("bed1df")
+enum Step { HOME, BROWSE, EDIT, READY, BUSY }
+signal chosen(model: String, protagonist: String, migrate: bool)
+signal resume
+signal retry_migration
+
+var step := Step.HOME
+var index := 0
+var migrating := false
+var can_create := false
+var can_resume := false
+var can_migrate := false
+var pending := false
+var confirmed := ""
+var sheet := Control.new()
+var home := Label.new()
+var field := LineEdit.new()
+var portraits: Array[Panel] = []
+var stage := SubViewportContainer.new()
+var model: Node3D
+var age: Label
+var bio: Label
+var action: Label
+var help: Label
+var heading: Label
+var warning: Label
+var error: Label
+var arrows: Label
+var menu_message := ""
+
+func panel(parent: Control, rect: Rect2, color: Color) -> Panel:
+ var box := Panel.new()
+ var style := StyleBoxFlat.new()
+ style.bg_color = color
+ style.set_corner_radius_all(18)
+ box.add_theme_stylebox_override("panel",style)
+ box.position = rect.position
+ box.size = rect.size
+ parent.add_child(box)
+ return box
+
+func label(parent: Control, x: int, y: int, font: int, color := Color.WHITE, value := "") -> Label:
+ var item := Label.new()
+ item.position = Vector2(x,y)
+ item.add_theme_font_size_override("font_size",font)
+ item.add_theme_color_override("font_color",color)
+ item.text = value
+ parent.add_child(item)
+ return item
+
+func _ready() -> void:
+ layer = 5
+ var background := ColorRect.new()
+ background.color = INK
+ background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ add_child(background)
+ label(background,86,40,19,MINT,"URBAN LIFE    /    BARRIO BRISA")
+ background.add_child(home)
+ home.position = Vector2(90,210)
+ home.add_theme_font_size_override("font_size",30)
+ home.add_theme_constant_override("line_spacing",18)
+ warning = label(background,90,560,20,Color("ffcd86"))
+ background.add_child(sheet)
+ sheet.hide()
+ panel(sheet,Rect2(76,100,456,524),Color("c4e3df"))
+ stage.position = Vector2(124,108)
+ stage.scale = Vector2(.5,.5)
+ sheet.add_child(stage)
+ arrows = label(sheet,93,642,18,MUTED,"Izq. / Der.   Girar       Arriba / Abajo   Cambiar")
+ heading = label(sheet,603,92,37)
+ for id in Cast.IDS:
+  var box := panel(sheet,Rect2(604+portraits.size()*108,163,92,92),MINT)
+  portraits.append(box)
+  var image := TextureRect.new()
+  image.position = Vector2(6,6)
+  image.scale = Vector2(.5,.5)
+  box.add_child(image)
+  var portrait := Cast.view(id,get_parent().get_node("Day").environment,get_parent().get_node("Sun"),true)
+  image.add_child(portrait)
+  image.texture = portrait.get_texture()
+ age = label(sheet,835,193,23,MUTED)
+ label(sheet,604,282,17,MINT,"NOMBRE")
+ field.position = Vector2(604,312)
+ field.size = Vector2(550,60)
+ field.add_theme_font_size_override("font_size",29)
+ field.max_length = 18
+ field.context_menu_enabled = false
+ field.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ field.add_theme_color_override("font_uneditable_color",Color.WHITE)
+ sheet.add_child(field)
+ error = label(sheet,604,376,17,Color("ffcd86"))
+ bio = label(sheet,604,416,22,MUTED)
+ bio.size.x = 556
+ bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ panel(sheet,Rect2(604,566,552,58),MINT)
+ action = label(sheet,628,580,21,INK)
+ help = label(sheet,604,642,19,MUTED)
+
+func menu(message: String) -> void:
+ menu_message = message
+ step = Step.HOME
+ sheet.hide()
+ home.show()
+ home.text = "Elige cómo empezar\n"
+ if can_resume:
+  home.text += "\n[C]    Continuar"
+ if can_create:
+  home.text += "\n[N]    Nueva partida"
+ if can_migrate:
+  home.text += "\n[R]    Recuperar progreso de Lu"
+ if pending:
+  home.text += "\n[R]    Reintentar recuperación de Lu"
+ warning.text = message
+
+func browse() -> void:
+ step = Step.BROWSE
+ arrows.show()
+ heading.text = "Recuperar progreso de Lu" if migrating else "Elige protagonista"
+ action.text = "Intro     Editar nombre"
+ help.text = "Esc     Volver"
+ error.text = ""
+ field.editable = false
+ field.focus_mode = Control.FOCUS_NONE
+ field.text = confirmed
+
+func select_model(next: int) -> void:
+ home.hide()
+ warning.text = ""
+ sheet.show()
+ index = wrapi(next,0,Cast.IDS.size())
+ for i in portraits.size():
+  portraits[i].get_theme_stylebox("panel").bg_color = MINT if index == i else Color("506579")
+ if stage.get_child_count():
+  stage.get_child(0).free()
+ var id: String = Cast.IDS[index]
+ var view := Cast.view(id,get_parent().get_node("Day").environment,get_parent().get_node("Sun"))
+ stage.add_child(view)
+ model = view.get_node("Visual")
+ confirmed = model.display_name
+ age.text = "%d años" % Cast.PEOPLE[id].age
+ bio.text = Cast.PEOPLE[id].bio
+ browse()
+
+func edit() -> void:
+ step = Step.EDIT
+ arrows.hide()
+ field.editable = true
+ field.focus_mode = Control.FOCUS_ALL
+ field.grab_focus()
+ field.edit()
+ field.select_all()
+ action.text = "Intro     Confirmar nombre"
+ help.text = "Esc     Cancelar edición     ·     Máximo 18 caracteres"
+
+func confirm_name() -> void:
+ var value := field.text.strip_edges()
+ if RegEx.create_from_string("[^\\s\\p{Z}]").search(value) == null:
+  error.text = "Escribe un nombre que no esté en blanco."
+  return
+ confirmed = value
+ browse()
+ step = Step.READY
+ action.text = "Intro     Recuperar e iniciar" if migrating else "Intro     Iniciar partida"
+ help.text = "Esc     Revisar selección"
+
+func _input(event: InputEvent) -> void:
+ if not event is InputEventKey or not event.pressed:
+  return
+ var key: Key = event.keycode
+ if step == Step.EDIT and key not in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE]:
+  return # Only LineEdit receives text, selection and cursor movement.
+ get_viewport().set_input_as_handled()
+ if event.echo or step == Step.BUSY:
+  return
+ if step == Step.HOME:
+  if key == KEY_C and can_resume:
+   step = Step.BUSY
+   resume.emit()
+  elif key == KEY_R and pending:
+   step = Step.BUSY
+   retry_migration.emit()
+  elif (key == KEY_N and can_create) or (key == KEY_R and can_migrate):
+   migrating = key == KEY_R
+   select_model(0)
+ elif key == KEY_ESCAPE:
+  if step == Step.BROWSE:
+   menu(menu_message)
+  else:
+   browse()
+ elif key in [KEY_ENTER,KEY_KP_ENTER]:
+  match step:
+   Step.BROWSE: edit()
+   Step.EDIT: confirm_name()
+   Step.READY:
+    step = Step.BUSY
+    action.text = "Preparando partida…"
+    chosen.emit(Cast.IDS[index],confirmed,migrating)
+ elif key in [KEY_UP,KEY_DOWN]:
+  select_model(index + (1 if key == KEY_DOWN else -1))
+ elif key in [KEY_LEFT,KEY_RIGHT]:
+  model.rotate_y(PI/6 if key == KEY_RIGHT else -PI/6)
