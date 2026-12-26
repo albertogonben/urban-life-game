@@ -92,64 +92,105 @@ func _ready() -> void:
  selector = Selector.new()
  add_child(selector)
  selector.chosen.connect(create_game)
- selector.resume.connect(continue_game)
- selector.retry_migration.connect(retry_migration)
+ selector.command.connect(menu_command)
+ selector.back.connect(leave_selector)
+ selector.games.create.connect(selector.begin)
+ selector.games.back.connect(show_entry)
+ selector.games.load_requested.connect(play_saved)
  show_entry()
 
 func show_entry(message := "") -> void:
  offer = migration.inspect()
- selector.pending = offer.status == Status.PENDING
- selector.can_migrate = offer.status in [Status.CONFIRM,Status.RECOVERED]
- var latest := Saves.new($Metrics.qa).query()
- selector.can_resume = latest.has("point") and latest.data.model in Cast.IDS and not selector.pending
+ var actions := {}
+ if offer.status == Status.PENDING:
+  actions[KEY_R] = "[R]    Reintentar recuperación de Lu"
+  message += "  Recuperación pendiente en la ranura %d." % offer.pending.slot
+ else:
+  var latest := scan_slots()
+  if not latest.is_empty():
+   actions[KEY_C] = "[C]    Continuar"
+   if message == "":
+    message = "%s    ·    Barrio Brisa    ·    Día %d    ·    %d urbanitos    ·    %d XP" % [
+     latest.data.name,int(latest.point.date.right(2)),latest.point.balance,latest.point.xp]
+  actions[KEY_N] = "[N]    Nueva partida"
+  actions[KEY_L] = "[L]    Cargar y gestionar partidas"
+  if offer.status in [Status.CONFIRM,Status.RECOVERED]:
+   actions[KEY_R] = "[R]    Recuperar progreso de Lu"
+   if offer.status == Status.RECOVERED:
+    message += "\nSe puede recuperar la copia de seguridad de Lu."
+  if offer.status == Status.UNAVAILABLE and message == "":
+   message = "Solo esta sesión. El guardado requiere almacenamiento disponible en Chrome."
+ selector.menu(actions,message)
+
+func scan_slots() -> Dictionary:
+ var latest := {}
  free_slot = 0
  for number in Saves.Format.SLOTS:
-  if migration.slots.read(number).status == Status.EMPTY:
+  var record := migration.slots.read(number)
+  if record.status == Status.EMPTY and free_slot == 0:
    free_slot = number
-   break
- if latest.status == Status.UNAVAILABLE:
-  free_slot = 1 # Session only, still subject to the empty-slot check on retry.
- selector.can_create = free_slot != 0 and not selector.pending
- if message == "":
-  if selector.pending:
-   message = "Recuperación pendiente de %s en la ranura %d." % [offer.pending.name,offer.pending.slot]
-  elif not selector.can_create:
-   message = "No hay ranuras libres. Se conservan las partidas existentes."
-  elif latest.status == Status.UNAVAILABLE:
-   message = "Solo esta sesión. El guardado requiere almacenamiento disponible en Chrome."
-  elif offer.status == Status.RECOVERED:
-   message = "Se puede recuperar la copia de seguridad de Lu."
- selector.menu(message)
+  if record.has("data") and record.data.model in Cast.IDS:
+   latest = Saves.newest(record,latest)
+ return latest
 
-func continue_game() -> void:
- play_saved(0)
+func menu_command(key: Key) -> void:
+ var latest := scan_slots()
+ match key:
+  KEY_C:
+   if not latest.is_empty():
+    play_saved(latest)
+   else:
+    show_entry("Ya no hay un punto disponible.")
+  KEY_L:
+   selector.manage(migration.slots,1)
+  KEY_N:
+   if free_slot:
+    selector.begin(free_slot)
+   elif migration.slots.read(1).status == Status.UNAVAILABLE:
+    selector.begin(1) # Session only. Creation still checks for an empty slot.
+   else:
+    selector.manage(migration.slots,1,"Las tres ranuras están ocupadas. Selecciona una y pulsa Supr para liberarla.")
+  KEY_R:
+   if offer.status == Status.PENDING:
+    var draft: Dictionary = offer.pending
+    selector.destination = draft.slot
+    await create_game(draft.model,draft.name,true)
+   else:
+    selector.begin(offer.free[0],true)
 
-func retry_migration() -> void:
- var draft: Dictionary = offer.pending
- await create_game(draft.model,draft.name,true)
+func leave_selector() -> void:
+ if selector.from_list:
+  selector.manage(migration.slots,selector.destination)
+ else:
+  show_entry()
 
 func create_game(model: String, protagonist: String, migrate: bool) -> void:
+ var number := selector.destination
  if migrate:
-  var number: int = offer.pending.slot if selector.pending else offer.free[0]
   if await migration.confirm(number,model,protagonist) == Status.VALID:
-   play_saved(number)
-  else:
-   show_entry("No se pudo verificar la recuperación. Se conserva el original.")
+   var saved := Saves.newest(migration.slots.read(number))
+   if not saved.is_empty() and saved.data.model == model and saved.data.name == protagonist:
+    play_saved(saved)
+    return
+  show_entry("No se pudo verificar la recuperación. Se conserva el original.")
   return
  var saves := Saves.new($Metrics.qa)
- var result := await saves.start(Saves.Format.new_game(free_slot,model,protagonist))
+ saves.slots = migration.slots
+ var result := await saves.start(Saves.Format.new_game(number,model,protagonist))
  if result in [Status.VALID,Status.UNAVAILABLE,Status.WRITE_FAILED]:
   enter_studio(saves)
  else:
-  show_entry("No se pudo crear la partida. Revisa las ranuras disponibles.")
+  selector.manage(migration.slots,number,"No se pudo crear la partida. La ranura ha cambiado. Revisa los datos actualizados.")
 
-func play_saved(number: int) -> void:
+func play_saved(expected: Dictionary) -> void:
  var saves := Saves.new($Metrics.qa)
- saves.load_point(number)
- if saves.identity.get("model") in Cast.IDS:
+ saves.slots = migration.slots
+ var number: int = expected.data.slot
+ var result := saves.load_point(number,expected.point.kind,expected)
+ if result in [Status.VALID,Status.READ_ONLY,Status.RECOVERED] and saves.identity.model in Cast.IDS:
   enter_studio(saves)
  else:
-  show_entry("No se pudo cargar la partida.")
+  selector.manage(migration.slots,number,"La ranura ha cambiado. Revisa los datos antes de cargar.")
 
 func enter_studio(saves: Saves) -> void:
  selector.queue_free()

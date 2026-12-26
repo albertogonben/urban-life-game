@@ -17,6 +17,48 @@ func read(slot: int) -> Dictionary:
   return {"status":Status.INVALID}
  return _inspect(slot,_stores[slot].read())
 
+# Keep all three exact values until the user confirms an operation. Even a
+# change confined to a backup or an unfinished write invalidates the prompt.
+func snapshot(slot: int) -> Dictionary:
+ if slot not in Format.SLOTS:
+  return {"status":Status.INVALID}
+ var records: Dictionary = _stores[slot].read()
+ var view := _inspect(slot,records)
+ view.slot = slot
+ view.records = records
+ return view
+
+func rename(view: Dictionary, title: String) -> int:
+ if view.status != Status.VALID:
+  return Status.READ_ONLY
+ var next: Dictionary = view.data.duplicate(true)
+ next.title = title
+ return await commit(view.slot,view.data,next,false,null,view.records)
+
+func erase(view: Dictionary) -> int:
+ if view.get("slot") not in Format.SLOTS or view.status in [Status.EMPTY,Status.UNAVAILABLE]:
+  return Status.INVALID
+ var store = _stores[view.slot]
+ return await store.exclusive(_erase_locked.bind(store,view.records.duplicate()),Status.UNAVAILABLE)
+
+func _erase_locked(store, expected: Dictionary) -> int:
+ var current: Dictionary = store.read()
+ if current.is_empty():
+  return Status.UNAVAILABLE
+ if current != expected:
+  return Status.CONFLICT
+ # Remove the playable document last. A failed cleanup must never turn a
+ # backup into the current game or report success with leftover data.
+ for key in ["candidate","backup","primary"]:
+  if expected[key] == null:
+   continue
+  if not store.replace(key,expected[key],null):
+   return Status.WRITE_FAILED
+  expected[key] = null
+  if store.read() != expected:
+   return Status.WRITE_FAILED
+ return Status.VALID
+
 # Only VALID and EMPTY are writable. A damaged slot can still expose usable
 # points for read-only play. Never load a candidate, even after a crash.
 func _inspect(slot: int, records: Dictionary) -> Dictionary:
@@ -81,16 +123,16 @@ func _change(expected: Dictionary, next: Dictionary) -> String:
 func replace(slot: int, expected: Dictionary, next: Dictionary) -> bool:
  return await commit(slot,expected,next) == Status.VALID
 
-func commit(slot: int, expected: Dictionary, next: Dictionary, retry := false, session: Format.Session = null) -> int:
+func commit(slot: int, expected: Dictionary, next: Dictionary, retry := false, session: Format.Session = null, seen := {}) -> int:
  if Format.encode(next).is_empty() or next.slot != slot:
   return Status.INVALID
  var change := _change(expected,next)
  if change.is_empty():
   return Status.INVALID
- var action := _promote.bind(slot,expected.duplicate(true),next.duplicate(true),change,retry,session)
+ var action := _promote.bind(slot,expected.duplicate(true),next.duplicate(true),change,retry,session,seen.duplicate())
  return await _stores[slot].exclusive(action,Status.UNAVAILABLE)
 
-func _promote(slot: int, expected: Dictionary, next: Dictionary, change: String, retry: bool, session: Format.Session) -> int:
+func _promote(slot: int, expected: Dictionary, next: Dictionary, change: String, retry: bool, session: Format.Session, seen: Dictionary) -> int:
  # The lock is asynchronous. A mission may have started while waiting.
  if session and session.has_package:
   return Status.ACTIVE
@@ -100,6 +142,8 @@ func _promote(slot: int, expected: Dictionary, next: Dictionary, change: String,
  var current := _inspect(slot,records)
  if current.status == Status.UNAVAILABLE:
   return Status.UNAVAILABLE
+ if not seen.is_empty() and records != seen:
+  return Status.CONFLICT
  # A retry may find its own staged creation or an already promoted point.
  var staged: bool = records.candidate == raw
  var creating: bool = expected.is_empty() and records.primary == null and records.backup == null

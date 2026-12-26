@@ -63,8 +63,38 @@ static func run(check: Callable, storage: GDScript) -> void:
  check.call(not loaded.completed and loaded.balance == 0,"restore manual start")
  loaded.restore(slots.read(1).data.auto)
  check.call(loaded.completed and loaded.balance == 20 and loaded.xp == 10 and not loaded.deliver(),"restore result once")
+ await management(check,slots,renamed)
  await invalid_cases(check,slots,renamed)
  print("V2 OK: 3 slots, identities, independent points, invalid and protected data")
+
+static func management(check: Callable, slots: Slots, game: Dictionary) -> void:
+ var store = slots._stores[1]
+ var original: Dictionary = store.data.duplicate()
+ var other: Dictionary = slots._stores[2].data.duplicate()
+ var view := slots.snapshot(1)
+ for title in ["","a".repeat(65)]:
+  check.call(await slots.rename(view,title) == Status.INVALID and store.data == original,"reject title")
+ store.data.candidate = original.primary
+ var changed: Dictionary = store.data.duplicate()
+ check.call(await slots.rename(view,"Nuevo") == Status.CONFLICT,"stale rename")
+ check.call(await slots.erase(view) == Status.CONFLICT and store.data == changed,"stale erase")
+ for key in ["candidate","backup","primary"]:
+  store.data = changed.duplicate()
+  store.fail = key
+  check.call(await slots.erase(slots.snapshot(1)) == Status.WRITE_FAILED and store.data.primary == original.primary,"failed delete "+key)
+ store.fail = ""
+ store.data = changed.duplicate()
+ check.call(await slots.erase(slots.snapshot(1)) == Status.VALID and slots.read(1).status == Status.EMPTY,"verified delete")
+ check.call(await slots.erase(view) == Status.CONFLICT and slots._stores[2].data == other,"no double delete")
+ store.data = original.duplicate()
+ store.fail = "primary"
+ check.call(await slots.rename(view,"Nuevo") == Status.WRITE_FAILED and slots.read(1).data == game,"failed rename")
+ store.data = original.duplicate()
+ store.fail = ""
+ var expected := game.duplicate(true)
+ expected.title = "Á".repeat(64)
+ check.call(await slots.rename(view,expected.title) == Status.VALID and slots.read(1).data == expected,"only title changed")
+ store.data = original
 
 static func invalid_cases(check: Callable, slots: Slots, game: Dictionary) -> void:
  var raw := Format.encode(game)

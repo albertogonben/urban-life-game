@@ -1,21 +1,23 @@
 extends CanvasLayer
 
 const Cast = preload("res://scripts/mvp/protagonists.gd")
+const GameList = preload("res://scripts/mvp/game_list.gd")
 const INK := Color("102538")
 const MINT := Color("76ead2")
 const MUTED := Color("bed1df")
-enum Step { HOME, BROWSE, EDIT, READY, BUSY }
+enum Step { HOME, GAMES, BROWSE, EDIT, READY, BUSY }
 signal chosen(model: String, protagonist: String, migrate: bool)
-signal resume
-signal retry_migration
+signal command(key: Key)
+signal back
 
 var step := Step.HOME
 var index := 0
 var migrating := false
-var can_create := false
-var can_resume := false
-var can_migrate := false
-var pending := false
+var games := GameList.new()
+var options := {}
+var focus := 0
+var from_list := false
+var destination := 0
 var confirmed := ""
 var sheet := Control.new()
 var home := Label.new()
@@ -31,7 +33,6 @@ var heading: Label
 var warning: Label
 var error: Label
 var arrows: Label
-var menu_message := ""
 
 func panel(parent: Control, rect: Rect2, color: Color) -> Panel:
  var box := Panel.new()
@@ -61,8 +62,8 @@ func _ready() -> void:
  add_child(background)
  label(background,86,40,19,MINT,"URBAN LIFE    /    BARRIO BRISA")
  background.add_child(home)
- home.position = Vector2(90,210)
- home.add_theme_font_size_override("font_size",30)
+ home.position = Vector2(90,135)
+ home.add_theme_font_size_override("font_size",27)
  home.add_theme_constant_override("line_spacing",18)
  warning = label(background,90,560,20,Color("ffcd86"))
  background.add_child(sheet)
@@ -100,27 +101,44 @@ func _ready() -> void:
  panel(sheet,Rect2(604,566,552,58),MINT)
  action = label(sheet,628,580,21,INK)
  help = label(sheet,604,642,19,MUTED)
+ background.add_child(games)
+ games.setup(self)
 
-func menu(message: String) -> void:
- menu_message = message
+func portrait(id: String) -> Texture2D:
+ return portraits[Cast.IDS.find(id)].get_child(0).texture
+
+func menu(actions: Dictionary, message: String) -> void:
+ options = actions
+ if focus not in options:
+  focus = options.keys()[0]
  step = Step.HOME
+ games.hide()
  sheet.hide()
  home.show()
  home.text = "Elige cómo empezar\n"
- if can_resume:
-  home.text += "\n[C]    Continuar"
- if can_create:
-  home.text += "\n[N]    Nueva partida"
- if can_migrate:
-  home.text += "\n[R]    Recuperar progreso de Lu"
- if pending:
-  home.text += "\n[R]    Reintentar recuperación de Lu"
+ for key in options:
+  home.text += "\n" + (">    " if key == focus else "      ") + options[key]
+ home.text += "\n\nArriba / Abajo    Elegir       Intro    Abrir"
  warning.text = message
+
+func manage(storage: GameList.Saves.Slots, slot: int, message := "") -> void:
+ step = Step.GAMES
+ sheet.hide()
+ home.hide()
+ warning.text = ""
+ games.open(storage,slot,message)
+
+func begin(number: int, migrate := false) -> void:
+ from_list = step == Step.GAMES
+ destination = number
+ migrating = migrate
+ games.hide()
+ select_model(0)
 
 func browse() -> void:
  step = Step.BROWSE
  arrows.show()
- heading.text = "Recuperar progreso de Lu" if migrating else "Elige protagonista"
+ heading.text = "Recuperar progreso de Lu" if migrating else "Elige protagonista    /    %d" % destination
  action.text = "Intro     Editar nombre"
  help.text = "Esc     Volver"
  error.text = ""
@@ -172,24 +190,29 @@ func _input(event: InputEvent) -> void:
  if not event is InputEventKey or not event.pressed:
   return
  var key: Key = event.keycode
+ if step == Step.GAMES:
+  games.handle(event)
+  return
  if step == Step.EDIT and key not in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE]:
   return # Only LineEdit receives text, selection and cursor movement.
  get_viewport().set_input_as_handled()
  if event.echo or step == Step.BUSY:
   return
  if step == Step.HOME:
-  if key == KEY_C and can_resume:
+  if key in [KEY_UP,KEY_DOWN]:
+   var index_next := options.keys().find(focus) + (1 if key == KEY_DOWN else -1)
+   focus = options.keys()[wrapi(index_next,0,options.size())]
+   menu(options,warning.text)
+   return
+  if key in [KEY_ENTER,KEY_KP_ENTER]:
+   key = focus
+  if key in options:
+   focus = key
    step = Step.BUSY
-   resume.emit()
-  elif key == KEY_R and pending:
-   step = Step.BUSY
-   retry_migration.emit()
-  elif (key == KEY_N and can_create) or (key == KEY_R and can_migrate):
-   migrating = key == KEY_R
-   select_model(0)
+   command.emit(key)
  elif key == KEY_ESCAPE:
   if step == Step.BROWSE:
-   menu(menu_message)
+   back.emit()
   else:
    browse()
  elif key in [KEY_ENTER,KEY_KP_ENTER]:

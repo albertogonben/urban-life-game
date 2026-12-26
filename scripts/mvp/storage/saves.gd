@@ -30,35 +30,47 @@ func query(slot := 0, kind := "") -> Dictionary:
  if (slot != 0 and slot not in Format.SLOTS) or (kind != "" and kind not in Format.POINTS):
   return {"status":Status.INVALID}
  var best := {"status":Status.EMPTY}
- var latest := -1
  for number in Format.SLOTS:
   if slot != 0 and slot != number:
    continue
   var record := slots.read(number)
   if record.status == Status.UNAVAILABLE:
    return record
-  if latest < 0 and record.status not in [Status.EMPTY,Status.VALID]:
+  if not best.has("point") and record.status not in [Status.EMPTY,Status.VALID]:
    best = {"status":record.status}
-  if not record.has("data"):
-   continue
-  for key in ["auto","manual"]:
-   var point = record.data[key]
-   if point == null or (kind != "" and key != kind):
-    continue
-   var stamp: int = point.written * 1000000 + point.get("usec",0)
-   if stamp < latest or (stamp == latest and (key != "auto" or best.point.kind == "auto")):
-    continue
-   latest = stamp
-   var state := Status.VALID if record.status == Status.VALID else Status.READ_ONLY
-   best = {"data":record.data,"point":point,"issue":record.status,
-    "status":Status.RECOVERED if key in record.recovered else state}
+  best = newest(record,best,kind)
  return best
 
+static func newest(record: Dictionary, best := {}, kind := "") -> Dictionary:
+ if not record.has("data"):
+  return best
+ for key in Format.POINTS:
+  var point = record.data[key]
+  if point == null or (kind != "" and key != kind):
+   continue
+  if best.has("point") and not _later(point,record.data.slot,best.point,best.data.slot):
+   continue
+  var state := Status.VALID if record.status == Status.VALID else Status.READ_ONLY
+  best = {"data":record.data,"point":point,"issue":record.status,
+   "status":Status.RECOVERED if key in record.recovered else state}
+ return best
+
+static func _later(a: Dictionary, slot_a: int, b: Dictionary, slot_b: int) -> bool:
+ if a.written != b.written:
+  return a.written > b.written
+ if a.get("usec",0) != b.get("usec",0):
+  return a.get("usec",0) > b.get("usec",0)
+ if a.kind != b.kind:
+  return a.kind == "auto"
+ return slot_a < slot_b
+
 # Replace the session only after a successful read. Never run mission logic.
-func load_point(slot := 0, kind := "") -> int:
+func load_point(slot := 0, kind := "", expected := {}) -> int:
  if _busy or not _pending.is_empty():
   return Status.BUSY
  var result := query(slot,kind)
+ if not expected.is_empty() and result != expected:
+  return Status.CONFLICT
  status = result.status
  if result.has("point"):
   session = Session.new()

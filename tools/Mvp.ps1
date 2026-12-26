@@ -5,10 +5,11 @@ param(
  [int]$QuitAfter = 0,
  [switch]$StorageProbe,
  [switch]$Selector,
+ [switch]$Games,
  [switch]$Nico,
  [switch]$Diego,
  [ValidateSet('All','Rules','Storage','Route')][string]$Scope = 'All',
- [ValidateSet('Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector')][string]$Suite,
+ [ValidateSet('Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games')][string]$Suite,
  [switch]$Captures
 )
 . "$PSScriptRoot/Common.ps1"
@@ -21,7 +22,7 @@ if ($StorageProbe -and $Action -ne 'Export') { throw 'StorageProbe requires Expo
 if ($Nico -and $Diego) { throw 'Choose a single model' }
 $model = if ($Diego) { 'diego' } elseif ($Nico) { 'nico' }
 if ($model -and $Action -notin @('Run','Validate')) { throw 'Preview requires Run or Validate' }
-if ($Selector -and ($model -or $Action -ne 'Run')) { throw 'Selector test requires Run without model flags' }
+if (($Selector -or $Games) -and ($model -or $Action -ne 'Run' -or ($Selector -and $Games))) { throw 'Choose one menu test for Run without model flags' }
 if ($Action -eq 'Serve') {
  & "$PSScriptRoot/Serve-Web.ps1" -Mvp -Port $Port
  return
@@ -32,14 +33,14 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 if (!(Test-Path "$source/builds/.gdignore")) { New-Item "$source/builds/.gdignore" -ItemType File | Out-Null }
 $timer = [Diagnostics.Stopwatch]::StartNew()
 $catalog = @('import','Rules','Storage','Route','native','rig','export','notices',
- 'Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector')
+ 'Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games')
 $fast = $Scope -in @('Rules','Storage')
 $cases = @(
  if ($Action -eq 'Web') { $Suite }
  else {
   if (!$fast) { 'import' }
   if ($Action -eq 'Run') {
-   'native'; if (!$model -and !$Selector -and $QuitAfter -gt 0) { 'rig' }
+   'native'; if (!$model -and !$Selector -and !$Games -and $QuitAfter -gt 0) { 'rig' }
   } elseif ($Scope -eq 'All') { 'Rules','Storage','Route' }
   else { $Scope }
   if ($Action -eq 'Export') { 'export','notices' }
@@ -87,10 +88,11 @@ try {
   $options = @('--path',$ProjectRoot,$scene)
   if ($QuitAfter -gt 0) { $options += @('--quit-after',"$QuitAfter","--","--capture-mvp") }
   New-Item -ItemType Directory -Force -Path "$out/qa" | Out-Null
-  if ($Selector) {
-   Invoke-MvpGodot $exe @('--path',$ProjectRoot,'--fixed-fps','60','--quit-after','600','--script','res://tests/mvp/selector.gd') 'selector.log'
-   if (!(Select-String -Quiet -Path "$($report.directory)/selector.log" -Pattern 'Selector complete')) { throw 'Incomplete selector trial' }
-   Copy-Item "$ProjectRoot/builds/qa/selector-*.png" "$out/qa" -Force
+  if ($Selector -or $Games) {
+   $trial = if ($Games) { 'games' } else { 'selector' }
+   Invoke-MvpGodot $exe @('--path',$ProjectRoot,'--fixed-fps','60','--quit-after','600','--script',"res://tests/mvp/$trial.gd") "$trial.log"
+   if (!(Select-String -Quiet -Path "$($report.directory)/$trial.log" -Pattern "$trial complete")) { throw "Incomplete $trial trial" }
+   Copy-Item "$ProjectRoot/builds/qa/$trial-*.png" "$out/qa" -Force
    return
   }
   if ($model) {
@@ -124,7 +126,7 @@ try {
  Invoke-MvpGodot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
  $pack = Get-Content "$($report.directory)/export.log" -Raw
  if ($pack.Contains('scripts/mvp/save_probe.gdc') -ne [bool]$StorageProbe) { throw 'Unexpected storage probe configuration' }
- foreach ($script in @('hud','protagonists','selector','storage/game_autosave')) {
+ foreach ($script in @('hud','protagonists','selector','game_list','storage/game_autosave')) {
   if (!$pack.Contains("scripts/mvp/$script.gdc")) { throw "Missing $script" }
  }
  if (!$pack.Contains('nico.glb.import') -or !$pack.Contains('nico.tscn')) { throw 'Missing Nico' }

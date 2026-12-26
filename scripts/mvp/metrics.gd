@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const GameAutosave = preload("res://scripts/mvp/storage/game_autosave.gd")
+
 var qa := false
 var timer := 0.0
 var panel := Label.new()
@@ -102,6 +104,12 @@ func _process(delta: float) -> void:
     "model":ui.Cast.IDS[ui.index],"active":main.session.controlled,
     "turn":ui.model.rotation.y if ui.model else 0,"moving":p.is_physics_processing(),
     "warning":ui.warning.text,"error":ui.error.text}
+   if ui.games.visible:
+    var games = ui.games
+    state.merge({"slot":games.number,"mode":games.Mode.keys()[games.mode],
+     "heading":games.heading.text,"info":games.info.text,"choice":games.tabs.text,
+     "title":games.cards[games.number].title.text,"edit":games.editor.text,
+     "person":games.cards[games.number].person.text,"message":games.notice.text})
    JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(state))
    return
   var hud = main.hud
@@ -125,4 +133,7 @@ func _process(delta: float) -> void:
    "target":main.selected.id if main.selected else "",
    "door":main.selected != null and not main.selected.body,"switching":main.switching,
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
+  if main.autosave is GameAutosave:
+   stats.played = main.autosave.saves.played
+   stats.game = main.autosave.saves._base.get("game","")
   JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(stats))
