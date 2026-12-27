@@ -134,7 +134,7 @@ func commit(slot: int, expected: Dictionary, next: Dictionary, retry := false, s
 
 func _promote(slot: int, expected: Dictionary, next: Dictionary, change: String, retry: bool, session: Format.Session, seen: Dictionary) -> int:
  # The lock is asynchronous. A mission may have started while waiting.
- if session and session.has_package:
+ if session and session.mission_active:
   return Status.ACTIVE
  var store = _stores[slot]
  var raw := Format.encode(next)

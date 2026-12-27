@@ -63,7 +63,7 @@ func render(note := "") -> void:
  for i in options.size():
   options[i].visible = i < labels.size()
   if options[i].visible:
-   var blocked := session.has_package and ((page == Page.PAUSE and i == 1) or (page == Page.EXIT and i == 2))
+   var blocked := session.mission_active and ((page == Page.PAUSE and i == 1) or (page == Page.EXIT and i == 2))
    options[i].modulate = Color("a3aeb5") if blocked else (UI.MINT if i == choice else Color.WHITE)
    options[i].text = ("›   " if i == choice else "     ") + labels[i]
  current.text = "%s   ·   Ranura %d\n%s   ·   %s\n%d urbanitos   ·   %d XP\n%s de juego\n%s" % [
@@ -83,7 +83,7 @@ func render(note := "") -> void:
   note = "Si sales sin guardar, perderás toda la sesión." if latest.is_empty() else "Salir sin guardar descarta el progreso posterior al último punto."
  if page == Page.OVERWRITE and note == "":
   note = "El nuevo punto sustituirá el guardado manual de esta ranura."
- if session.has_package:
+ if session.mission_active:
   note += ("\n" if note else "") + "No puedes guardar mientras haya una misión activa"
  if saves.session_only:
   note = "Solo esta sesión.   " + note
@@ -116,7 +116,7 @@ func handle(event: InputEvent) -> void:
    elif page == Page.EXIT and choice == 1:
     if not adapter.writing:
      leave.emit()
-   elif not adapter.saves.session.has_package and not adapter.writing:
+   elif not adapter.saves.session.mission_active and not adapter.writing:
     if page != Page.OVERWRITE:
      leaving = page == Page.EXIT
      if adapter.saves.current_game.manual != null:

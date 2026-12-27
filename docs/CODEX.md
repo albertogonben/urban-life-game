@@ -86,7 +86,7 @@ Desde la raíz en Windows PowerShell 5.1 con `GODOT_PATH` configurado, usa `.\to
 
 | Nivel | Cuándo y cómo |
 |---|---|
-| A · Lógica y física headless | `Validate -Scope Rules` comprueba MIS-001. `Validate -Scope Storage` cubre punto anterior, ranuras, recuperación y migración en memoria. Ambos evitan la importación 3D. `Validate -Scope Route` importa y comprueba física y recorrido con Lu, o añade `-Nico` o `-Diego`. |
+| A · Lógica y física headless | `Validate -Scope Rules` comprueba MIS-001 y las reglas de inventario. `Validate -Scope Storage` cubre autoguardado de resultados, puntos anteriores, ranuras, recuperación y migración en memoria. Ambos evitan la importación 3D. `Validate -Scope Route` importa y comprueba física y recorrido con Lu, o añade `-Nico` o `-Diego`. |
 | B · Integración | Para mundo, cámara, puertas, interacción y sesión usa Route. Si cambian reglas y guardado junto a la escena, hay dependencias transversales o dudas, usa `Validate` completo. Con varios modelos cubre los casos comunes una vez y añade solo Route por modelo afectado. |
 | C · Gráficos nativos | Ante cambios visuales usa `Run` y revisa las vistas afectadas. Para el ensayo de movimiento y capturas usa por ejemplo `Run -Diego -QuitAfter 1050`. Mantén las comparaciones artísticas exigidas. |
 | D · Web | Playwright con Google Chrome visible por riesgo web o entrega integrada. QA en conversación independiente ejecuta arranque y recorrido crítico en D1–D6 y cubre los criterios adicionales de la entrega. |

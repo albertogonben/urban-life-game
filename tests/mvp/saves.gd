@@ -48,6 +48,7 @@ static func run(check: Callable) -> void:
  var legacy: Dictionary = Format.decode(records.primary,1).data
  for kind in Format.POINTS:
   legacy[kind].erase("usec")
+  legacy[kind].erase("inventory")
  legacy.manual.written = legacy.auto.written
  store.data.primary = Format.encode(legacy)
  check.call(saves.query(1).point == legacy.auto,"T01 compatibility and exact tie")
@@ -88,7 +89,7 @@ static func run(check: Callable) -> void:
     check.call(status == Status.INCOMPATIBLE,"newer primary")
    check.call(await reader.save("auto",50) != Status.VALID and store.data == protected_data,"protected")
  store.data = valid.duplicate()
- store.data.primary = valid.primary.replace('"xp":10','"xp":99')
+ store.data.primary = valid.primary.replace('"xp":10','"xp":110')
  var recovery := service(store)
  check.call(recovery.load_point(1,"manual") == Status.READ_ONLY and recovery.played == 12,"healthy sibling")
  check.call(recovery.load_point(1,"auto") == Status.RECOVERED and recovery.played == 15,"recover auto")

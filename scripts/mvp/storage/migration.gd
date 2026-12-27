@@ -51,6 +51,8 @@ func _inspect() -> Dictionary:
     var game: Dictionary = saved.data
     if game.model not in Format.MODELS or game.manual != null or game.auto.played != 0:
      return {"status":Status.INVALID}
+    if game.auto.get("inventory",{}) not in [{}, Format.Session.Inventory.new().snapshot()]:
+     return {"status":Status.INVALID}
     for key in ["written","date","minutes","balance","xp","capacity","completed"]:
      if game.auto[key] != source.point[key]:
       return {"status":Status.CONFLICT}

@@ -1,13 +1,13 @@
 # Seguimiento del MVP
 
-Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la PoC.
+Rama activa `codex/d3-inventario-comercio` desde `3e54c7f`. F5 conserva la PoC.
 
 | Entrega | Estado |
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
-| D2 · Partidas y protagonistas | T01 a T09 implementadas por DEV. Pendiente QA independiente. |
-| D3 · Compras y caja | Sin iniciar |
+| D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
+| D3 · Compras y caja | D3-T01 implementada por DEV con A/B superada. |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** QA independiente de D2 en otra conversación.
+**Próximo paso.** D3-T02 cuando se autorice. Comprobar el guardado nuevo en Chrome en D3-T03.
 
 ## D1-T01 · Base ejecutable
 
@@ -428,3 +428,15 @@ powershell.exe -NoProfile -File .\tools\Mvp.ps1 Web -Suite Menu -Captures
 - Se omitieron E porque Playwright cubrió la interacción y la PoC porque los cambios afectan solo al MVP. La importación aislada de Godot falló dentro del sandbox y se completó fuera de él.
 
 **Pendientes.** QA independiente de D2 y aceptación funcional del propietario en D6.
+
+## D3-T01 · Inventario y persistencia
+
+Cambios locales sobre `3e54c7f` en `codex/d3-inventario-comercio`. El [inventario](../../scripts/mvp/session/inventory.gd) conserva unidades con ID individual y aplica las acciones y precios del catálogo. La [sesión](../../scripts/mvp/session/session.gd) gestiona compras, hitos de XP y resolución de encargos. MIS-001 usa las mismas reglas para el paquete. La resolución aplica los efectos, actualiza el inventario, ejecuta el paso de cobros aplazados y solicita un automático, también ante fallo sin penalización o caducidad.
+
+Cada punto v2 nuevo incluye las unidades y los dos contadores de ampliación. Los puntos anteriores se leen con la mochila inicial. Se mantienen los puntos manual y automático y sus copias independientes por ranura. La comprobación de misión activa se aplica también a los encargos sin objetos.
+
+- A/B · `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Mvp.ps1 Validate` con `GODOT_PATH` de D1-T01. Importación, Rules, Storage y Route superados en Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`. [Resumen](../../builds/mvp/qa/runs/20261227-213609-384-Validate/summary.json).
+- Las [pruebas](../../tests/mvp/inventory.gd) cubren duplicados, protección parcial, mochila llena, cobros, umbrales de XP, los tres resultados de misión, carga v2 anterior y recuperación con saldo, XP, hora y unidades del mismo punto. Se verifican el aislamiento de ranuras, la recuperación por tipo de punto y dos resultados consecutivos mientras el primero espera el bloqueo. Se repitió Validate tras corregir una lectura de preparación que contaminaba el registro de escrituras de la prueba.
+- Se omitieron gráficos nativos e interacción por tratarse de reglas y persistencia. El cambio es exclusivo del MVP. La exportación y comprobación en Chrome del guardado nuevo quedan para D3-T03.
+
+**Pendientes.** Pantallas, mostrador y MIS-002 jugable quedan fuera de T01. Continuar con D3-T02 cuando se autorice.

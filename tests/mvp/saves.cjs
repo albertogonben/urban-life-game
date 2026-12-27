@@ -159,7 +159,7 @@ async function faults(page,original) {
   await load('auto',k==='primary'?'INCOMPATIBLE':'READ_ONLY');
   assert.deepEqual(await read(page),unknown);
  }
- const damaged = {...original,primary:original.primary.replace('"xp":10','"xp":99')};
+ const damaged = {...original,primary:original.primary.replace('"xp":10','"xp":110')};
  await set(damaged);
  progress(await load('manual','READ_ONLY'),true);
  const recovered = await load('auto','RECOVERED');

@@ -5,7 +5,7 @@ const VERSION := 1
 const MISSION := "MIS-001"
 
 static func encode(session: Session) -> String:
- if session.has_package:
+ if session.mission_active:
   return ""
  return JSON.stringify({
   "version":VERSION, "game":"brisa-d1", "point":"auto", "character":"lu_arantes",

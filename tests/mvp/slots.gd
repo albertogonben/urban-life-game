@@ -110,8 +110,8 @@ static func invalid_cases(check: Callable, slots: Slots, game: Dictionary) -> vo
   bad[field] = header[field]
   invalid.append(JSON.stringify(bad))
  var fields := {"id":game.manual.id,"game":game.manual.id,"kind":"manual","written":0,"played":-1,
-  "district":"other","home":"shop","date":"2027-02-01","minutes":1440,"capacity":11,"xp":"10",
-  "balance":0,"completed":["MIS-002"],"parcel":true}
+  "district":"other","home":"shop","date":"2027-02-29","minutes":1440,"capacity":11,"xp":"10",
+  "balance":-1,"completed":["MIS-002"],"parcel":true}
  for field in fields:
   var bad := game.duplicate(true)
   bad.auto[field] = fields[field]

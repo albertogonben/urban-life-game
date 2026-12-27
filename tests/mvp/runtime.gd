@@ -304,12 +304,14 @@ func run() -> void:
  if scope in ["all","rules"]:
   print("BEGIN Rules")
   rules()
+  preload("res://tests/mvp/inventory.gd").rules(check)
  if scope in ["all","storage"]:
   print("BEGIN Storage")
   persistence()
   await preload("res://tests/mvp/slots.gd").run(check,Storage)
   await preload("res://tests/mvp/saves.gd").run(check)
   await preload("res://tests/mvp/migration.gd").run(check)
+  await preload("res://tests/mvp/inventory.gd").storage(check)
  if scope in ["rules","storage"]:
   print("MVP OK ",scope)
   quit()

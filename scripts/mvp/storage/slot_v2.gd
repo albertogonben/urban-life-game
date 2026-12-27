@@ -6,7 +6,7 @@ const SLOTS := [1,2,3]
 const POINTS := ["manual","auto"]
 const MODELS := ["nico","diego"]
 const MAX_TIME := 253402300799
-const MAX_BYTES := 4096
+const MAX_BYTES := 5 * 1024 * 1024
 enum Status { EMPTY, VALID, INVALID, INCOMPATIBLE, UNAVAILABLE, CONFLICT, WRITE_FAILED,
  RECOVERED, READ_ONLY, ACTIVE, CONFIRM, BUSY, FULL, PENDING, MIGRATED }
 
@@ -22,7 +22,7 @@ static func new_game(slot: int, model: String, protagonist: String) -> Dictionar
 # A draft without points is not a persisted game. Snapshotting never mutates
 # the caller's game, the other point or the live session.
 static func snapshot(game: Dictionary, kind: String, session: Session, played: int) -> Dictionary:
- if kind not in POINTS or session.has_package or not _valid_header(game,game.get("slot")):
+ if kind not in POINTS or session.mission_active or not _valid_header(game,game.get("slot")):
   return {}
  var next := game.duplicate(true)
  var now := Time.get_unix_time_from_system()
@@ -30,13 +30,16 @@ static func snapshot(game: Dictionary, kind: String, session: Session, played: i
   "id":_id(), "game":game.game, "kind":kind,
   "written":int(now), "usec":int((now-int(now))*1000000), "played":played,
   "district":"brisa", "home":"studio", "date":session.date, "minutes":session.minutes,
-  "balance":session.balance, "xp":session.xp, "capacity":session.capacity,
+  "balance":session.balance, "xp":session.xp, "capacity":session.capacity, "inventory":session.inventory.snapshot(),
   "completed":["MIS-001"] if session.completed else []
  }
  return next if _valid(next,game.slot) else {}
 
 static func encode(game: Dictionary) -> String:
- return JSON.stringify(game) if _valid(game,game.get("slot")) else ""
+ if not _valid(game,game.get("slot")):
+  return ""
+ var raw := JSON.stringify(game)
+ return raw if raw.to_utf8_buffer().size() <= MAX_BYTES else ""
 
 # For read-only recovery only. Validate each sibling with the original header.
 static func salvage(raw: Variant, slot: int) -> Dictionary:
@@ -88,7 +91,17 @@ static func _numbers(point: Dictionary) -> bool:
  for field in ["written","played","minutes","balance","xp","capacity"]:
   if not _integer(point,field):
    return false
- return not point.has("usec") or _integer(point,"usec")
+ if point.has("usec") and not _integer(point,"usec"):
+  return false
+ if not point.has("inventory"):
+  return true
+ var bag = point.inventory
+ if not bag is Dictionary or not _integer(bag,"xp_slots") or not _integer(bag,"bought_slots") or not bag.get("items") is Array:
+  return false
+ for unit in bag.items:
+  if not unit is Dictionary or not _integer(unit,"id"):
+   return false
+ return true
 
 static func _integer(data: Dictionary, field: String) -> bool:
  var number = data.get(field)
@@ -137,18 +150,58 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
  # T01 points have second resolution. New points also order same-second saves.
  if point.has("usec") and (not point.usec is int or point.usec < 0 or point.usec >= 1000000):
   return false
- if point.size() != 13 + int(point.has("usec")) or not point.has_all(["id","game","kind","written","played","district","home",
+ if point.size() != 13 + int(point.has("usec")) + int(point.has("inventory")) or not point.has_all(["id","game","kind","written","played","district","home",
   "date","minutes","balance","xp","capacity","completed"]):
   return false
  if not _valid_id(point.id) or point.id == game or not point.game is String or point.game != game:
   return false
  if not point.kind is String or point.kind != kind or not point.completed is Array or point.completed not in [[],["MIS-001"]]:
   return false
- var done: bool = not point.completed.is_empty()
- return (point.written is int and point.written > 0 and point.written <= MAX_TIME
-  and point.played is int and point.played >= 0 and point.played <= MAX_TIME
-  and point.district is String and point.district == "brisa" and point.home is String and point.home == "studio"
-  and point.date is String and point.date == Session.START_DATE and point.minutes is int and point.minutes == Session.MINUTES
-  and point.balance is int and point.balance == (Session.PAY if done else 0)
-  and point.xp is int and point.xp == (Session.EXPERIENCE if done else 0)
-  and point.capacity is int and point.capacity == Session.CAPACITY)
+ if not _bounded_int(point.written) or point.written == 0 or not _bounded_int(point.played):
+  return false
+ if point.district != "brisa" or point.home != "studio":
+  return false
+ if not _bounded_int(point.balance) or not _bounded_int(point.xp) or not _bounded_int(point.capacity):
+  return false
+ if not point.has("inventory"):
+  var done: bool = not point.completed.is_empty()
+  return (point.date == Session.START_DATE and point.minutes is int and point.minutes == Session.MINUTES
+   and point.balance == (Session.PAY if done else 0) and point.xp == (Session.EXPERIENCE if done else 0)
+   and point.capacity == Session.CAPACITY)
+ return (_valid_date(point.date) and point.minutes is int and point.minutes >= 0 and point.minutes < 1440
+  and _valid_inventory(point))
+
+static func _bounded_int(value: Variant) -> bool:
+ return value is int and value >= 0 and value <= MAX_TIME
+
+static func _valid_inventory(point: Dictionary) -> bool:
+ var bag = point.inventory
+ if not bag is Dictionary or bag.size() != 3 or not bag.get("items") is Array:
+  return false
+ if not _bounded_int(bag.get("xp_slots")) or not _bounded_int(bag.get("bought_slots")):
+  return false
+ if bag.xp_slots < Session.Inventory.slots_at_xp(point.xp):
+  return false
+ if point.capacity != Session.CAPACITY + bag.xp_slots + bag.bought_slots or bag.items.size() > point.capacity:
+  return false
+ var previous := 0
+ for unit in bag.items:
+  if not unit is Dictionary or unit.size() != 2 or not _bounded_int(unit.get("id")) or unit.id <= previous:
+   return false
+  if not unit.get("item") is String or not Session.Inventory.can_own(unit.item):
+   return false
+  previous = unit.id
+ return true
+
+static func _valid_date(value: Variant) -> bool:
+ if not value is String or value.length() != 10 or value[4] != "-" or value[7] != "-":
+  return false
+ var year := int(value.left(4))
+ var month := int(value.substr(5,2))
+ var day := int(value.right(2))
+ if year < 1 or month < 1 or month > 12 or day < 1 or value != "%04d-%02d-%02d" % [year,month,day]:
+  return false
+ var days := [31,28,31,30,31,30,31,31,30,31,30,31]
+ if month == 2 and year % 4 == 0 and (year % 100 != 0 or year % 400 == 0):
+  return day <= 29
+ return day <= days[month-1]
