@@ -31,7 +31,7 @@ const press = async (...keys) => {
  await page.waitForTimeout(240);
 };
 const capture = async label => {
- if (label==='failure' || !process.argv.includes('--compact'))
+ if (label.endsWith('failure') || !process.argv.includes('--compact'))
   await page.screenshot({path:'builds/mvp/qa/web-games-'+label+'.png'});
 };
 const reload = async () => { await page.reload(); await wait(()=>window.mvpQA?.step==='HOME'); };
@@ -312,6 +312,12 @@ async function run() {
  try {
   assert.match(String(await Promise.race([once(server.stdout,'data'),once(server,'exit')])),/127.0.0.1:8070/);
   if (process.argv.includes('--focus')) await focus();
+  else if (process.argv.includes('--menu')) {
+   await open();
+   await require('./menu.cjs')({page,state,press,read,studio,capture,
+    reopen:async () => { await context.close(); await open(); return page; }});
+   assert.deepEqual(errors,[]);
+  }
   else if (process.argv.includes('--pause') || process.argv.includes('--pause-conflict')) {
    await open();
    await require('./pause.cjs')({page,state,press,read,card,studio,fault,concurrent,capture,
@@ -323,7 +329,8 @@ async function run() {
   console.error(e,errors.slice(0,4));
   if (page && !page.isClosed()) {
    console.error(await state().catch(()=>null));
-   await capture(process.argv.some(arg=>arg.startsWith('--pause')) ? 'pause-failure' : 'failure');
+   await capture(process.argv.includes('--menu') ? 'menu-failure' :
+    process.argv.some(arg=>arg.startsWith('--pause')) ? 'pause-failure' : 'failure');
   }
   throw e;
  } finally { server.kill(); await context?.close(); }

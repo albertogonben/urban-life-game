@@ -82,6 +82,7 @@ func _ready() -> void:
    }, true);
   """)
  pause_game()
+ player.rig.camera.make_current()
  if autosave or legacy_trial:
   if not autosave:
    autosave = Autosave.new(Browser.new($Metrics.qa))
@@ -94,6 +95,7 @@ func _ready() -> void:
 
 func open_menu() -> void:
  hud.hide()
+ player.hide()
  player.process_mode = PROCESS_MODE_DISABLED
  selector = Selector.new()
  add_child(selector)
@@ -101,13 +103,24 @@ func open_menu() -> void:
  selector.command.connect(menu_command)
  selector.back.connect(leave_selector)
  selector.games.create.connect(selector.begin)
- selector.games.back.connect(show_entry)
+ selector.games.back.connect(return_to_entry)
  selector.games.load_requested.connect(play_saved)
+ selector.home.visibility_changed.connect(update_menu_camera)
  show_entry()
 
-func show_entry(message := "") -> void:
+func update_menu_camera() -> void:
+ if selector.home.is_visible_in_tree():
+  $MenuCamera.make_current()
+ else:
+  player.rig.camera.make_current()
+
+func return_to_entry() -> void:
+ show_entry("",true)
+
+func show_entry(message := "", restore_focus := false) -> void:
  offer = migration.inspect()
  var actions := {}
+ var summary := ""
  if offer.status == Status.PENDING:
   actions[KEY_R] = "[R]    Reintentar recuperación de Lu"
   message += "  Recuperación pendiente en la ranura %d." % offer.pending.slot
@@ -115,9 +128,8 @@ func show_entry(message := "") -> void:
   var latest := scan_slots()
   if not latest.is_empty():
    actions[KEY_C] = "[C]    Continuar"
-   if message == "":
-    message = "%s    ·    Barrio Brisa    ·    Día %d    ·    %d urbanitos    ·    %d XP" % [
-     latest.data.name,int(latest.point.date.right(2)),latest.point.balance,latest.point.xp]
+   summary = "%s\nBarrio Brisa · Día %d · %d urbanitos · %d XP" % [
+    latest.data.name,int(latest.point.date.right(2)),latest.point.balance,latest.point.xp]
   actions[KEY_N] = "[N]    Nueva partida"
   actions[KEY_L] = "[L]    Cargar y gestionar partidas"
   if offer.status in [Status.CONFIRM,Status.RECOVERED]:
@@ -126,7 +138,7 @@ func show_entry(message := "") -> void:
     message += "\nSe puede recuperar la copia de seguridad de Lu."
   if offer.status == Status.UNAVAILABLE and message == "":
    message = "Solo esta sesión. El guardado requiere almacenamiento disponible en Chrome."
- selector.menu(actions,message)
+ selector.menu(actions,summary,message,restore_focus)
 
 func scan_slots() -> Dictionary:
  var latest := {}
@@ -168,7 +180,7 @@ func leave_selector() -> void:
  if selector.from_list:
   selector.manage(migration.slots,selector.destination)
  else:
-  show_entry()
+  return_to_entry()
 
 func create_game(model: String, protagonist: String, migrate: bool) -> void:
  var number := selector.destination
@@ -200,6 +212,7 @@ func play_saved(expected: Dictionary) -> void:
 
 func enter_studio(saves: Saves) -> void:
  selector.set_process_input(false)
+ selector.hide()
  selector.queue_free()
  selector = null
  inside = true
@@ -213,6 +226,8 @@ func enter_studio(saves: Saves) -> void:
  player.visual = Cast.visual(saves.identity.model)
  player.visual.display_name = saves.identity.name
  player.add_child(player.visual)
+ player.rig.camera.make_current()
+ player.show()
  player.process_mode = PROCESS_MODE_INHERIT
  world.update_route(session.has_package,session.completed)
  arrive(Brisa.START,0)

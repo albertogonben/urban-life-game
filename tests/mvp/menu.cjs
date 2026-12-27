@@ -1,0 +1,100 @@
+const assert = require('node:assert/strict');
+
+module.exports = async function menu({page,state,press,read,studio,capture,reopen}) {
+ const wait = condition => page.waitForFunction(condition,null,{timeout:30000,polling:150});
+ const enter = 'Enter', esc = 'Escape', down = 'ArrowDown';
+ const active = () => wait(()=>window.mvpQA.active && document.pointerLockElement);
+ const home = async focus => {
+  await wait(()=>window.mvpQA.step==='HOME' && !document.pointerLockElement);
+  const s = await state();
+  assert.equal(s.focus,focus);
+  assert.equal(s.camera,'MenuCamera');
+  return s;
+ };
+ const focusCanvas = async () => {
+  await page.bringToFront();
+  await page.locator('canvas').focus();
+  await wait(()=>document.hasFocus() && document.activeElement===document.querySelector('canvas'));
+ };
+ const leave = async () => {
+  await wait(()=>window.mvpQA.pause==='PAUSE' && !document.pointerLockElement);
+  await press(down,down,enter);
+  await wait(()=>window.mvpQA.pause==='EXIT' && window.mvpQA.choice===0);
+  await press(down,enter);
+ };
+
+ await focusCanvas();
+ const first = await home('N');
+ assert.equal(first.checkpoint,'');
+ await capture('menu-new');
+ await page.keyboard.down(enter);
+ await wait(()=>window.mvpQA.step==='BROWSE');
+ await page.keyboard.down(enter);
+ await page.keyboard.up(enter);
+ assert.equal((await state()).step,'BROWSE');
+ await page.keyboard.down(esc);
+ await home('N');
+ await page.keyboard.down(esc);
+ await page.keyboard.up(esc);
+ await home('N');
+ await press(down,enter);
+ await wait(()=>window.mvpQA.mode==='LIST');
+ await press(esc);
+ assert.equal((await home('L')).view,first.view);
+
+ await press('ArrowUp',enter,enter);
+ await wait(()=>window.mvpQA.step==='EDIT');
+ await page.keyboard.type('Brisa');
+ await press(enter,enter);
+ await wait(()=>window.mvpQA.inside);
+ const game = await read(1);
+ await studio(game,'auto');
+ assert.equal(game.name,'Brisa');
+ assert.notEqual((await state()).camera,'MenuCamera');
+ await press(esc);
+ await leave();
+ const saved = await home('C');
+ assert.equal(saved.view,first.view);
+ assert.equal(saved.checkpoint,'Brisa\nBarrio Brisa · Día 1 · 0 urbanitos · 0 XP');
+ await capture('menu-continue');
+ await press(down,down,enter);
+ await wait(()=>window.mvpQA.mode==='LIST');
+ assert.equal((await state()).person,game.name);
+ await press(esc);
+ await home('L');
+ await press(enter,enter);
+ await studio(game,'auto');
+ assert.notEqual((await state()).view,first.view);
+
+ await focusCanvas();
+ await page.mouse.click(640,350,{delay:100});
+ await active();
+ const yaw = (await state()).yaw;
+ await page.mouse.move(675,350);
+ await wait(()=>Math.abs(window.mvpQA.yaw)>0.01);
+ assert.notEqual((await state()).yaw,yaw);
+ await page.keyboard.down('w');
+ await wait(()=>window.mvpQA.speed>1);
+ await press(esc);
+ await wait(()=>window.mvpQA.pause==='PAUSE' && !document.pointerLockElement);
+ const paused = await state();
+ await press(enter);
+ await active();
+ await page.waitForTimeout(300);
+ const resumed = await state();
+ assert.deepEqual([resumed.x,resumed.z,resumed.speed],[paused.x,paused.z,0]);
+ assert.equal(resumed.yaw,paused.yaw);
+ await page.keyboard.up('w');
+ await press(esc);
+ await leave();
+ assert.deepEqual(await home('C'),saved);
+
+ page = await reopen();
+ await focusCanvas();
+ assert.deepEqual(await home('C'),saved);
+ assert.deepEqual(await read(1),game);
+ await press(enter);
+ await studio(game,'auto');
+ assert.notEqual((await state()).camera,'MenuCamera');
+ console.log('Fixed view, default and restored focus, key echo, study orbit, pointer capture, resume and real Chrome reopening OK');
+};

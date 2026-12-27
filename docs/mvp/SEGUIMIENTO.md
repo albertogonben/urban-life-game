@@ -6,7 +6,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
-| D2 · Partidas y protagonistas | En curso. T01 a T08 implementadas. Nueve tareas previstas y QA independiente al cierre. |
+| D2 · Partidas y protagonistas | T01 a T09 implementadas por DEV. Pendiente QA independiente. |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la Po
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** D2-T09 pendiente de autorización en otra conversación.
+**Próximo paso.** QA independiente de D2 en otra conversación.
 
 ## D1-T01 · Base ejecutable
 
@@ -404,3 +404,27 @@ powershell.exe -NoProfile -File .\tools\Mvp.ps1 Web -Suite Pause -Captures
 - Durante el desarrollo se ajustaron la espera de la puerta a la de Journey y la lectura del aviso de recompensa al cierre del diálogo. Se reexportó tras corregir la pérdida del puntero cuando Chrome la comunica antes del evento de desbloqueo. La candidata verificó ese caso también sin enviar una tecla al juego. Playwright cubrió la interacción web y se omitió E.
 
 **Pendientes.** T08 cerrada por DEV. QA independiente de la entrega D2 y aceptación funcional del propietario en D6.
+
+## D2-T09 · Menú principal 3D de Barrio Brisa · 27 de diciembre de 2026
+
+Candidata con los cambios locales de T09 sobre `39d2f77` en `codex/d2-partidas-protagonistas`, con OPT-01 `3332ba7`. La [escena del MVP](../../scenes/mvp/main.tscn) usa una cámara fija frente al mercado de Barrio Brisa. Se aplicó la composición descrita en UX-07 y 07I del GDD con un panel de opciones a la izquierda y el barrio a la vista. La captura original de la maqueta no estaba disponible en el repositorio. Al entrar al estudio vuelve la cámara del jugador y se toma el control según T08.
+
+El [menú](../../scripts/mvp/selector.gd) consulta las ranuras al abrir y al volver desde pausa. Resalta Nueva partida en un perfil vacío y Continuar con el último punto recuperable. Muestra personaje, distrito, día, saldo y XP. Esc desde las fichas o el selector devuelve el foco a la opción utilizada si sigue disponible. El reintento de migración pendiente conserva su flujo de T07.
+
+### Verificación DEV · OPT-01
+
+Windows 10.0.26300, Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible, con perfil persistente aislado para la prueba y puerto 8070 libre. Godot nativo y Chrome a 1280 × 720. Desde la raíz, configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01 y ejecutar en serie.
+
+~~~powershell
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Run -Menu
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Export
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Web -Suite Menu -Captures
+~~~
+
+- A/B · Export PASS, con importación, Rules, Storage, Route, paquete sin hilos y avisos. [Resumen de Export](../../builds/mvp/qa/runs/20261227-211730-845-Export/summary.json). El [ensayo nativo](../../tests/mvp/menu.gd) comprueba foco inicial y restaurado, eco, avisos, resumen, acceso al estudio y vuelta con una ranura que dejó de tener punto. Fue necesario retirar también la copia válida en ese caso de prueba para reproducir una ranura vacía.
+- C · Run -Menu PASS. Inspeccionadas [Nueva partida](../../builds/mvp/qa/menu-new.png) y [Continuar](../../builds/mvp/qa/menu-continue.png). [Resumen de Run](../../builds/mvp/qa/runs/20261227-211725-559-Run/summary.json).
+- D · Web -Suite Menu -Captures PASS. [Playwright](../../tests/mvp/menu.cjs) crea desde el menú real, abre las fichas y recupera su foco con Esc, carga en el estudio, comprueba el foco del lienzo, la cámara orbital, la captura y liberación del puntero, la reanudación sin movimiento residual y la vuelta desde pausa. Cierra y reabre Chrome, verifica el guardado real y lo carga con Continuar. Inspeccionadas [Nueva partida](../../builds/mvp/qa/web-games-menu-new.png) y [Continuar](../../builds/mvp/qa/web-games-menu-continue.png). Se repitieron C, Export y D al sustituir los símbolos de flecha que Chrome no renderizaba. SHA-256 de la candidata en Export y [Web](../../builds/mvp/qa/runs/20261227-211748-920-Web/summary.json) `68FF0D4558EE153AE7F629C75C4DCDF220771CAB2D95279BB4D3797347A50F95`.
+- Evidencia base reutilizada. T08 `140658-110-Validate` para Storage, `140729-017-Run` para pausa nativa, `140859-370-Export` y `141237-065-Web` para el PCK `A49A9F32608924824F867AE86123C247A66DC7ED352F5FC5742700E994E8285C`. Se conservan el reparto, bloqueo con paquete, fallo de escritura, conflicto entre pestañas, escritura única y persistencia de T08. Se volvió a comprobar la reapertura para verificar el foco y la carga desde el nuevo menú. T07 cubre operaciones de ranuras y fichas, T02–T03 recuperación y migración y T06 modelos. Las operaciones v2, la lógica de pausa y los modelos no cambiaron.
+- Se omitieron E porque Playwright cubrió la interacción y la PoC porque los cambios afectan solo al MVP. La importación aislada de Godot falló dentro del sandbox y se completó fuera de él.
+
+**Pendientes.** QA independiente de D2 y aceptación funcional del propietario en D6.

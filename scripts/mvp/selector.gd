@@ -20,7 +20,11 @@ var from_list := false
 var destination := 0
 var confirmed := ""
 var sheet := Control.new()
-var home := Label.new()
+var background := ColorRect.new()
+var subtitle: Label
+var home: Panel
+var rows: Array[Label] = []
+var checkpoint: Label
 var field := LineEdit.new()
 var portraits: Array[Panel] = []
 var stage := SubViewportContainer.new()
@@ -56,16 +60,25 @@ static func label(parent: Control, x: int, y: int, font: int, color := Color.WHI
 
 func _ready() -> void:
  layer = 5
- var background := ColorRect.new()
  background.color = INK
  background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  add_child(background)
- label(background,86,40,19,MINT,"URBAN LIFE    /    BARRIO BRISA")
- background.add_child(home)
- home.position = Vector2(90,135)
- home.add_theme_font_size_override("font_size",27)
- home.add_theme_constant_override("line_spacing",18)
- warning = label(background,90,560,20,Color("ffcd86"))
+ subtitle = label(background,86,40,19,MINT,"URBAN LIFE    /    BARRIO BRISA")
+ home = panel(background,Rect2(64,78,492,564),Color(0.048,0.10,0.15,0.97))
+ home.hide()
+ label(home,34,28,21,MINT,"Rivermont  /  Barrio Brisa")
+ label(home,31,53,60,Color.WHITE,"Urban Life")
+ checkpoint = label(home,34,137,19,MUTED)
+ checkpoint.size.x = 424
+ checkpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ for i in 4:
+  var row := panel(home,Rect2(34,215+i*51,424,45),INK)
+  row.get_theme_stylebox("panel").set_corner_radius_all(8)
+  rows.append(label(row,14,7,23))
+ warning = label(home,34,427,19,Color("ffcd86"))
+ warning.size.x = 424
+ warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ label(home,34,519,18,MUTED,"Arriba / Abajo   Elegir          Intro   Abrir")
  background.add_child(sheet)
  sheet.hide()
  panel(sheet,Rect2(76,100,456,524),Color("c4e3df"))
@@ -107,25 +120,41 @@ func _ready() -> void:
 func portrait(id: String) -> Texture2D:
  return portraits[Cast.IDS.find(id)].get_child(0).texture
 
-func menu(actions: Dictionary, message: String) -> void:
+func menu(actions: Dictionary, summary: String, message: String, restore_focus: bool) -> void:
  options = actions
- if focus not in options:
+ if not restore_focus or focus not in options:
   focus = options.keys()[0]
  step = Step.HOME
  games.hide()
  sheet.hide()
+ subtitle.hide()
+ background.color = Color.TRANSPARENT
+ checkpoint.text = summary
+ warning.text = message.strip_edges()
+ update_rows()
  home.show()
- home.text = "Elige cómo empezar\n"
- for key in options:
-  home.text += "\n" + (">    " if key == focus else "      ") + options[key]
- home.text += "\n\nArriba / Abajo    Elegir       Intro    Abrir"
- warning.text = message
+
+func update_rows() -> void:
+ var keys := options.keys()
+ for i in rows.size():
+  var item := rows[i]
+  var row: Panel = item.get_parent()
+  row.visible = i < keys.size()
+  if row.visible:
+   var selected: bool = keys[i] == focus
+   row.get_theme_stylebox("panel").bg_color = MINT if selected else INK
+   item.add_theme_color_override("font_color",INK if selected else Color.WHITE)
+   item.text = ("›   " if selected else "     ") + options[keys[i]]
+
+func hide_home() -> void:
+ home.hide()
+ subtitle.show()
+ background.color = INK
 
 func manage(storage: GameList.Saves.Slots, slot: int, message := "") -> void:
  step = Step.GAMES
  sheet.hide()
- home.hide()
- warning.text = ""
+ hide_home()
  games.open(storage,slot,message)
 
 func begin(number: int, migrate := false) -> void:
@@ -147,8 +176,7 @@ func browse() -> void:
  field.text = confirmed
 
 func select_model(next: int) -> void:
- home.hide()
- warning.text = ""
+ hide_home()
  sheet.show()
  index = wrapi(next,0,Cast.IDS.size())
  for i in portraits.size():
@@ -202,7 +230,7 @@ func _input(event: InputEvent) -> void:
   if key in [KEY_UP,KEY_DOWN]:
    var index_next := options.keys().find(focus) + (1 if key == KEY_DOWN else -1)
    focus = options.keys()[wrapi(index_next,0,options.size())]
-   menu(options,warning.text)
+   update_rows()
    return
   if key in [KEY_ENTER,KEY_KP_ENTER]:
    key = focus

@@ -23,6 +23,10 @@ fog_density = 0.006
 script = ExtResource("1")
 [node name="BarrioBrisa" type="Node3D" parent="."]
 script = ExtResource("2")
+[node name="MenuCamera" type="Camera3D" parent="."]
+position = Vector3(66, 3.8, 11)
+rotation_degrees = Vector3(-6, 55, 0)
+fov = 49.0
 [node name="Day" type="WorldEnvironment" parent="."]
 environment = SubResource("day")
 [node name="Sun" type="DirectionalLight3D" parent="."]
