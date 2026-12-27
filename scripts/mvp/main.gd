@@ -298,7 +298,7 @@ func start_dialog(id: StringName) -> void:
  if not session.can_talk(id):
   return
  if id == &"merchant":
-  hud.show_dialog(Dialog.MENU)
+  hud.show_dialog(Dialog.MENU,session.shopping_unlocked)
  elif session.deliver():
   hud.show_dialog(Dialog.THANKS)
   set_control(true)
@@ -314,16 +314,58 @@ func accept_offer() -> void:
   hud.collected(session)
   hud.show_dialog(Dialog.NONE)
 
+func open_inventory() -> void:
+ var from_shop := hud.dialog == Dialog.SHOP
+ hud.show_dialog(Dialog.INVENTORY)
+ hud.stock.open_inventory(session,from_shop)
+ pause_stock()
+
+func pause_stock() -> void:
+ # Leave Escape available to the canvas while navigating the panels in Chrome.
+ if OS.has_feature("web"):
+  pause_game()
+ else:
+  set_control(session.controlled)
+
+func dialog_back() -> void:
+ dialog_escape_ms = Time.get_ticks_msec()
+ var stock_open := hud.stock.visible
+ if stock_open and hud.stock.back():
+  return
+ if hud.dialog == Dialog.INVENTORY and hud.stock.from_shop:
+  hud.show_dialog(Dialog.SHOP)
+  hud.stock.return_to_shop()
+ else:
+  hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
+ if hud.dialog == Dialog.NONE:
+  if stock_open and OS.has_feature("web"):
+   request_control()
+  else:
+   set_control(session.controlled)
+
 func dialog_input(event: InputEvent) -> void:
  if event.is_action_pressed("pause"):
-  dialog_escape_ms = Time.get_ticks_msec()
-  hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
- elif event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
+  dialog_back()
+  return
+ if hud.stock.visible:
+  if event is InputEventKey and event.pressed and not event.echo:
+   if event.physical_keycode == KEY_I and hud.dialog == Dialog.SHOP:
+    if hud.stock.action == Hud.StockPanel.Action.NONE:
+     open_inventory()
+   elif event.physical_keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_ENTER,KEY_DELETE,KEY_SPACE]:
+    hud.stock.handle(event.physical_keycode)
+  return
+ if event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
   hud.show_dialog(Dialog.DETAILS)
  elif event.is_action_pressed("confirm"):
   match hud.dialog:
    Dialog.MENU:
-    hud.show_dialog(Dialog.OFFER)
+    if session.shopping_unlocked:
+     hud.show_dialog(Dialog.SHOP)
+     hud.stock.open_shop(session)
+     pause_stock()
+    else:
+     hud.show_dialog(Dialog.OFFER)
    Dialog.OFFER:
     accept_offer()
    Dialog.THANKS:
@@ -342,12 +384,13 @@ func _input(event: InputEvent) -> void:
   get_viewport().set_input_as_handled()
   pause_menu.handle(event)
   return
- if event.is_action_pressed("retry_save") and session.controlled and not switching and autosave.can_retry(session):
+ if event.is_action_pressed("retry_save") and session.controlled and not switching and not hud.stock.visible and autosave.can_retry(session):
   get_viewport().set_input_as_handled()
   await autosave.retry(session)
   hud.retried(autosave.status)
   return
- if hud.dialog != Dialog.NONE and (session.controlled or event.is_action_pressed("pause")):
+ var stock_keyboard := hud.stock.visible and OS.has_feature("web")
+ if hud.dialog != Dialog.NONE and (session.controlled or stock_keyboard or event.is_action_pressed("pause")):
   if not event.is_action_pressed("toggle_fps"):
    dialog_input(event)
    get_viewport().set_input_as_handled()
@@ -359,6 +402,10 @@ func _input(event: InputEvent) -> void:
    else:
     cross_door(selected.id)
    get_viewport().set_input_as_handled()
+ elif event is InputEventKey and event.physical_keycode == KEY_I and event.pressed and not event.echo \
+   and session.controlled and not switching:
+  open_inventory()
+  get_viewport().set_input_as_handled()
  elif event.is_action_pressed("pause"):
   open_pause()
   get_viewport().set_input_as_handled()
@@ -387,7 +434,7 @@ func _process(_delta: float) -> void:
     if hud.dialog == Dialog.NONE:
      open_pause()
      return
-    hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
+    dialog_back()
    pause_game()
    return
  if requesting_lock and captured:
@@ -476,7 +523,7 @@ func destination() -> Brisa.Target:
 func _physics_process(delta: float) -> void:
  if selector or pause_menu:
   return
- if autosave is GameAutosave and session.controlled:
+ if autosave is GameAutosave and session.controlled and not hud.stock.visible:
   played_seconds += delta
   autosave.saves.played += int(played_seconds)
   played_seconds = fmod(played_seconds,1.0)

@@ -135,6 +135,10 @@ func _process(delta: float) -> void:
    "target":main.selected.id if main.selected else "",
    "door":main.selected != null and not main.selected.body,"switching":main.switching,
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
+  if hud.stock.visible:
+   var stock = hud.stock
+   stats.stock = {"rows":stock.rows.item_count,"detail":stock.detail.text,
+    "message":stock.message.text,"action":stock.Action.keys()[stock.action],"confirm":stock.confirm}
   if main.autosave is GameAutosave:
    stats.pause = main.pause_menu.Page.keys()[main.pause_menu.page] if main.pause_menu else ""
    if main.pause_menu:

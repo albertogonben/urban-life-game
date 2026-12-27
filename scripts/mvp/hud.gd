@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const Session = preload("res://scripts/mvp/session/session.gd")
 const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
+const StockPanel = preload("res://scripts/mvp/stock_panel.gd")
 const OBJECTIVES := {
  Session.Step.EXIT:"Sal del apartamento", Session.Step.MARKET:"Ve a Mercado Brisa",
  Session.Step.MERCHANT:"Habla con el comerciante", Session.Step.DELIVERY:"Entrega el paquete a la vecina"}
@@ -11,7 +12,7 @@ const DESTINATIONS := {
 const MINT := Color("71f1d2")
 const GOLD := Color("ffda81")
 const INK := Color("0d2032ed")
-enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS }
+enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY }
 
 class Icon extends Node2D:
  enum Shape { PIN, LEFT, RIGHT, PARCEL, CHECK }
@@ -48,6 +49,7 @@ var speech: Label
 var actions: Label
 var pause: Label
 var warning: Label
+var stock := StockPanel.new()
 
 func card(size: int, color := Color.WHITE, accent := Color.TRANSPARENT) -> Label:
  var label := Label.new()
@@ -87,6 +89,7 @@ func _ready() -> void:
  details = card(18,Color.WHITE,MINT)
  pause = card(20)
  warning = card(17,Color.WHITE,GOLD)
+ add_child(stock)
  move_child($Fade,-1)
 
 func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
@@ -96,10 +99,13 @@ func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
  label.position = (at - Vector2(label.size.x*align,0)).round()
  label.show()
 
-func show_dialog(next: Dialog) -> void:
+func show_dialog(next: Dialog, shopping := false) -> void:
  dialog = next
  for item in [banner,speech,actions,details]:
   item.hide()
+ if next in [Dialog.SHOP,Dialog.INVENTORY]:
+  return
+ stock.hide()
  if next == Dialog.NONE:
   return
  var size := get_viewport().get_visible_rect().size
@@ -109,7 +115,7 @@ func show_dialog(next: Dialog) -> void:
  var keys := ""
  match next:
   Dialog.MENU:
-   line = tr("Primer reparto")
+   line = tr("Comprar") if shopping else tr("Primer reparto")
    keys = tr("[Intro] Elegir      [Esc] Cerrar")
   Dialog.OFFER, Dialog.DETAILS:
    line = tr("¡Hola! No te había visto antes por el barrio. ¿Acabas de llegar?\nMe vendría bien que alguien llevara este paquete a una vecina que está en la plaza.\nTe pagaré 20 urbanitos por el recado.")
@@ -185,15 +191,18 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  storage_warning(autosave,session,size.x)
  if dialog == Dialog.DETAILS:
   details.position.y = warning.position.y + warning.size.y + 8 if warning.visible else 112.0
- show_text(wallet,tr("%s     /     %d urbanitos") % [session.time_label(),session.balance],Vector2(size.x-24,22),1)
+ if stock.visible:
+  wallet.hide()
+ else:
+  show_text(wallet,tr("%s     /     %d urbanitos") % [session.time_label(),session.balance],Vector2(size.x-24,22),1)
  var exploring := dialog == Dialog.NONE and not switching
  objective.visible = exploring and not session.completed
  if objective.visible:
   show_text(objective,tr(OBJECTIVES[session.step]),Vector2(24,22))
  hint.visible = exploring and (session.step == Session.Step.EXIT or at_limit)
  if hint.visible:
-  show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar"),Vector2(size.x/2,size.y-82),.5)
- pause.visible = not session.controlled and not switching
+  show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar     ·     I    Mochila"),Vector2(size.x/2,size.y-82),.5)
+ pause.visible = not session.controlled and not switching and not (stock.visible and OS.has_feature("web"))
  if pause.visible:
   show_text(pause,tr("Pausa   ·   Clic para jugar"),Vector2(size.x/2,90),.5)
  if exploring and session.controlled:

@@ -68,6 +68,7 @@ function Invoke-MvpGodot([string]$Executable, [string[]]$Arguments, [string]$Log
 function Invoke-MvpWeb {
  $tests = @{
   Journey = @('chrome.cjs')
+  Stock = @('chrome.cjs','--stock','--compact')
   Selector = @('selector.cjs')
   Pause = @('games.cjs','--pause')
   Menu = @('games.cjs','--menu')

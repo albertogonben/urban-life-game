@@ -93,10 +93,11 @@ func crossed(door: StringName) -> void:
   step = Step.MERCHANT
 
 func can_talk(id: StringName) -> bool:
- return (id == &"merchant" and step == Step.MERCHANT) or (id == &"neighbor" and has_package)
+ return (id == &"merchant" and (step == Step.MERCHANT or shopping_unlocked)) \
+  or (id == &"neighbor" and has_package)
 
 func accept() -> bool:
- if not can_talk(&"merchant") or not begin_mission({"parcel":1},{"parcel":1}):
+ if step != Step.MERCHANT or not begin_mission({"parcel":1},{"parcel":1}):
   return false
  step = Step.DELIVERY
  return true

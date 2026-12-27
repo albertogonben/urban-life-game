@@ -1,0 +1,296 @@
+extends PanelContainer
+
+const Session = preload("res://scripts/mvp/session/session.gd")
+const Inventory = Session.Inventory
+const PRODUCTS := ["bread","water","apple","milk","rice","juice"]
+const NAMES := {
+ "bread":"Pan", "water":"Agua", "apple":"Manzana", "milk":"Leche", "rice":"Arroz", "juice":"Zumo",
+ "parcel":"Paquete", "empty_box":"Caja vacía", "envelope":"Sobre", "bag":"Bolsa"
+}
+const DRINKS := ["water","milk","juice"]
+const MINT := Color("71f1d2")
+const GOLD := Color("ffda81")
+enum Page { INVENTORY, SHOP }
+enum Action { NONE, BUY, DISCARD, EXPAND }
+
+var page := Page.INVENTORY
+var from_shop := false
+var shop_index := 0
+var inventory_index := 0
+var quantity := 1
+var action := Action.NONE
+var confirm := false
+var mission_detail := false
+var shop_message := ""
+var inventory_message := ""
+var session: Session
+var title: Label
+var summary: Label
+var rows: ItemList
+var item_title: Label
+var detail: Label
+var message: Label
+var keys: Label
+
+func _ready() -> void:
+ hide()
+ mouse_filter = Control.MOUSE_FILTER_IGNORE
+ set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+ offset_left = -440
+ offset_right = 440
+ offset_top = -170
+ offset_bottom = 294
+ var frame := StyleBoxFlat.new()
+ frame.bg_color = Color("0d2032f6")
+ frame.set_corner_radius_all(14)
+ frame.set_border_width_all(1)
+ frame.border_color = Color("3c6677")
+ frame.set_content_margin_all(22)
+ add_theme_stylebox_override("panel",frame)
+ var content := VBoxContainer.new()
+ content.add_theme_constant_override("separation",10)
+ add_child(content)
+ title = caption(content,30,MINT)
+ summary = caption(content,18)
+ var columns := HBoxContainer.new()
+ columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+ columns.add_theme_constant_override("separation",24)
+ content.add_child(columns)
+ rows = ItemList.new()
+ rows.custom_minimum_size.x = 280
+ rows.focus_mode = Control.FOCUS_NONE
+ rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ rows.add_theme_font_size_override("font_size",19)
+ rows.add_theme_constant_override("v_separation",8)
+ var selection := StyleBoxFlat.new()
+ selection.bg_color = Color("24536a")
+ selection.set_corner_radius_all(5)
+ rows.add_theme_stylebox_override("selected",selection)
+ columns.add_child(rows)
+ var item := VBoxContainer.new()
+ item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ item.add_theme_constant_override("separation",8)
+ columns.add_child(item)
+ item_title = caption(item,24)
+ detail = caption(item,18)
+ detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ message = caption(content,17,GOLD)
+ message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ keys = caption(content,17,MINT)
+
+func caption(parent: Control, font_size: int, color := Color.WHITE) -> Label:
+ var label := Label.new()
+ label.add_theme_font_size_override("font_size",font_size)
+ label.add_theme_color_override("font_color",color)
+ label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ parent.add_child(label)
+ return label
+
+func open_inventory(current: Session, over_shop: bool) -> void:
+ session = current
+ page = Page.INVENTORY
+ from_shop = over_shop
+ mission_detail = false
+ inventory_index = 0
+ inventory_message = ""
+ render()
+ show()
+
+func open_shop(current: Session) -> void:
+ session = current
+ shop_index = 0
+ quantity = 1
+ shop_message = ""
+ return_to_shop()
+ show()
+
+func return_to_shop() -> void:
+ page = Page.SHOP
+ render()
+
+func back() -> bool:
+ if action != Action.NONE:
+  action = Action.NONE
+ elif mission_detail:
+  mission_detail = false
+ else:
+  return false
+ render()
+ return true
+
+func handle(key: Key) -> void:
+ if action != Action.NONE:
+  match key:
+   KEY_LEFT: confirm = false
+   KEY_RIGHT: confirm = true
+   KEY_ENTER:
+    if confirm:
+     apply_action()
+    action = Action.NONE
+ elif not mission_detail:
+  if page == Page.SHOP:
+   shop_input(key)
+  else:
+   inventory_input(key)
+ render()
+
+func shop_input(key: Key) -> void:
+ match key:
+  KEY_UP, KEY_DOWN:
+   var next := clampi(shop_index + (-1 if key == KEY_UP else 1),0,PRODUCTS.size()-1)
+   if next != shop_index:
+    quantity = 1
+    shop_index = next
+  KEY_LEFT, KEY_RIGHT:
+   quantity = clampi(quantity + (-1 if key == KEY_LEFT else 1),1,session.capacity)
+  KEY_ENTER:
+   if shop_blocker().is_empty():
+    review(Action.BUY)
+
+func inventory_input(key: Key) -> void:
+ if key == KEY_SPACE and session.balance >= session.inventory.next_slot_price:
+  review(Action.EXPAND)
+  return
+ var units := session.inventory.units()
+ if units.is_empty():
+  return
+ if key in [KEY_UP,KEY_DOWN]:
+  inventory_index = clampi(inventory_index + (-1 if key == KEY_UP else 1),0,units.size()-1)
+  return
+ var unit := units[inventory_index]
+ if unit.protected:
+  mission_detail = key == KEY_ENTER
+ elif key == KEY_ENTER and session.inventory.remove(unit.id,"consume"):
+  inventory_message = tr("Has consumido %s y liberado un hueco.") % tr(NAMES[unit.item])
+ elif key == KEY_DELETE and Inventory.allows(unit.item,"discard"):
+  review(Action.DISCARD)
+
+func review(next: Action) -> void:
+ action = next
+ confirm = false
+ if page == Page.SHOP:
+  shop_message = ""
+ else:
+  inventory_message = ""
+
+func apply_action() -> void:
+ match action:
+  Action.BUY:
+   var product: String = PRODUCTS[shop_index]
+   var paid := Inventory.price(product)*quantity
+   if session.buy_item(product,quantity):
+    shop_message = tr("Compra realizada · %d × %s · %d CR pagados\nSaldo %d CR · %d huecos libres") % [
+     quantity,tr(NAMES[product]),paid,session.balance,session.free_slots]
+    quantity = 1
+   else:
+    shop_message = shop_blocker()
+    if shop_message.is_empty():
+     shop_message = tr("La compra ya no está disponible.")
+  Action.DISCARD:
+   var unit := session.inventory.units()[inventory_index]
+   if session.inventory.remove(unit.id,"discard"):
+    inventory_message = tr("Has descartado %s y liberado un hueco.") % tr(NAMES[unit.item])
+  Action.EXPAND:
+   var paid := session.inventory.next_slot_price
+   if session.buy_slot():
+    inventory_message = tr("Has ganado un hueco por %d CR. Capacidad total %d.") % [paid,session.capacity]
+   else:
+    inventory_message = tr("Saldo insuficiente para ampliar la mochila.")
+
+func shop_blocker() -> String:
+ var reasons := PackedStringArray()
+ var missing_space := quantity-session.free_slots
+ if missing_space > 0:
+  reasons.append(tr("Libera %d huecos en la mochila.") % missing_space)
+ var missing_money := quantity*Inventory.price(PRODUCTS[shop_index])-session.balance
+ if missing_money > 0:
+  reasons.append(tr("Saldo insuficiente. Faltan %d CR.") % missing_money)
+ return "\n".join(reasons)
+
+func render() -> void:
+ rows.clear()
+ if page == Page.SHOP:
+  render_shop()
+ else:
+  render_inventory()
+ if rows.item_count > 0:
+  rows.select(shop_index if page == Page.SHOP else inventory_index)
+  rows.ensure_current_is_visible()
+ if action != Action.NONE:
+  match action:
+   Action.BUY: item_title.text = tr("Revisar la compra")
+   Action.DISCARD: item_title.text = tr("¿Descartar %s?") % item_title.text
+   Action.EXPAND:
+    item_title.text = tr("¿Ampliar la mochila?")
+    detail.text = tr("Un hueco permanente por %d CR.\nCapacidad tras la compra   %d") % [
+     session.inventory.next_slot_price,session.capacity+1]
+  detail.text += "\n\n" + (tr("Cancelar      › Confirmar") if confirm else tr("› Cancelar      Confirmar"))
+  keys.text = tr("Izq. / Der.  Elegir     Intro  Aceptar     Esc  Volver")
+
+func render_shop() -> void:
+ title.text = tr("Mercado Brisa")
+ summary.text = tr("%s   ·   Horario 08:00–20:00   ·   %d CR   ·   %d huecos libres") % [
+  session.time_label(),session.balance,session.free_slots]
+ if session.minutes >= 20*60:
+  summary.text += tr("\nPuedes seguir comprando hasta salir.")
+ for product in PRODUCTS:
+  rows.add_item("%s   ·   %d CR" % [tr(NAMES[product]),Inventory.price(product)])
+ var product: String = PRODUCTS[shop_index]
+ var price := Inventory.price(product)*quantity
+ var owned := 0
+ for unit in session.inventory.units():
+  if unit.item == product:
+   owned += 1
+ item_title.text = tr(NAMES[product])
+ detail.text = tr("Unidades   ‹  %d  ›\nEn la mochila   %d\n\nTotal   %d CR") % [quantity,owned,price]
+ var blocker := shop_blocker()
+ if blocker.is_empty():
+  detail.text += "\n" + tr("Saldo previsto   %d CR\nHuecos libres previstos   %d") % [
+   session.balance-price,session.free_slots-quantity]
+ else:
+  detail.text += "\n\n" + blocker
+ message.text = shop_message
+ keys.text = tr("Arriba / Abajo  Elegir     Izq. / Der.  Cantidad     I  Mochila     Esc  Salir")
+ if blocker.is_empty():
+  keys.text = tr("Arriba / Abajo  Elegir     Izq. / Der.  Cantidad     Intro  Revisar     I  Mochila     Esc  Salir")
+
+func render_inventory() -> void:
+ title.text = tr("Mochila")
+ var units := session.inventory.units()
+ inventory_index = clampi(inventory_index,0,maxi(0,units.size()-1))
+ summary.text = tr("%d de %d huecos ocupados   ·   %d CR   ·   %d XP") % [
+  units.size(),session.capacity,session.balance,session.xp]
+ for index in units.size():
+  var unit := units[index]
+  rows.add_item("%02d   %s%s" % [index+1,tr(NAMES[unit.item]),"   🔒" if unit.protected else ""])
+ message.text = inventory_message
+ keys.text = tr("Esc  Volver")
+ if units.size() > 1:
+  keys.text = tr("Arriba / Abajo  Elegir     ") + keys.text
+ item_title.text = tr("La mochila está vacía")
+ if not units.is_empty():
+  var unit := units[inventory_index]
+  item_title.text = tr(NAMES[unit.item])
+  if unit.protected:
+   detail.text = tr("Objeto prestado y protegido para un encargo.") if unit.loaned else tr("Objeto propio protegido para un encargo.")
+   if mission_detail:
+    item_title.text = tr("Primer reparto") if session.has_package else tr("Encargo activo")
+    if session.has_package:
+     detail.text += "\n" + tr("Entrega el paquete a la vecina de la plaza.")
+    keys.text = tr("Esc  Volver a la mochila")
+    return
+   keys.text += tr("     Intro  Consultar encargo")
+  else:
+   detail.text = tr("Alimentación")
+   if Inventory.allows(unit.item,"consume"):
+    keys.text += tr("     Intro  Beber") if unit.item in DRINKS else tr("     Intro  Comer")
+   if Inventory.allows(unit.item,"discard"):
+    keys.text += tr("     Supr  Descartar")
+ else:
+  detail.text = ""
+ detail.text += "\n\n" if not detail.text.is_empty() else ""
+ detail.text += tr("Próximo hueco   %d CR") % session.inventory.next_slot_price
+ if session.balance >= session.inventory.next_slot_price:
+  keys.text += tr("     Espacio  Ampliar")
+ else:
+  detail.text += "\n" + tr("Saldo insuficiente para ampliar.")

@@ -7,7 +7,7 @@ Rama activa `codex/d3-inventario-comercio` desde `3e54c7f`. F5 conserva la PoC.
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
-| D3 · Compras y caja | D3-T01 implementada por DEV con A/B superada. |
+| D3 · Compras y caja | D3-T01 implementada. D3-T02 implementada en local. |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d3-inventario-comercio` desde `3e54c7f`. F5 conserva la PoC.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** D3-T02 cuando se autorice. Comprobar el guardado nuevo en Chrome en D3-T03.
+**Próximo paso.** D3-T03 cuando se autorice. Comprobar el guardado nuevo en Chrome.
 
 ## D1-T01 · Base ejecutable
 
@@ -439,4 +439,14 @@ Cada punto v2 nuevo incluye las unidades y los dos contadores de ampliación. Lo
 - Las [pruebas](../../tests/mvp/inventory.gd) cubren duplicados, protección parcial, mochila llena, cobros, umbrales de XP, los tres resultados de misión, carga v2 anterior y recuperación con saldo, XP, hora y unidades del mismo punto. Se verifican el aislamiento de ranuras, la recuperación por tipo de punto y dos resultados consecutivos mientras el primero espera el bloqueo. Se repitió Validate tras corregir una lectura de preparación que contaminaba el registro de escrituras de la prueba.
 - Se omitieron gráficos nativos e interacción por tratarse de reglas y persistencia. El cambio es exclusivo del MVP. La exportación y comprobación en Chrome del guardado nuevo quedan para D3-T03.
 
-**Pendientes.** Pantallas, mostrador y MIS-002 jugable quedan fuera de T01. Continuar con D3-T02 cuando se autorice.
+**Continuación.** Las pantallas y el mostrador se incorporan en D3-T02. MIS-002 jugable queda pendiente.
+
+## D3-T02 · Inventario y mostrador
+
+Candidata local sobre `31a48fa` en `codex/d3-inventario-comercio`. **I** abre la [mochila](../../scripts/mvp/stock_panel.gd) durante la exploración. Arriba y abajo eligen una unidad. **Intro** consume o consulta el encargo de una unidad protegida. **Supr** solicita el descarte de una unidad libre y **Espacio** permite ampliar la mochila si hay saldo. Los huecos se compran de uno en uno. Tras entregar MIS-001, **E** ante el comerciante e **Intro** en «Comprar» abren los seis productos. Izquierda y derecha ajustan la cantidad. **Intro** abre la revisión en «Cancelar». Derecha e **Intro** confirman y muestran el recibo. **I** desde el catálogo abre la mochila y **Esc** vuelve al catálogo. En Chrome, estas pantallas liberan el puntero. Al salir a la exploración se solicita la captura y, si Chrome pide otro gesto, el HUD indica que se haga clic.
+
+- A/B · `Mvp.ps1 Export` PASS con importación, Rules, Storage, Route y paquete Web MVP sin hilos. [Resumen de Export](../../builds/mvp/qa/runs/20261227-220047-911-Export/summary.json). [Recorrido integrado](../../tests/mvp/runtime.gd) con Lu y el mostrador antes y después de MIS-001. Comprueba cámara, protección del paquete, cancelaciones, compra de dos unidades, saldo y capacidad insuficientes, consumo, descarte, ampliaciones de 30 y 45 CR con mochila inicialmente llena, repetición de teclas, vuelta al mercado y salida. Se repitió Export al ajustar el recorrido, incluir el panel y el script de inventario en el preset web y corregir la captura del ratón al abrir y cerrar las pantallas.
+- C · `Mvp.ps1 Run -Stock` PASS. Vistas a 1280 × 720 de la [unidad protegida](../../builds/mvp/qa/stock-protected.png), la [revisión de compra](../../builds/mvp/qa/stock-review.png), el [recibo](../../builds/mvp/qa/stock-receipt.png) y el [desplazamiento hasta el último hueco de la mochila llena](../../builds/mvp/qa/stock-units.png). [Resumen de Run](../../builds/mvp/qa/runs/20261227-220255-214-Run/summary.json). Se repitió para comprobar el desplazamiento y la candidata final. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility.
+- D · Con `Mvp.ps1 Serve`, `Mvp.ps1 Web -Suite Stock` PASS en Google Chrome visible 159.0.8154.113 a 1280 × 720 y Node 22.15.0. [Resumen de Chrome](../../builds/mvp/qa/runs/20261227-220059-198-Web/summary.json). Arranque con Nico, MIS-001, mochila protegida, regreso al mostrador, cancelación, foco del lienzo, compra sin duplicación, consumo, recibo al volver al catálogo, captura y liberación del puntero, y salida del mercado. Revisadas la [compra](../../builds/mvp/qa/web-stock-review.png) y la [mochila](../../builds/mvp/qa/web-stock-units.png). SHA-256 del PCK en Export y Chrome `ECCF7BABAE71592F5FFBC8EE4BE88B576B0F59FAEA819151E40E039CBB853DD2`. Se repitió tras incluir el script de inventario y corregir el manejo del puntero en las pantallas. Playwright cubrió la interacción y se omitió E.
+
+**Pendientes.** MIS-002 jugable. La verificación web del guardado nuevo se reserva para D3-T03. El acceso desde el teléfono corresponde a la entrega que incorpora el teléfono. Se omite la PoC por tratarse de cambios del MVP.
