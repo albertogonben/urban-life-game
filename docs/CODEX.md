@@ -33,6 +33,7 @@ $ulg-dev · [ID y título]
 Autorizo únicamente [cambio delimitado] en [rama específica].
 Base y dependencias [referencias, estado previo, apartados del GDD].
 Queda fuera [exclusiones]. Verifica [criterios observables y regresiones].
+Elige niveles A–E por riesgo, reutiliza evidencias y justifica repeticiones.
 Valida la PoC según AGENTS.md solo si el cambio puede afectarla
 y siempre al cierre de D6 sobre la candidata final.
 Si se cumplen los criterios y pasan las pruebas aplicables, autorizo
@@ -52,7 +53,7 @@ Evalúa [entrega o corrección] en [rama, base y cambios locales incluidos].
 Define lo esperado según [criterios y apartados del GDD].
 Antes de probar, revisa el seguimiento y reutiliza las evidencias válidas de DEV.
 Prioriza [integración, escenarios omitidos y riesgos de regresión].
-En D1–D6 verifica el arranque y el recorrido crítico en Google Chrome.
+En D1–D6 verifica con Playwright el arranque y el recorrido crítico en Google Chrome.
 Exige pruebas de la PoC solo por riesgo concreto o al cierre de D6.
 Reutiliza las de DEV si cubren la candidata, también en ese cierre.
 Justifica las repeticiones según $ulg-qa. Tras una corrección limita
@@ -76,6 +77,31 @@ Si se cumplen los criterios y pasan las pruebas aplicables, autorizo
 un commit local exclusivo de esta tarea. Sin push, PR, fusión ni publicación.
 Resume resultado, pruebas y commit.
 ```
+
+## Selección de pruebas del MVP
+
+Elige por dependencias y riesgo. Los niveles se combinan según el caso. Antes de ejecutar, contrasta versión, cambios posteriores, entorno y criterios con el seguimiento. Prohibido repetir sin indicar qué evidencia falta, qué cambió, qué regresión se teme o qué recorrido verifica QA de forma independiente.
+
+Desde la raíz en Windows PowerShell 5.1 con `GODOT_PATH` configurado, usa `.\tools\Mvp.ps1` seguido de los argumentos de la tabla.
+
+| Nivel | Cuándo y cómo |
+|---|---|
+| A · Lógica y física headless | `Validate -Scope Rules` comprueba MIS-001. `Validate -Scope Storage` cubre punto anterior, ranuras, recuperación y migración en memoria. Ambos evitan la importación 3D. `Validate -Scope Route` importa y comprueba física y recorrido con Lu, o añade `-Nico` o `-Diego`. |
+| B · Integración | Para mundo, cámara, puertas, interacción y sesión usa Route. Si cambian reglas y guardado junto a la escena, hay dependencias transversales o dudas, usa `Validate` completo. Con varios modelos cubre los casos comunes una vez y añade solo Route por modelo afectado. |
+| C · Gráficos nativos | Ante cambios visuales usa `Run` y revisa las vistas afectadas. Para el ensayo de movimiento y capturas usa por ejemplo `Run -Diego -QuitAfter 1050`. Mantén las comparaciones artísticas exigidas. |
+| D · Web | Playwright con Google Chrome visible por riesgo web o entrega integrada. QA en conversación independiente ejecuta arranque y recorrido crítico en D1–D6 y cubre los criterios adicionales de la entrega. |
+| E · Interacción de Codex | Solo si la automatización no resuelve una necesidad concreta. Identifica el límite y restringe la intervención en Chrome al caso pendiente. |
+
+### Web y evidencias
+
+Reutiliza la salida compatible. Para reconstruir usa `Export` directamente. Incluye importación, Validate completo, paquete y avisos. `Export -StorageProbe` genera una variante instrumental separada para ranuras y migración. Cada variante valida su propia copia. Evita encadenar Validate con Export sin motivo. Conserva los comandos directos de Node si procede.
+
+- Con Node, Playwright (`PLAYWRIGHT_MODULE` si procede) y el origen estable `http://127.0.0.1:8070/`, ejecuta una suite cada vez. Para `Web -Suite Journey` inicia antes `Serve` en otra consola con la exportación correspondiente. Comprueba el recorrido, captura y liberación del ratón y foco. `Web -Suite Nico` o `Diego` también necesitan Serve y FFmpeg para la evidencia visual.
+- Con puerto libre, `Web -Suite Persistence` comprueba cierre y reapertura real, `Faults` fallos web y `Performance` mediciones de D1 y D6. Con la variante instrumental usa `Saves` para recuperación y concurrencia entre pestañas y `Migration` para migración. Estas suites gestionan su servidor. Conserva los reinicios y pestañas que exige cada caso.
+- Para las ranuras usa `Run -Games` en Godot y `Web -Suite Games` sobre la exportación ordinaria con puerto libre. Añade `-Captures` a la prueba web para revisar las fichas. Para comprobar el paso de la edición al control del jugador ejecuta por separado `node tests/mvp/games.cjs --focus` con el mismo PCK y el puerto libre.
+- Ningún nivel sustituye criterios obligatorios. Verifica exportación, persistencia real, concurrencia, puntero, foco y recorrido en la candidata correspondiente. No abras Chrome solo para repetir reglas en memoria. Los cambios visuales web requieren también revisión web.
+- Lee primero la línea final y `builds/mvp/qa/runs/<ejecución>/summary.json`. Contrasta el hash del PCK con la exportación, confirma servidor y versión, y precisa en seguimiento los cambios locales o la base de copias sin Git. Distingue selección, ejecución y omisiones. Un fallo obliga a revisar el paso interrumpido. Consulta solo el fragmento relevante del log local. Para automatización externa usa `powershell.exe -NoProfile -File .\tools\Mvp.ps1 ...` y comprueba el código de salida.
+- Journey, Persistence y Faults omiten capturas rutinarias. Añade `-Captures` cuando aporten evidencia. Se mantienen las de diagnóstico de persistencia y los ensayos visuales específicos. Inspecciona solo vistas clave o anomalías. Los logs por ejecución se conservan aparte de las rutas históricas. Aísla las salidas si necesitas proteger capturas, vídeos o builds previos.
 
 ## Seguimiento y consumo
 

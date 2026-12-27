@@ -39,7 +39,7 @@ async function run(label, test, probe) {
    };
   },prefix);
   await page.bringToFront();
-  await page.goto(url+'?qa=1');
+  await page.goto(url+'?qa=1&legacy=1');
   await ready();
   await test({page,market,collect,deliver,move,face,door,press,wait,state});
   assert.deepEqual(errors,[]);
@@ -64,7 +64,7 @@ const state = () => page.evaluate(() => window.mvpQA);
 const wait = (fn,arg) => page.waitForFunction(fn,arg,{timeout:30000,polling:70});
 const ready = () => wait(() => !!window.mvpQA);
 const press = key => page.keyboard.press(key);
-const capture = name => page.screenshot({path:out+'save-'+name+'.png'});
+const capture = name => (name === 'failure' || !process.argv.includes('--compact')) && page.screenshot({path:out+'save-'+name+'.png'});
 const writes = () => page.evaluate(() => window.writes);
 const read = () => page.evaluate(key => ['primary','backup','candidate'].map(k => localStorage.getItem(key+k)),prefix);
 const reload = async () => { await page.reload(); await ready(); };

@@ -1,6 +1,7 @@
 extends SceneTree
 
-const Brisa = preload("res://scripts/mvp/brisa.gd")
+# Load the world only for the route. Logic and storage need no imported meshes.
+var Brisa
 const Session = preload("res://scripts/mvp/session/session.gd")
 const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
 const Checkpoint = preload("res://scripts/mvp/storage/checkpoint.gd")
@@ -9,6 +10,9 @@ class Storage:
  var data := {"primary":null,"backup":null,"candidate":null}
  var writes := []
  var fail := ""
+
+ func exclusive(action: Callable, _unavailable: int) -> int:
+  return action.call()
 
  func read() -> Dictionary:
   return {} if fail == "read" else data.duplicate()
@@ -248,7 +252,7 @@ func competition(main) -> void:
  var origin: Vector3 = main.player.position+Vector3.UP*1.48
  var mesh := MeshInstance3D.new()
  main.add_child(mesh)
- var rival := Brisa.Target.new(&"rival",mesh,origin+Vector3(.38,0,-.8))
+ var rival = Brisa.Target.new(&"rival",mesh,origin+Vector3(.38,0,-.8))
  main.world.targets.append(rival)
  main.update_prompt()
  var merchant = main.selected
@@ -288,8 +292,30 @@ func check(ok: bool, message: String) -> void:
   quit(1)
 
 func run() -> void:
- rules()
- persistence()
+ var args := OS.get_cmdline_user_args()
+ var scope := "all"
+ for arg in args:
+  if arg.begins_with("--scope="):
+   scope = arg.trim_prefix("--scope=")
+ if scope not in ["all","rules","storage","route"]:
+  push_error("Unknown test scope")
+  quit(1)
+  return
+ if scope in ["all","rules"]:
+  print("BEGIN Rules")
+  rules()
+ if scope in ["all","storage"]:
+  print("BEGIN Storage")
+  persistence()
+  await preload("res://tests/mvp/slots.gd").run(check,Storage)
+  await preload("res://tests/mvp/saves.gd").run(check)
+  await preload("res://tests/mvp/migration.gd").run(check)
+ if scope in ["rules","storage"]:
+  print("MVP OK ",scope)
+  quit()
+  return
+ print("BEGIN Route")
+ Brisa = load("res://scripts/mvp/brisa.gd")
  var main = load("res://scenes/mvp/main.tscn").instantiate()
  var store := Storage.new()
  main.autosave = Autosave.new(store)
@@ -300,7 +326,11 @@ func run() -> void:
  var session = main.session
  var player = main.player
  check(get_nodes_in_group("player").size() == 1 and not session.controlled, "startup")
- check(player.visual.character_id == &"lu_arantes" and player.visual.skeleton != null, "Lu")
+ var model := &"nico" if "--nico" in OS.get_cmdline_user_args() else &"lu_arantes"
+ if "--diego" in OS.get_cmdline_user_args():
+  model = &"diego"
+ check(player.visual.character_id == model and player.visual.skeleton != null, "protagonist")
+ print("model=",model)
  main.set_process(false) # No pointer lock on the headless display.
  main.set_control(true)
  check(main.destination().id == &"leave_home","start marker")

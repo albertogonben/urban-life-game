@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const GameAutosave = preload("res://scripts/mvp/storage/game_autosave.gd")
+
 var qa := false
 var timer := 0.0
 var panel := Label.new()
@@ -96,6 +98,22 @@ func _process(delta: float) -> void:
  if qa:
   var main = get_parent()
   var p = main.player
+  var camera := get_viewport().get_camera_3d()
+  if main.selector:
+   var ui = main.selector
+   var state := {"step":ui.Step.keys()[ui.step],"name":ui.field.text,
+    "model":ui.Cast.IDS[ui.index],"active":main.session.controlled,
+    "turn":ui.model.rotation.y if ui.model else 0,"moving":p.is_physics_processing(),
+    "warning":ui.warning.text,"error":ui.error.text,"focus":OS.get_keycode_string(ui.focus),
+    "checkpoint":ui.checkpoint.text,"camera":str(camera.name),"view":str(camera.global_transform)}
+   if ui.games.visible:
+    var games = ui.games
+    state.merge({"slot":games.number,"mode":games.Mode.keys()[games.mode],
+     "heading":games.heading.text,"info":games.info.text,"choice":games.tabs.text,
+     "title":games.cards[games.number].title.text,"edit":games.editor.text,
+     "person":games.cards[games.number].person.text,"message":games.notice.text})
+   JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(state))
+   return
   var hud = main.hud
   var session = main.session
   var destination = main.destination()
@@ -109,11 +127,19 @@ func _process(delta: float) -> void:
    "restricted":main.world.west_limit.collision_layer != 0 or main.world.east_limit.collision_layer != 0,
    "balance":session.balance,"xp":session.xp,"free":session.free_slots,"parcel":session.has_package,
    "completed":session.completed,"shopping":session.shopping_unlocked,"next":session.mis002_unlocked,
-   "view":str(p.rig.camera.global_transform),"facing":p.visual.rotation.y,
+   "camera":str(camera.name),"view":str(camera.global_transform),"facing":p.visual.rotation.y,
+   "model":p.visual.character_id,"name":p.visual.display_name,"motion":p.visual.current_state,"pitch":p.rig.pitch,
    "visible":p.visual.visible,"arm":p.rig.camera.global_position.distance_to(p.rig.global_position),
    "time":main.session.time_label(),"active":main.session.controlled,"x":p.position.x,"z":p.position.z,
    "inside":main.inside,"prompt":main.get_node("HUD/Prompt").text if main.selected else "",
    "target":main.selected.id if main.selected else "",
    "door":main.selected != null and not main.selected.body,"switching":main.switching,
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
+  if main.autosave is GameAutosave:
+   stats.pause = main.pause_menu.Page.keys()[main.pause_menu.page] if main.pause_menu else ""
+   if main.pause_menu:
+    stats.choice = main.pause_menu.choice
+    stats.message = main.pause_menu.message.text
+   stats.played = main.autosave.saves.played
+   stats.game = main.autosave.saves._base.get("game","")
   JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(stats))

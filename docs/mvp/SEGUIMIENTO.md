@@ -1,12 +1,12 @@
 # Seguimiento del MVP
 
-Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
+Rama activa `codex/d2-partidas-protagonistas` desde `8563e28`. F5 conserva la PoC.
 
 | Entrega | Estado |
 |---|---|
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
-| D1 · Primer reparto | Candidata integrada para QA independiente |
-| D2 · Partidas y protagonistas | Sin iniciar |
+| D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
+| D2 · Partidas y protagonistas | T01 a T09 implementadas por DEV. Pendiente QA independiente. |
 | D3 · Compras y caja | Sin iniciar |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d1-primer-reparto` desde `9aba247`. F5 conserva la PoC.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Revisión QA independiente de la candidata D1 en otra conversación. D2 sin iniciar.
+**Próximo paso.** QA independiente de D2 en otra conversación.
 
 ## D1-T01 · Base ejecutable
 
@@ -179,6 +179,252 @@ Intel Core i5-13600K, 31,75 GiB de RAM disponibles para el sistema, GTX 1650 med
 
 Sin incidencias de foco, captura o interrupción. Los metros acumulados se mantuvieron constantes en las cuatro transiciones. Ningún intervalo superó 33,33 ms. Muestra estable en este equipo, en torno al objetivo de 60 FPS y por encima de la referencia de 30. Sin optimizaciones justificadas. Quedan fuera la noche y la carga de NPC de D6.
 
-### Revisión pendiente
+### Cierre de D1
 
-QA independiente debe repetir el recorrido desde un perfil limpio, contrastar orientación, legibilidad y cámara en interiores, revisar foco y teclas mantenidas, verificar la recuperación de ambos estados tras cerrar Chrome y las incidencias de guardado, y repetir la medición sin capturas. Los comandos reutilizan nombres en `builds/mvp/qa/`. Permanecen las limitaciones de T02–T05 y la dependencia de D2 indicada arriba. Aceptación del propietario reservada para D6.
+QA independiente emitió **APTO** sobre `af2589d`. El árbol integrado por la [PR #4](https://github.com/albertogonben/urban-life-game/pull/4) coincide con la candidata. **Menor aplazada a D6.** Al entrar en el mercado, el marcador del comerciante tapa parcialmente el rótulo interior. Ajustar su posición vertical. El recorrido sigue siendo practicable.
+
+## D2-T01 · Formato v2 y tres ranuras · 24 de diciembre de 2026
+
+Versión probada por DEV en `codex/d2-partidas-protagonistas`, cambios locales de T01 sobre `8563e28`. Se verificaron la base, `main`, `origin/main` y GitHub antes de editar. El arranque sigue usando el autoguardado v1 de D1. Sin migración, cambios de interfaz ni incorporación de personajes.
+
+- [Formato JSON v2](../../scripts/mvp/storage/slot_v2.gd). Ranuras 1–3, ID propio de partida, modelo, nombre de hasta 18 caracteres y título inicialmente igual al nombre. Límites técnicos de 64 caracteres para el título y 4096 bytes por documento. El modelo identifica la futura miniatura. Solo se admite la referencia existente `lu_arantes`.
+- Cada punto `manual` o `auto` conserva su ID, partida, tipo, fecha Unix, segundos jugados, distrito, vivienda, fecha y minutos del juego, saldo, XP, capacidad y misiones resueltas. Se validan los dos estados coherentes de D1. Un borrador sin puntos y una sesión con paquete no se guardan.
+- [Almacenamiento](../../scripts/mvp/storage/slots.gd). Un documento por ranura en `localStorage`, con claves `ulg.mvp.slot-N.primary` o `ulg.mvp.qa.slot-N.primary`. La escritura comprueba el contenido anterior y solo actualiza el título o un punto cada vez. Protege registros ilegibles, versiones desconocidas y auxiliares huérfanos. Las claves de D1 permanecen separadas. Se mantiene la premisa de una pestaña por partida.
+
+### Verificación DEV
+
+Desde la raíz, Windows PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, con la plantilla web sin hilos. En el entorno restringido se usó una copia portátil del mismo ejecutable con perfil y temporales de prueba para evitar escribir en el perfil personal.
+
+~~~powershell
+$env:GODOT_PATH = 'D:\Desarrollo\Godot\4.8\Godot_v4.8-stable_win64_console.exe'
+.\tools\Mvp.ps1 Export
+~~~
+
+- **Correcto.** Importación, [pruebas v2](../../tests/mvp/slots.gd) con almacenamiento simulado, [reglas y física](../../tests/mvp/runtime.gd) a 60 pasos/s y exportación Web MVP con los dos scripts nuevos. Ver `builds/mvp/qa/d2-t01-run.log`. Se probaron tres ranuras exactas, mismo modelo y nombre con IDs distintos, ida y vuelta con tildes, aislamiento de puntos, cambio de título, escrituras obsoletas, tipos, referencias, límites y v3 en principal, copia y candidato. MIS-001 y autoguardado v1 correctos, recorrido andando y corriendo, sin repetir la recompensa.
+- **Adaptador.** Dos procesos Node 22.15.0 con `--experimental-webstorage` y el mismo archivo temporal ejecutaron los fragmentos JavaScript de `browser.gd` con JSON generado por Godot. Escritura y reapertura correctas, incluidos Unicode, ambos puntos, rechazo de una escritura obsoleta y conservación de claves de prueba de D1 y personales. Ver `builds/mvp/qa/d2-t01-storage.log`.
+- **Pendiente en Chrome.** Chrome 159.0.8154.113 terminó con código `-2147483645` incluso en `about:blank` con perfil desechable. Falta comprobar v2 en el navegador al conectar el guardado. Se reutilizan las evidencias de D1-T05 y T06 para el recorrido web, persistencia v1 y rendimiento. Sin cambios visuales o de física. Se omite la PoC porque solo cambia el preajuste Web MVP y código exclusivo del MVP.
+
+**Cierre local.** Diff revisado sin cambios ajenos. El entorno denegó la creación de `.git/index.lock` durante `git add`. Los cambios quedaron en el árbol de trabajo para su commit local.
+
+**Dependencia de D2-T02.** Usar el formato y la comparación con el valor anterior para integrar guardado manual y automático, conservar la copia válida anterior de cada punto por separado, verificar la promoción y probar interrupciones, recuperación y reapertura en Chrome. T01 no activa esas operaciones de juego.
+
+## D2-T02 · Guardado y recuperación v2 · 24 de diciembre de 2026
+
+Versión probada por DEV en `codex/d2-partidas-protagonistas`, cambios locales de T02 sobre `da8e03c` (T01 consolidada, árbol limpio al comenzar).
+
+- [Servicio](../../scripts/mvp/storage/saves.gd). Una instancia por partida. `await start(borrador)` crea el automático inicial. `await save(tipo, segundos, confirmado)` bloquea ambos tipos con paquete y pide confirmación al reemplazar el manual. Para el resultado, invocar una vez tras resolver la misión. `await retry()` reutiliza las instantáneas pendientes en orden, sin volver a ejecutar efectos. Solo `VALID` confirma la escritura. `session_only` indica el aviso persistente.
+- `query(ranura, tipo)` consulta sin cambiar la sesión. `load_point(ranura, tipo)` restaura en memoria el estado elegido sin encargo y conserva la vivienda en el punto. Omitir tipo selecciona el más reciente y omitir ambos busca en las tres ranuras. `usec` opcional ordena escrituras del mismo segundo y permite leer los puntos de T01. En empate exacto se prefiere automático y después menor número de ranura.
+- [Persistencia](../../scripts/mvp/storage/slots.gd). Web Locks por prefijo y ranura. Si no se obtiene el bloqueo se conserva la sesión. Se compara el principal con la base cargada, se escribe, relee y valida el candidato, se conserva en `backup` el punto anterior de ese tipo y se promueve y verifica `primary`. La primera copia se crea tras la promoción. Nunca se carga un candidato. Una ranura dañada permite consultar el punto sano (`READ_ONLY`) o recuperar su copia (`RECOVERED`) sin reparar ni sobrescribir datos. El principal de versión posterior queda bloqueado.
+
+### Verificación DEV
+
+Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d` portátil con perfil temporal, Web MVP sin hilos, Node 22.15.0 y Playwright. Desde la raíz con el puerto 8070 libre y `GODOT_PATH` configurado como en T01. Si hace falta, indicar en `PLAYWRIGHT_MODULE` la instalación local descrita en D1-T01.
+
+~~~powershell
+.\tools\Mvp.ps1 Export -StorageProbe
+node tests/mvp/saves.cjs
+.\tools\Mvp.ps1 Export
+~~~
+
+- **Godot headless.** [Pruebas v2](../../tests/mvp/saves.gd) correctas con ocho cortes en creación y doce en actualización, incluidas las cuatro confirmaciones perdidas tras modificar datos. Verificados candidato truncado, recuperación independiente y completa, datos desconocidos y v3, reintento idéntico, compatibilidad T01 y desempate. Validación común con reglas, autoguardado v1, T01 y recorrido físico a 60 pasos/s. Exportación ordinaria con servicio v2 y sin instrumentación de almacenamiento. Registros locales en `builds/mvp/qa/d2-t02-probe.log` y `d2-t02-export.log`.
+- **[Google Chrome visible](../../tests/mvp/saves.cjs) 159.0.8154.113 a 1280 × 720.** La opción de prueba instrumenta solo la copia temporal y exporta a `builds/mvp/qa/storage-web`. El script sirve esa web en `127.0.0.1:8070/?qa=1` con perfil nuevo. Tras cierre completo y reapertura se recuperaron tres veces el manual previo y el automático posterior a MIS-001, con 0/0 y 20/10 urbanitos/XP respectivamente, sin repetir pagos. Correctas las tres ranuras, la selección global, la confirmación manual, el bloqueo con paquete, la separación de claves personales, el bloqueo entre pestañas y el rechazo de la base obsoleta. Lectura denegada y cuota agotada simuladas, v3 en las tres claves, daño parcial y total con y sin copia, progreso en memoria y reintento verificado. Ver `builds/mvp/qa/d2-t02-chrome.log`. Cerrada la comprobación web pendiente de T01.
+- **Límites.** Se reutilizan las evidencias del recorrido web, persistencia v1 y rendimiento de D1 y las de formato de T01. Sin cambios de control, arte, física ni dependencias de la PoC. No se repitió la PoC. El arranque ordinario continúa en v1. Quedan fuera la migración de Lu, la conexión a las interfaces y el posicionamiento desde ellas. QA independiente al cierre de D2.
+
+**Cierre local.** Diff revisado, 15 archivos propios. El entorno denegó la creación de `.git/index.lock` durante `git add`. Cambios locales sin preparar para commit.
+
+## D2-T03 · Recuperación voluntaria del progreso de Lu · 24 de diciembre de 2026
+
+Versión probada por DEV en `codex/d2-partidas-protagonistas`, cambios locales de T03 sobre `f3d0b79`. T01 (`da8e03c`) y T02 consolidadas, árbol limpio al comenzar. Decisión D2-01, opción C.
+
+- [Migración](../../scripts/mvp/storage/migration.gd). Crear `Migration.new(qa)` y llamar a `inspect()` antes de iniciar el autoguardado v1. Solo lee las claves de D1 del mismo perfil y origen. Devuelve el punto validado y las ranuras libres con `CONFIRM` o `RECOVERED` si usó la copia. Nunca carga un candidato. Una versión posterior bloquea la conversión. `FULL` indica que no hay destino libre. `cancel()` descarta la oferta sin escribir.
+- Tras elegir y confirmar, llamar a `await confirm(ranura, modelo, nombre)`. Solo `nico` o `diego`, nombre de 1 a 18 caracteres. Los v2 provisionales con Lu siguen siendo legibles. El título inicial es el nombre confirmado. Se generan IDs de partida y punto, automático en Brisa y estudio, manual vacío, 0 segundos jugados y 0 microsegundos. Se conserva el instante Unix de D1, la fecha y hora del barrio, el saldo, la XP, la capacidad y las misiones. Restaurar Inicio o MIS-001 completada con `Saves.load_point(ranura,"auto")` reconstruye la guía o los desbloqueos sin ejecutar la entrega.
+- Una recuperación por perfil, origen y espacio de datos. Web Lock de migración y bloqueo de ranura de T02. `ulg.mvp.migration-d1.candidate` conserva la operación confirmada durante un corte. Ante `PENDING`, ofrecer reintentar con la misma ranura, modelo y nombre de `pending`. Cerrar la oferta mantiene la operación pendiente. Solo tras verificar la escritura y la copia se registra el ID en `migration-d1.primary`. `VALID` confirma el éxito y `MIGRATED` impide otra conversión. Las pruebas usan el prefijo `ulg.mvp.qa.`. El servicio nunca escribe en D1.
+
+### Verificación DEV
+
+Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d` portátil, perfil temporal, Node 22.15.0 y Playwright. Desde la raíz, configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Puerto 8070 libre, órdenes en serie.
+
+~~~powershell
+.\tools\Mvp.ps1 Export -StorageProbe
+node tests/mvp/saves.cjs --migration
+node tests/mvp/saves.cjs
+.\tools\Mvp.ps1 Export
+~~~
+
+- **Godot headless.** [Pruebas sintéticas](../../tests/mvp/migration.gd) superadas para los dos estados con ambos modelos, nombres, cancelación, cambio del origen, copia, corrupción, versión posterior, almacenamiento inaccesible, auxiliares huérfanos y tres ranuras ocupadas. 23 cortes simulados con reintento tras reapertura, incluidas confirmaciones perdidas. Misma partida, original intacto y sin pagos repetidos. Validate y ambas exportaciones correctas, reglas de D1, T01–T02 y recorrido físico a 60 pasos/s. Paquete ordinario con migración y sin sonda.
+- **[Google Chrome visible](../../tests/mvp/migration.cjs) 159.0.8154.113 a 1280 × 720.** Cinco aperturas del perfil aislado con datos sintéticos. Diego desde copia válida con principal dañado, segunda pestaña obsoleta, cortes antes de promover y antes de registrar el éxito, reintentos tras cierres completos y tres cargas con 20 urbanitos, 10 XP, 10 huecos y ambos desbloqueos. Nico desde Inicio y un único cobro al entregar. Regresión de [T02](../../tests/mvp/saves.cjs) en otro perfil por el cambio del bloqueo asíncrono. Correctos los dos puntos, concurrencia, errores de almacenamiento y recuperación.
+- **Evidencias locales** en `builds/mvp/qa/`, registros `d2-t03-probe.log`, `d2-t03-chrome.log`, `d2-t03-saves.log` y `d2-t03-export.log`. Se reutilizan las evidencias del recorrido web de D1-T05 y T06, gráficos y rendimiento. Sin riesgo para la PoC, solo cambia el preajuste Web MVP y código exclusivo del MVP.
+
+**Pendiente de integración.** El arranque ordinario sigue en v1. En T06–T07 conectar la oferta, el selector, la confirmación, los avisos y la carga en el estudio. Sin interfaz definitiva ni modelos nuevos en T03.
+
+**Cierre local.** Diff revisado, 15 archivos propios. El entorno de DEV denegó crear `.git/index.lock` durante `git add`. Cambios sin preparar para commit. Script local de verificación y commit en `builds/mvp/qa/commit-d2-t03.ps1`, fuera de Git.
+
+## D2-T04 · Nico · 24 de diciembre de 2026
+
+DEV en `codex/d2-partidas-protagonistas`, cambios de T04 sobre `a8ab915` (T03 consolidada). Árbol limpio al inicio. GDD-021, 130, 149 y 07E.1–3. [Editable, GLB, atlas, licencias y huellas](../ASSET_LICENSES.md#d2-t04--nico--24122026).
+
+- [Escena reutilizable](../../scenes/mvp/nico.tscn) con identificador v2 `nico`. Al instanciarla, el adaptador de D1 reproduce el reposo. En el MVP de prueba sustituye solo `Player/Visual` antes de inicializar el jugador. El arranque ordinario y el guardado provisional v1 conservan a Lu. La vista web de Nico usa el espacio de prueba `qa=1`.
+- Chico de 21 años, complexión estándar, piel morena media, rostro ovalado, afeitado y estático. Pelo negro corto con rizos, sudadera verde azulada con capucha bajada, vaquero negro y zapatillas blancas. Sin accesorios. GLB 2.0, 4.280 triángulos frente a 1.726 en Lu, una superficie, un material, atlas de 256 × 512 y 19 articulaciones. Altura en reposo de 1,703–1,705 m frente a 1,688 m en Lu. Giro de 180° hacia −Z. Reposo de 4 s con desplazamiento lateral de pelvis de −40 a +40 mm. Zancadas de 1,56 y 2,42 m por ciclo.
+
+### Reproducción y evidencias DEV
+
+Windows PowerShell 5.1, Blender 4.5.9 LTS, Godot 4.8 estable `6b1d9928d` portátil con perfil aislado y plantilla web sin hilos. Desde la raíz, configurar `GODOT_PATH` como en D1-T01. Para jugar en nativo, usar `.\tools\Mvp.ps1 Run -Nico`. Para repetir las comprobaciones, ejecutar en serie.
+
+```powershell
+.\tools\Mvp.ps1 Validate -Nico
+.\tools\Mvp.ps1 Run -Nico -QuitAfter 1050
+.\tools\Mvp.ps1 Export
+.\tools\Mvp.ps1 Serve
+```
+
+En otra consola, `node tests/mvp/nico.cjs` con Playwright y su FFmpeg instalados, Chrome en primer plano y puerto 8070. [Vista local de prueba](http://127.0.0.1:8070/?qa=1&model=nico). Evidencias locales bajo `builds/mvp/qa/`, excluidas de Git.
+
+- **Física headless.** [Recorrido](../../tests/mvp/runtime.gd) a 60 pasos/s con Nico y, durante Export, con Lu. MIS-001, estudio, acera, mercado, plaza, giros, ambas puertas en los dos sentidos andando y corriendo, colisiones y regreso. Pruebas de guardado y migración superadas. Ver `nico-runtime.log` y `runtime.log`. Web MVP incluye escena, malla, atlas, créditos de Nico y avisos previos. Ver `export.log`.
+- **Godot nativo.** Compatibility, OpenGL 3.3, GTX 1650, controlador 555.99, 1280 × 720, reloj fijo de 60 Hz. [Ensayo](../../tests/mvp/nico.gd) basado en D1-T03, 48 fases por clip y desplazamiento real mediante el controlador. Se corrigieron hundimientos de hasta 49 mm y un pico de arrastre de 17,91 mm al despegar en carrera. Medida final en recta sobre suelo plano, siguiendo el mismo vértice inferior entre dos fotogramas consecutivos dentro de 6 mm del apoyo y reevaluando el contacto al rodar la suela. Umbral interno de prueba de 12 mm por paso de simulación. Ver `nico.log`, `nico-idle-*.png`, `nico-walk-*.png`, `nico-run-*.png` y `nico-turn-*.png`.
+
+| Estado | Distancia y tiempo | Altura mínima de la malla sobre el suelo | Pico de deslizamiento por fotograma |
+|---|---|---|---|
+| Reposo | 0 m en 4 s | 0 mm | 0,32 mm |
+| Marcha | 3,20 m en 2 s | −2 a +3 mm | 6,15 mm |
+| Carrera | 6,75 m en 1,5 s | −1 a +97 mm con vuelo | 7,46 mm |
+
+- **Google Chrome visible** 159.0.8154.113 a 1280 × 720, Node 22.15.0 y Playwright, contexto nuevo. [Teclado y ratón](../../tests/mvp/nico.cjs) desde el estudio, salida, marcha, carrera, parada, giro de cámara, zoom, entrada al mercado, mostrador y vuelta al exterior. Un jugador con `nico`, sin errores de consola. Ver `nico-chrome.log` y `nico-chrome.webm` de 55,16 s, con reproducción comprobada en Chrome.
+- **Inspección visual.** Comparar `nico-{front,profile,back,game}.png` y `nico-chrome-{front,profile,back,game}.png`. Vistas a 2 m y cámara habitual a 3,2 m sobre la misma acera. Cuerpo entero y calzado visibles. Se distinguen rostro y rizos de frente, volumen de la capucha de perfil y color y pliegues de espalda al jugar. Se corrigieron la unión de los hombros y una línea de color en la cintura. Ver también las capturas `studio` y `market` de ambas ejecuciones. Persiste la incidencia menor conocida de D1 del marcador sobre el rótulo, aplazada a D6.
+- **Límites.** Giro y transiciones revisados visualmente. Las cifras de apoyo en recta no cubren cambios bruscos de dirección, mezclas ni bordillos. Sin medición de rendimiento. Sin cambios en controlador, cápsula, cámara, escenario, GLB de Lu ni preset de la PoC. No se repitió la PoC. Pendientes el segundo protagonista y el selector en sus tareas, QA independiente al cierre de D2 y aceptación en D6.
+
+**Cierre local.** 17 archivos revisados. El entorno de DEV denegó crear `.git/index.lock` durante `git add`. Sin cambios preparados ni commit. Verificador y commit local en `builds/mvp/qa/commit-d2-t04.ps1`, fuera de Git.
+
+## D2-T05 · Diego · 24 de diciembre de 2026
+
+DEV en `codex/d2-partidas-protagonistas`, cambios locales sobre T04 `06fcfc9`. Inicio limpio. GDD-021, 130, 149 y 07E.1–3. [Editable, GLB y licencias](../ASSET_LICENSES.md#d2-t05--diego--24122026). [Escena](../../scenes/mvp/diego.tscn) con identificador v2 `diego`. Solo se sustituye la presentación en la vista de prueba. Se mantienen controlador, cápsula, cámara, interacción y arranque provisional con Lu.
+
+- Blender 4.5.9 LTS, GLB 2.0, 3.140 triángulos, un material, 19 articulaciones y altura en reposo de 1,698 m. Diego, 30 años, complexión estándar, piel clara cálida, rostro angular estático, barba corta y pelo castaño oscuro con raya lateral. Sobrecamisa terracota, camiseta cruda, chino beige y zapatillas marrones. Sin accesorios. En 4 s de `relax` la cabeza recorre un arco de 23,94° y el hombro izquierdo varía 15,27 mm en altura. Pelvis centrada.
+- Windows PowerShell 5.1 y Godot 4.8 estable `6b1d9928d` portátil, perfil y temporales aislados. Configurar `GODOT_PATH` como en T04. Ejecutar `.\tools\Mvp.ps1 Validate -Diego`, `.\tools\Mvp.ps1 Run -Diego -QuitAfter 1050`, `.\tools\Mvp.ps1 Export` y `.\tools\Mvp.ps1 Serve`. Con el servidor activo, `node tests/mvp/nico.cjs diego` en otra consola con Playwright y FFmpeg. Vista manual nativa con `.\tools\Mvp.ps1 Run -Diego` y [web de prueba](http://127.0.0.1:8070/?qa=1&model=diego).
+- [Física sin gráficos](../../tests/mvp/runtime.gd) a 60 pasos/s. Superados MIS-001, colisiones, puertas de estudio y mercado, ida y vuelta andando y corriendo, guardado y migración. Export comprobó el arranque con Lu y el paquete web con ambos protagonistas y avisos. Se repitió Validate con Nico por el cambio en la selección del modelo de prueba.
+- [Godot nativo](../../tests/mvp/nico.gd), Compatibility, GTX 1650, OpenGL 3.3, controlador 555.99, 1280 × 720, paso fijo de 60 Hz. 48 fases por clip y desplazamiento real como en T04. Reposo 4 s sin deslizamiento. Marcha de 3,20 m en 2 s con apoyo de −2 a +3 mm y pico de 6,15 mm por fotograma. Carrera de 6,75 m en 1,5 s con altura mínima de −1 a +97 mm incluido el vuelo y pico de 7,46 mm por fotograma. Coinciden con Nico en recta. Giro de 90° y parada correctos. Una ejecución previa se interrumpió durante la marcha y se descartó. Sin extrapolar las medidas a giros o bordillos ni medir rendimiento.
+- [Google Chrome visible](../../tests/mvp/nico.cjs) 159.0.8154.113, Node 22.15.0, 1280 × 720. Un jugador, estudio, salida, marcha, carrera, parada, giro de cámara, zoom, mercado, mostrador y regreso. Sin errores de consola.
+- Inspección con las capturas y medidas de T04 bajo la misma iluminación, cámara a 2 y 3,2 m y secuencia de movimiento. Se corrigieron la paleta y las solapas. Frente y perfil distinguen barba y peinado. De espaldas destacan el canesú, las mangas remangadas y la ausencia de capucha. Se mantiene la incidencia del marcador sobre el rótulo para D6.
+- Evidencias locales en `builds/mvp/qa/` fuera de Git. Ver `diego-runtime.log`, `diego.log`, `diego-chrome.log`, `diego-chrome.webm`, capturas `diego-*.png`, `t05/comparativa.png` y registros de ejecución en `t05/`. Sin cambios en dependencias de la PoC ni en su preset, se omitió su validación. Pendientes selector en su tarea, QA al cierre de D2 y aceptación en D6.
+
+**Cierre local.** El entorno de DEV denegó crear `.git/index.lock` durante `git add`. Los 15 archivos revisados quedan sin preparar. Verificador de rama, base y contenido para el commit local en `builds/mvp/qa/commit-d2-t05.ps1`, fuera de Git.
+
+## OPT-01 · Pruebas y consumo de IA · 26 de diciembre de 2026
+
+DEV en `codex/d2-partidas-protagonistas`, base `2fc00f9` (D2-T01 a T05). Se aisló la candidata con git archive y solo los cambios técnicos de OPT-01. Los cinco archivos técnicos probados coinciden por hash con el índice. La copia sin Git figura como `unversioned` en los JSON. Trabajo local previo de selector, incluyendo fragmentos en tres archivos compartidos, excluido del commit. Sin avance funcional de D2.
+
+**Auditoría y cambios.** Cada Validate importaba el mundo y repetía reglas y persistencia incluso al cambiar solo el modelo. Export ya valida y Run importa para la presentación. Serve solo sirve la salida. En la PoC Export-Web ya incluye Validate. El recorrido web guardaba 19 imágenes por ejecución y las pruebas de persistencia capturaban estados ya comprobados automáticamente. Se mantienen los reinicios de Chrome para persistencia, la competencia real entre pestañas y las pruebas de puntero y foco. Se evitan aperturas por lógica cubierta sin navegador.
+
+- `tools/Mvp.ps1`, `tools/Mvp-Report.ps1` y `tests/mvp/runtime.gd` seleccionan casos, separan importación y registran resultado, entorno, duración, versión, ejecución, omisiones y logs. `tests/mvp/chrome.cjs` y `persistence.cjs` admiten salida sin capturas rutinarias. Los comandos directos conservan su comportamiento.
+- `AGENTS.md`, las tres skills ulg, [CODEX](../CODEX.md#selección-de-pruebas-del-mvp), [plan](Urban_Life_Plan_Tecnico_MVP.md) y este seguimiento fijan A–E, reutilización, QA independiente, aceptación en D6 y pasos futuros para Windows. La prioridad web y el almacenamiento siguen intactos.
+
+**Comprobaciones.** Windows 10.0.26300, PowerShell 5.1, Godot 4.8 estable 6b1d9928d, perfiles y temporales aislados. Evidencia local en `builds/mvp/qa/opt01/`, salidas de consola `baseline.txt`, `full.txt`, `storage.txt`, `route.txt`, `export.txt`, `injected.txt`, `invalid.txt` y resúmenes bajo `builds/mvp/qa/runs/` de esa copia. Una observación por caso con cronómetro externo, incluido arranque de PowerShell. Volumen en caracteres de texto redirigido. Sin estimar tokens, créditos ni mejora estable de tiempo.
+
+| Comando tras `tools/Mvp.ps1` | Tiempo | Líneas | Caracteres | Resultado |
+|---|---:|---:|---:|---|
+| Validate anterior | 8,901 s | 210 | 13 357 | 0 |
+| Validate actual | 8,774 s | 1 | 152 | 0, mismos 12 mensajes de resultados en el log |
+| Validate -Scope Rules | 0,924 s | 1 | 130 | 0, sin importación |
+| Validate -Scope Storage | 1,056 s | 1 | 132 | 0, sin importación |
+| Validate -Scope Route -Diego | 7,381 s | 1 | 138 | 0, marcha y carrera |
+| Export | 10,581 s | 2 | 246 | 0, validación incluida, paquete y avisos |
+
+- Rules también pasó desde el repositorio para comprobar versión Git y cambios locales. Los primeros intentos con el temporal cifrado o el perfil restringido fallaron al copiar logs o abrir el log de usuario. Se usaron rutas aisladas escribibles. La primera sustitución negativa no modificó la copia y se contabiliza como Rules normal (`negative.txt`). Con aserción alterada y verificada solo en la copia, Godot registró ERROR con salida 0 y la herramienta devolvió 1. Se restauró el original. `Export -Scope Route` rechazado con 1. Sintaxis PowerShell y Node y diff revisados.
+- Riesgo de temporización al suprimir capturas. Playwright, Node 22.15.0 y Google Chrome visible 159.0.8154.113 en 127.0.0.1:8070. `Web -Suite Faults` (75,847 s) y `Serve` con `Web -Suite Journey` (110,739 s) pasaron con código 0, mismo SHA-256 del PCK que Export y cero PNG. Comprobados fallos simulados de almacenamiento, arranque, foco entre pestañas, captura y liberación del ratón, entrega y regreso. Ver `chrome.log` de cada ejecución.
+- Reutilizadas las evidencias de D2-T02/T03 para recuperación, concurrencia y migración web y T04/T05 para presentación nativa y visual de modelos en sus respectivas versiones. Sin cambios en esas funciones ni en la PoC. No se repitieron StorageProbe, batería web completa, ensayos gráficos, rendimiento ni PoC. Run y variantes web restantes revisados por código. No se certifica el selector local ni la candidata integrada de D2. Pendientes QA independiente de la entrega y aceptación del propietario en D6. Próxima tarea funcional sujeta a autorización.
+
+## D2-T06 · Selector 3D y miniaturas · 26 de diciembre de 2026
+
+DEV en `codex/d2-partidas-protagonistas`. Inicio limpio en T05 `2fc00f9`. Candidata final con cambios locales de T06 sobre OPT-01 `3332ba7`. [Catálogo](../../scripts/mvp/protagonists.gd) y [selector](../../scripts/mvp/selector.gd) según UX-08B y 07E.1–2. Los IDs de v2 resuelven la misma escena para el jugador, el SubViewport y los retratos de un fotograma. Sin activos nuevos.
+
+- Desde PowerShell 5.1 con GODOT_PATH y PLAYWRIGHT_MODULE según D1-T01, ejecutar `.	oolsMvp.ps1 Run` o `Export` y después `Serve`. Abrir [Chrome local](http://127.0.0.1:8070/). N crea en la primera ranura libre, C continúa el punto más reciente y R ofrece recuperar D1 si procede. La consulta precede a cualquier escritura. Lu y el arranque v1 quedan para ensayos específicos, incluido `?qa=1&legacy=1`.
+- Arriba y abajo cambian de protagonista. Izquierda y derecha giran 30°. Intro edita, confirma y finalmente inicia en el estudio. Esc cancela o retrocede. El selector funciona solo con teclado. Clic para capturar el ratón al jugar. La persistencia requiere Chrome. Godot nativo permite una sesión en memoria.
+
+### Verificación DEV · OPT-01
+
+Resúmenes y logs locales en `builds/mvp/qa/runs/20261226-*`. Godot 4.8 estable 6b1d9928d, Windows, Node 22.15.0, Playwright y Google Chrome visible 159.0.8154.113. Los dos ensayos web usaron el PCK de Export, SHA-256 `DCF48F7ADB3AEFE18F8251FE4D788EAAF89B3AC92D38BB746433F128C809C54F`.
+
+- A/B · `Export` (094950-736-Export) PASS con Rules, Storage, Route, paquete sin hilos y avisos. Reexportación necesaria tras corregir tres scripts ausentes en Web MVP, la ayuda de giro ilegible en Chrome y la integración del guardado de MIS-001. Se comprueba la inclusión de scripts al exportar.
+- C · [Run -Selector](../../tests/mvp/selector.gd) (095013-198-Run) PASS. Compatibility, OpenGL 3.3, GTX 1650. Revisión del rótulo corregido. Eco de Intro bloqueado. Escala 1 y 0,91 al modificar cada escena solo en memoria, comprobada en vista, retrato y jugador con el mismo GLB.
+- D · [Web -Suite Selector -Captures](../../tests/mvp/selector.cjs) (095026-821-Web, puerto 8070 libre) PASS. Teclado, flechas durante edición, cancelación, vacío, espacios, límite de 18, confirmación sin duplicar, controles del mundo inactivos. Dos partidas «Ángel José» con IDs distintos, cierre y reapertura de Chrome para cada modelo. Eventos de tecla con tildes mediante CDP porque insertText no enviaba teclas al canvas. Recuperación voluntaria de Lu con Diego en la tercera ranura, 20 urbanitos y 10 XP, origen intacto.
+- C/D · Inspección a 1280 × 720 de frente, perfil, espalda, miniaturas y espalda en el estudio. Cuerpo entero y prendas distinguibles. Capturas locales en `builds/mvp/qa/` con prefijos `selector-` y `web-selector-`, modelo y sufijo `front/side/back/studio.png`.
+- D · `Serve` y [Web -Suite Journey](../../tests/mvp/chrome.cjs) (095109-410-Web) PASS. Nuevo arranque con Nico, captura y liberación del ratón, foco, reparto, regreso y recarga v2 con identidad y recompensa conservadas. Sin capturas rutinarias.
+- Reutilizadas T02–T03 para concurrencia, fallos y migración del almacenamiento sin cambios en bloqueos ni escrituras, T04–T05 para locomoción y OPT-01 para fallos v1. Sin repetir StorageProbe, rendimiento ni pruebas de arte. Playwright cubrió el recorrido sin nivel E. Sin riesgo para la PoC, cuyo preset y dependencias permanecen intactos. Pendientes gestión completa de partidas, QA de D2 y aceptación en D6.
+
+## D2-T07 · Gestión de las tres ranuras · 26 de diciembre de 2026
+
+DEV en `codex/d2-partidas-protagonistas`, inicio limpio en T06 `e04e8e0` con OPT-01 `3332ba7`. Candidata con los cambios locales de T07 sobre esa base. [Menú](../../scripts/mvp/selector.gd), [fichas](../../scripts/mvp/game_list.gd) y [operaciones v2](../../scripts/mvp/storage/slots.gd). Sin cambios de formato ni de activos.
+
+- Con `.\tools\Mvp.ps1 Serve` tras Export, abrir [Chrome local](http://127.0.0.1:8070/). Arriba y abajo eligen opción e Intro la abre. C continúa, N propone la primera libre y L abre las tres ranuras. R en el menú recupera D1 o reintenta la migración si procede.
+- En las fichas, arriba y abajo cambian de ranura. Izquierda y derecha comparan puntos. Intro carga en el estudio o abre el selector. R edita solo el título de hasta 64 caracteres. Supr abre la confirmación en Cancelar. Esc retrocede. Las fechas reales se muestran en UTC. El momento de juego figura junto al estudio.
+- La carga comprueba el punto mostrado. Renombrar y eliminar comparan también copia y candidato bajo el bloqueo de la ranura. El borrado confirmado verifica cada retirada y deja el principal para el final. Un fallo puede dejar una retirada parcial de auxiliares. La pantalla relee las tres ranuras y avisa sin dar por hecho el éxito. Los puntos recuperados se juegan en modo de solo lectura.
+
+### Verificación DEV · OPT-01
+
+PowerShell 5.1, Windows 10.0.26300, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650, Node 22.15.0, Playwright y Google Chrome visible 159.0.8154.113 a 1280 × 720. Variables según D1-T01. Pruebas en serie desde la raíz, puerto 8070 libre. Las pruebas web sirven la exportación ordinaria en `/?qa=1` con perfiles aislados. SHA-256 del PCK en Export y ambas comprobaciones web `FCD6BCA926779F80E55183103326459B76238066E09E171FD5C4DE5B2DDFE49E`.
+
+~~~powershell
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Run -Games
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Export
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Web -Suite Games -Captures
+node tests/mvp/games.cjs --focus
+~~~
+
+Resúmenes y registros locales en `builds/mvp/qa/runs/20261226-*`. Capturas en `builds/mvp/qa/`.
+
+- A/B · `Validate -Scope Storage` en desarrollo (095940-612-Validate) y Export (100502-582-Export) PASS. [Casos nuevos](../../tests/mvp/slots.gd) de título, conflicto por cambio de auxiliar, fallo en cada clave y aislamiento. Export incluyó importación, Rules, Storage, Route, paquete sin hilos y avisos.
+- C · [Run -Games](../../tests/mvp/games.gd) PASS (100444-498-Run). Tras corregir el tipo de la métrica y ocultar la ayuda de navegación durante los diálogos se verificaron retratos, cambio de punto, eco de teclas, cancelación y entrada con Diego. Revisadas `games-manual.png` y `games-delete.png`.
+- D · [Games](../../tests/mvp/games.cjs) PASS (100521-512-Web). Dos «Alex» creados con teclado, modelos e IDs distintos. Puntos de prueba aislados. Empate exacto resuelto por automático y menor ranura. Fichas y cargas coherentes con 0/0 y 20/10 urbanitos/XP, segundos, fecha, guía o MIS-001 completada, sin paquete ni pago repetido. Renombrado con ambos puntos intactos, tres ocupadas, borrado cancelado y confirmado, dos cierres y reaperturas reales de Chrome. Conflictos al crear, renombrar, borrar y cargar desde dos pestañas. Fallos de escritura y eliminación, versión futura, principal dañado con copia válida y reintento de migración tras fallo del registro final, D1 intacta.
+- D · `--focus` PASS en `d2-t07-focus.log`. Tercera ficha y Continuar con manual posterior por un microsegundo. Edición cancelada, Intro repetido, captura y liberación con Esc y pérdida de foco. Tras un WrongDocumentError se repitió solo este caso asegurando antes el foco del lienzo como en Journey. Capturas revisadas `web-games-{home,manual,auto,full-delete,recovery}.png`.
+- Reutilizadas T02–T03 para los cortes de promoción, exclusión y migración sin cambios, y T06 (095013-198, 095026-821 y 095109-410) para modelos, selector y recorrido del reparto. Se comprobaron los accesos y la restauración afectados sin repetir StorageProbe, arte, rendimiento ni reparto completo en Chrome. Playwright cubrió el recorrido de T07 sin nivel E. Se omitió la PoC porque solo cambia el preset Web MVP y dependencias exclusivas del MVP.
+
+**Pendientes.** Sin bloqueos de T07. La pausa y el guardado manual desde UX-10 quedan fuera. Pendientes QA independiente al cierre de D2 y aceptación del propietario en D6.
+
+## D2-T08 · Pausa, guardado manual y vuelta al menú · 26 de diciembre de 2026
+
+Candidata local sobre T07 `5a106fd` en `codex/d2-partidas-protagonistas`, con OPT-01 `3332ba7`. Esc retrocede una pantalla. En exploración abre la [pausa](../../scripts/mvp/pause_menu.gd) con Continuar seleccionado. Arriba y abajo eligen, Intro confirma. La reanudación solicita la captura del ratón y limpia las acciones de movimiento. Si Chrome requiere otro gesto, el HUD indica que se haga clic. El panel derecho compara la sesión con el punto de la ranura. La fecha real de escritura se expresa en UTC.
+
+La [sesión v2](../../scripts/mvp/storage/saves.gd) verifica la promoción del manual antes de salir. La confirmación compara también la copia y el candidato observados con los que encuentra bajo el bloqueo de la ranura. Un reintento del mismo manual pendiente conserva su identificador. El formato sigue siendo v2.
+
+### Verificación DEV · OPT-01
+
+Desde la raíz, Windows PowerShell 5.1, Windows 10.0.26300, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720, perfil aislado y puerto 8070 libre. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Ejecutar en serie.
+
+~~~powershell
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Validate -Scope Storage
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Run -Pause
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Export
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Web -Suite Pause -Captures
+~~~
+
+- A/B · Storage en desarrollo PASS (`140658-110-Validate`). Export PASS (`140859-370-Export`) con Rules, Storage, Route, importación, avisos y paquete web ordinario sin hilos. SHA-256 del PCK `A49A9F32608924824F867AE86123C247A66DC7ED352F5FC5742700E994E8285C`.
+- B/C · [Run -Pause](../../tests/mvp/pause.gd) PASS (`140729-017-Run`). Primer manual, sobrescritura cancelada y confirmada, automático intacto, paquete protegido, salida sin punto válido y una promoción del principal al guardar y salir. La repetición cubrió el selector que aún recibía entradas durante el fotograma de su retirada. Capturas nativas `pause-studio.png`, `pause-overwrite.png` y `pause-exit.png` en `builds/mvp/qa/`.
+- Reutilizadas de T07 las evidencias `100502-582-Export`, `100444-498-Run`, `100521-512-Web` y `d2-t07-focus.log` para fichas, orden de puntos, gestión de tres ranuras y edición. T02–T03 siguen cubriendo cortes de promoción, recuperación y migración. T06 cubre modelos y selector. El recorrido D se repite por la nueva transición entre pausa, escritura, menú y carga. Las dependencias modificadas pertenecen al MVP, incluido su preset de exportación. Se omiten PoC, rendimiento y ensayos de arte.
+- D · [Recorrido de pausa en Chrome](../../tests/mvp/pause.cjs), PASS (`141237-065-Web`), misma huella de PCK que Export. Nico guardó antes de recoger el paquete. El manual quedó en 0 urbanitos, 0 XP y guía de salida. El automático tras la entrega quedó en 20 urbanitos, 10 XP, 38 s y exploración libre. Ambas cargas desde fichas, cada una tras cerrar y reabrir Chrome, conservaron identidad, fecha y las 10:00 en el estudio, sin paquete ni segundo pago. Se comprobaron Esc en detalles, pausa sin avance, captura y liberación del puntero, cambio de foco, salida cancelada y salida sin guardar. Capturas `web-games-pause-studio.png`, `web-games-pause-active.png` y `web-games-pause-overwrite.png` a 1280 × 720.
+- D · En esa misma ejecución, la inyección de un fallo al escribir el candidato de «Guardar y salir» conservó la pausa, el estado y el principal. El reintento con Intro repetido produjo una sola promoción y volvió al menú. En el intento previo `140921-054-Web` se agotó la espera al introducir el título en la segunda pestaña. Se sincronizó el editor y se repitió solo ese tramo desde una partida real con `node tests/mvp/games.cjs --pause-conflict`. PASS en `builds/mvp/qa/d2-t08-conflict.log`. El renombrado desde otra pestaña se conservó íntegro, el intento obsoleto mostró el conflicto en pausa y solo el descarte explícito abrió el menú. La ejecución integral final confirmó el caso corregido con el perfil ya reabierto y ambos puntos reales.
+- Durante el desarrollo se ajustaron la espera de la puerta a la de Journey y la lectura del aviso de recompensa al cierre del diálogo. Se reexportó tras corregir la pérdida del puntero cuando Chrome la comunica antes del evento de desbloqueo. La candidata verificó ese caso también sin enviar una tecla al juego. Playwright cubrió la interacción web y se omitió E.
+
+**Pendientes.** T08 cerrada por DEV. QA independiente de la entrega D2 y aceptación funcional del propietario en D6.
+
+## D2-T09 · Menú principal 3D de Barrio Brisa · 27 de diciembre de 2026
+
+Candidata con los cambios locales de T09 sobre `39d2f77` en `codex/d2-partidas-protagonistas`, con OPT-01 `3332ba7`. La [escena del MVP](../../scenes/mvp/main.tscn) usa una cámara fija frente al mercado de Barrio Brisa. Se aplicó la composición descrita en UX-07 y 07I del GDD con un panel de opciones a la izquierda y el barrio a la vista. La captura original de la maqueta no estaba disponible en el repositorio. Al entrar al estudio vuelve la cámara del jugador y se toma el control según T08.
+
+El [menú](../../scripts/mvp/selector.gd) consulta las ranuras al abrir y al volver desde pausa. Resalta Nueva partida en un perfil vacío y Continuar con el último punto recuperable. Muestra personaje, distrito, día, saldo y XP. Esc desde las fichas o el selector devuelve el foco a la opción utilizada si sigue disponible. El reintento de migración pendiente conserva su flujo de T07.
+
+### Verificación DEV · OPT-01
+
+Windows 10.0.26300, Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible, con perfil persistente aislado para la prueba y puerto 8070 libre. Godot nativo y Chrome a 1280 × 720. Desde la raíz, configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01 y ejecutar en serie.
+
+~~~powershell
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Run -Menu
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Export
+powershell.exe -NoProfile -File .\tools\Mvp.ps1 Web -Suite Menu -Captures
+~~~
+
+- A/B · Export PASS, con importación, Rules, Storage, Route, paquete sin hilos y avisos. [Resumen de Export](../../builds/mvp/qa/runs/20261227-211730-845-Export/summary.json). El [ensayo nativo](../../tests/mvp/menu.gd) comprueba foco inicial y restaurado, eco, avisos, resumen, acceso al estudio y vuelta con una ranura que dejó de tener punto. Fue necesario retirar también la copia válida en ese caso de prueba para reproducir una ranura vacía.
+- C · Run -Menu PASS. Inspeccionadas [Nueva partida](../../builds/mvp/qa/menu-new.png) y [Continuar](../../builds/mvp/qa/menu-continue.png). [Resumen de Run](../../builds/mvp/qa/runs/20261227-211725-559-Run/summary.json).
+- D · Web -Suite Menu -Captures PASS. [Playwright](../../tests/mvp/menu.cjs) crea desde el menú real, abre las fichas y recupera su foco con Esc, carga en el estudio, comprueba el foco del lienzo, la cámara orbital, la captura y liberación del puntero, la reanudación sin movimiento residual y la vuelta desde pausa. Cierra y reabre Chrome, verifica el guardado real y lo carga con Continuar. Inspeccionadas [Nueva partida](../../builds/mvp/qa/web-games-menu-new.png) y [Continuar](../../builds/mvp/qa/web-games-menu-continue.png). Se repitieron C, Export y D al sustituir los símbolos de flecha que Chrome no renderizaba. SHA-256 de la candidata en Export y [Web](../../builds/mvp/qa/runs/20261227-211748-920-Web/summary.json) `68FF0D4558EE153AE7F629C75C4DCDF220771CAB2D95279BB4D3797347A50F95`.
+- Evidencia base reutilizada. T08 `140658-110-Validate` para Storage, `140729-017-Run` para pausa nativa, `140859-370-Export` y `141237-065-Web` para el PCK `A49A9F32608924824F867AE86123C247A66DC7ED352F5FC5742700E994E8285C`. Se conservan el reparto, bloqueo con paquete, fallo de escritura, conflicto entre pestañas, escritura única y persistencia de T08. Se volvió a comprobar la reapertura para verificar el foco y la carga desde el nuevo menú. T07 cubre operaciones de ranuras y fichas, T02–T03 recuperación y migración y T06 modelos. Las operaciones v2, la lógica de pausa y los modelos no cambiaron.
+- Se omitieron E porque Playwright cubrió la interacción y la PoC porque los cambios afectan solo al MVP. La importación aislada de Godot falló dentro del sandbox y se completó fuera de él.
+
+**Pendientes.** QA independiente de D2 y aceptación funcional del propietario en D6.

@@ -5,6 +5,7 @@ description: Implementar o corregir una tarea técnica autorizada de Urban Life 
 
 # Desarrollo
 
+- Elige A–E según docs/CODEX.md. Reutiliza evidencias y justifica cada repetición. Automatiza primero, consulta el resumen y abre solo logs y capturas pertinentes. Registra omisiones y motivo. Para web usa Playwright y reserva la interacción de Codex para una limitación concreta.
 - Identifica la tarea autorizada, su criterio observable y la rama de trabajo. Distingue cambios previos del trabajo propio. Si falta una dependencia, concreta qué parte bloquea.
 - Antes de corregir un defecto, reproduce el caso cuando sea posible. Para cambios de reglas comprueba el estado inicial y final, y la repetición de acciones que puedan duplicar efectos.
 - Aplica el cambio mínimo coherente. Conserva la ruta de arranque, las pruebas y la salida web de la PoC separadas de las del MVP. Respeta las convenciones del subsistema que toques.

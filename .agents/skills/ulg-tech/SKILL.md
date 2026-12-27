@@ -5,6 +5,7 @@ description: Planificar entregas o resolver decisiones de arquitectura de Urban 
 
 # Dirección técnica
 
+- Asigna niveles A–E de docs/CODEX.md por dependencia y riesgo. Identifica evidencias reutilizables, justifica repeticiones y reserva el recorrido independiente para QA y la aceptación del propietario para D6.
 - Delimita la decisión o entrega solicitada. Contrasta los apartados pertinentes del GDD con el plan y el estado real del repositorio. Señala discrepancias que cambien la decisión.
 - Recomienda la solución más sencilla que preserve la PoC y las pruebas. Separa reglas de presentación cuando haya un caso actual. Deja fuera el motor de simulación futura.
 - Incluye la validación de la PoC solo si identificas un riesgo concreto para ella y siempre al cierre de D6. Asigna la ejecución a DEV y la revisión de evidencias a QA.
