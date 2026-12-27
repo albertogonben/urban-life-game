@@ -230,6 +230,7 @@ func enter_studio(saves: Saves) -> void:
  player.show()
  player.process_mode = PROCESS_MODE_INHERIT
  world.update_route(session.has_package,session.completed)
+ world.update_box(false)
  arrive(Brisa.START,0)
  pause_game()
  hud.show()
@@ -261,6 +262,7 @@ func resume_pause() -> void:
 func leave_game() -> void:
  close_pause()
  session = Session.new()
+ world.update_box(false)
  autosave = null
  open_menu()
 
@@ -298,7 +300,7 @@ func start_dialog(id: StringName) -> void:
  if not session.can_talk(id):
   return
  if id == &"merchant":
-  hud.show_dialog(Dialog.MENU,session.shopping_unlocked)
+  hud.open_counter(session,autosave is GameAutosave)
  elif session.deliver():
   hud.show_dialog(Dialog.THANKS)
   set_control(true)
@@ -313,6 +315,16 @@ func accept_offer() -> void:
   world.update_route(session.has_package,session.completed)
   hud.collected(session)
   hud.show_dialog(Dialog.NONE)
+
+func deliver_box() -> void:
+ if not session.deliver_box():
+  return
+ hud.show_dialog(Dialog.NONE)
+ set_control(session.controlled)
+ var store := autosave
+ await store.save_result(session)
+ if store == autosave:
+  hud.rewarded(store.status,true)
 
 func open_inventory() -> void:
  var from_shop := hud.dialog == Dialog.SHOP
@@ -357,17 +369,33 @@ func dialog_input(event: InputEvent) -> void:
   return
  if event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
   hud.show_dialog(Dialog.DETAILS)
+ elif hud.dialog == Dialog.MENU and event is InputEventKey and event.pressed and not event.echo \
+   and event.physical_keycode in [KEY_UP,KEY_DOWN]:
+  var direction := 1 if event.physical_keycode == KEY_DOWN else -1
+  hud.counter_index = posmod(hud.counter_index+direction,hud.counter_options.size())
+  hud.show_dialog(Dialog.MENU)
  elif event.is_action_pressed("confirm"):
   match hud.dialog:
    Dialog.MENU:
-    if session.shopping_unlocked:
-     hud.show_dialog(Dialog.SHOP)
-     hud.stock.open_shop(session)
-     pause_stock()
-    else:
-     hud.show_dialog(Dialog.OFFER)
+    match hud.counter_options[hud.counter_index]:
+     Hud.Counter.PARCEL:
+      hud.show_dialog(Dialog.OFFER)
+     Hud.Counter.BUY:
+      hud.show_dialog(Dialog.SHOP)
+      hud.stock.open_shop(session)
+      pause_stock()
+     Hud.Counter.BOX_OFFER:
+      hud.show_dialog(Dialog.BOX_OFFER)
+     Hud.Counter.BOX_ROUTE:
+      hud.show_dialog(Dialog.NONE)
+     Hud.Counter.BOX_DELIVER:
+      deliver_box()
    Dialog.OFFER:
     accept_offer()
+   Dialog.BOX_OFFER:
+    if session.accept_box():
+     world.update_box(true)
+     hud.show_dialog(Dialog.NONE)
    Dialog.THANKS:
     hud.show_dialog(Dialog.NONE)
  if hud.dialog == Dialog.NONE:
@@ -397,10 +425,20 @@ func _input(event: InputEvent) -> void:
   return
  if event.is_action_pressed("interact"):
   if selected and selected == choose_target():
-   if selected.body:
-    talk_requested.emit(selected.id)
-   else:
-    cross_door(selected.id)
+   match selected.id:
+    &"box":
+     var picked := session.collect_box()
+     hud.box_pickup_notice(session,picked)
+     if picked:
+      world.update_box(false)
+      update_prompt()
+    &"box_drop":
+     deliver_box()
+    &"merchant", &"neighbor":
+     talk_requested.emit(selected.id)
+    _:
+     if selected.id != &"market" or session.market_open:
+      cross_door(selected.id)
    get_viewport().set_input_as_handled()
  elif event is InputEventKey and event.physical_keycode == KEY_I and event.pressed and not event.echo \
    and session.controlled and not switching:
@@ -470,7 +508,9 @@ func choose_target() -> Brisa.Target:
  var best_alignment := -INF
  var nearest := INF
  for target in world.targets:
-  if target.body and not session.can_talk(target.id):
+  if target.id in [&"merchant",&"neighbor"] and not session.can_talk(target.id):
+   continue
+  if target.id == &"box_drop" and (session.market_open or session.box_step != Session.BoxStep.RETURN):
    continue
   var offset: Vector3 = target.point-origin
   var distance := offset.length()
@@ -506,10 +546,20 @@ func clear_path(space: PhysicsDirectSpaceState3D, origin: Vector3, target: Brisa
  return space.intersect_ray(ray).is_empty()
 
 func destination() -> Brisa.Target:
- if session.completed:
-  return null
  var id: StringName
- if in_shop:
+ if session.box_step in [Session.BoxStep.COLLECT,Session.BoxStep.RETURN]:
+  var collecting: bool = session.box_step == Session.BoxStep.COLLECT
+  if in_shop:
+   id = &"leave_market" if collecting else &"merchant"
+  elif inside:
+   id = &"leave_home"
+  elif collecting:
+   id = &"box"
+  else:
+   id = &"market" if session.market_open else &"box_drop"
+ elif session.completed:
+  return null
+ elif in_shop:
   id = &"leave_market" if session.has_package else &"merchant"
  elif inside:
   id = &"leave_home"
@@ -545,12 +595,18 @@ func update_prompt() -> void:
   prompt.visible = selected != null
   if selected:
    selected.mesh.material_overlay = world.glow
-   if selected.body:
-    prompt.text = tr("[E] Entregar") if selected.id == &"neighbor" else tr("[E] Hablar")
-   else:
-    prompt.text = tr("[E] Salir") if inside else tr("[E] Entrar")
-   prompt.reset_size()
  if selected:
+  var action: String
+  match selected.id:
+   &"box": action = tr("[E] Recoger")
+   &"box_drop": action = tr("[E] Entregar caja")
+   &"neighbor": action = tr("[E] Entregar")
+   &"merchant": action = tr("[E] Hablar")
+   &"market": action = tr("[E] Entrar") if session.market_open else tr("Cerrado · 08:00–20:00 · Abre a las 08:00")
+   _: action = tr("[E] Salir") if inside else tr("[E] Entrar")
+  if prompt.text != action:
+   prompt.text = action
+   prompt.reset_size()
   var point := selected.point+Vector3.UP*(.52 if selected.body else .6)
   var size := get_viewport().get_visible_rect().size
   var pos: Vector2 = player.rig.camera.unproject_position(point)

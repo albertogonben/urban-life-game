@@ -127,6 +127,7 @@ func _process(delta: float) -> void:
    "restricted":main.world.west_limit.collision_layer != 0 or main.world.east_limit.collision_layer != 0,
    "balance":session.balance,"xp":session.xp,"free":session.free_slots,"parcel":session.has_package,
    "completed":session.completed,"shopping":session.shopping_unlocked,"next":session.mis002_unlocked,
+   "next_list":session.mis003_unlocked,"box_step":main.Session.BoxStep.keys()[session.box_step],
    "camera":str(camera.name),"view":str(camera.global_transform),"facing":p.visual.rotation.y,
    "model":p.visual.character_id,"name":p.visual.display_name,"motion":p.visual.current_state,"pitch":p.rig.pitch,
    "visible":p.visual.visible,"arm":p.rig.camera.global_position.distance_to(p.rig.global_position),
@@ -139,6 +140,8 @@ func _process(delta: float) -> void:
    var stock = hud.stock
    stats.stock = {"rows":stock.rows.item_count,"detail":stock.detail.text,
     "message":stock.message.text,"action":stock.Action.keys()[stock.action],"confirm":stock.confirm}
+  if hud.dialog == main.Dialog.MENU:
+   stats.counter = hud.speech.text
   if main.autosave is GameAutosave:
    stats.pause = main.pause_menu.Page.keys()[main.pause_menu.page] if main.pause_menu else ""
    if main.pause_menu:

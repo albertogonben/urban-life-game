@@ -4,15 +4,23 @@ const Inventory = preload("res://scripts/mvp/session/inventory.gd")
 signal mission_resolved
 
 enum Step { EXIT, MARKET, MERCHANT, DELIVERY, COMPLETE }
+enum BoxStep { INACTIVE, COLLECT, RETURN, COMPLETE }
 enum Outcome { SUCCESS, FAILURE, EXPIRED }
 const PAY := 20
 const EXPERIENCE := 10
+const BOX_PAY := 25
+const BOX_EXPERIENCE := 15
+const FIRST_MISSION := "MIS-001"
+const BOX_MISSION := "MIS-002"
+const MARKET_OPEN := 8 * 60
+const MARKET_CLOSE := 20 * 60
 const CAPACITY := Inventory.BASE_CAPACITY
 const MINUTES := 10 * 60
 const START_DATE := "2027-01-01"
 
 var controlled := false
 var step := Step.EXIT
+var box_step := BoxStep.INACTIVE
 var date := START_DATE
 var minutes := MINUTES
 var inventory := Inventory.new()
@@ -36,7 +44,16 @@ var completed: bool:
 var shopping_unlocked: bool:
  get: return completed
 var mis002_unlocked: bool:
- get: return completed
+ get: return completed and box_step == BoxStep.INACTIVE and not mission_active
+var mis003_unlocked: bool:
+ get: return box_step == BoxStep.COMPLETE
+var market_open: bool:
+ get: return minutes >= MARKET_OPEN and minutes < MARKET_CLOSE
+
+func completed_missions() -> Array:
+ if mis003_unlocked:
+  return [FIRST_MISSION,BOX_MISSION]
+ return [FIRST_MISSION] if completed else []
 
 func restore(point: Dictionary) -> void:
  date = point.date
@@ -47,6 +64,7 @@ func restore(point: Dictionary) -> void:
   inventory.restore(point.inventory)
  xp = point.xp
  step = Step.EXIT if point.completed.is_empty() else Step.COMPLETE
+ box_step = BoxStep.COMPLETE if BOX_MISSION in point.completed else BoxStep.INACTIVE
 
 func buy_item(item: String, quantity := 1) -> bool:
  var price := Inventory.price(item)
@@ -80,6 +98,8 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
  inventory.close(success)
  if has_package:
   step = Step.COMPLETE if success else Step.MERCHANT
+ if box_step in [BoxStep.COLLECT,BoxStep.RETURN]:
+  box_step = BoxStep.COMPLETE if success else BoxStep.INACTIVE
  if settle_deferred.is_valid():
   settle_deferred.call()
  _settling = false
@@ -104,6 +124,21 @@ func accept() -> bool:
 
 func deliver() -> bool:
  return has_package and finish_mission(Outcome.SUCCESS,PAY,EXPERIENCE)
+
+func accept_box() -> bool:
+ if not mis002_unlocked or not begin_mission({"empty_box":1}):
+  return false
+ box_step = BoxStep.COLLECT
+ return true
+
+func collect_box() -> bool:
+ if box_step != BoxStep.COLLECT or not inventory.receive("empty_box",1,true):
+  return false
+ box_step = BoxStep.RETURN
+ return true
+
+func deliver_box() -> bool:
+ return box_step == BoxStep.RETURN and finish_mission(Outcome.SUCCESS,BOX_PAY,BOX_EXPERIENCE)
 
 func time_label() -> String:
  return "%02d:%02d" % [minutes / 60.0, minutes % 60]

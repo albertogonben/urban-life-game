@@ -391,6 +391,7 @@ func run() -> void:
   await preload("res://tests/mvp/saves.gd").run(check)
   await preload("res://tests/mvp/migration.gd").run(check)
   await preload("res://tests/mvp/inventory.gd").storage(check)
+  await preload("res://tests/mvp/inventory.gd").box_storage(check)
  if scope in ["rules","storage"]:
   print("MVP OK ",scope)
   quit()

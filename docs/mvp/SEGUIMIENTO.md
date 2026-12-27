@@ -7,7 +7,7 @@ Rama activa `codex/d3-inventario-comercio` desde `3e54c7f`. F5 conserva la PoC.
 | D0 · Preparación técnica | Integrada por PR #3. Verificados `f4cc432` y los cuatro documentos en `origin/main` (`9aba247`). |
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
-| D3 · Compras y caja | D3-T01 implementada. D3-T02 implementada en local. |
+| D3 · Compras y caja | D3-T01, D3-T02 y D3-T03 implementadas por DEV. |
 | D4 · Compra guiada y banco | Sin iniciar |
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
@@ -16,7 +16,7 @@ Rama activa `codex/d3-inventario-comercio` desde `3e54c7f`. F5 conserva la PoC.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** D3-T03 cuando se autorice. Comprobar el guardado nuevo en Chrome.
+**Próximo paso.** QA independiente de D3 cuando se autorice.
 
 ## D1-T01 · Base ejecutable
 
@@ -450,3 +450,18 @@ Candidata local sobre `31a48fa` en `codex/d3-inventario-comercio`. **I** abre la
 - D · Con `Mvp.ps1 Serve`, `Mvp.ps1 Web -Suite Stock` PASS en Google Chrome visible 159.0.8154.113 a 1280 × 720 y Node 22.15.0. [Resumen de Chrome](../../builds/mvp/qa/runs/20261227-220059-198-Web/summary.json). Arranque con Nico, MIS-001, mochila protegida, regreso al mostrador, cancelación, foco del lienzo, compra sin duplicación, consumo, recibo al volver al catálogo, captura y liberación del puntero, y salida del mercado. Revisadas la [compra](../../builds/mvp/qa/web-stock-review.png) y la [mochila](../../builds/mvp/qa/web-stock-units.png). SHA-256 del PCK en Export y Chrome `ECCF7BABAE71592F5FFBC8EE4BE88B576B0F59FAEA819151E40E039CBB853DD2`. Se repitió tras incluir el script de inventario y corregir el manejo del puntero en las pantallas. Playwright cubrió la interacción y se omitió E.
 
 **Pendientes.** MIS-002 jugable. La verificación web del guardado nuevo se reserva para D3-T03. El acceso desde el teléfono corresponde a la entrega que incorpora el teléfono. Se omite la PoC por tratarse de cambios del MVP.
+
+## D3-T03 · Cajas de vuelta
+
+Candidata con los cambios locales de D3-T03 sobre `7dc2675` en `codex/d3-inventario-comercio`. Tras MIS-001, **E** abre el mostrador y **Abajo** e **Intro** permiten consultar «Cajas de vuelta». **Intro** acepta y **Esc** pospone. El marcador conduce a la zona de carga situada frente al café, donde **E** recoge una caja protegida. Si la mochila está llena, **I** permite liberar espacio antes de intentarlo de nuevo. El mostrador ofrece «Entregar caja» y, si el mercado está cerrado desde fuera, el marcador lleva a la recepción exterior. Se usa el horario de prueba de 08:00 a 20:00 del catálogo. El ensayo nativo fuerza el cierre cambiando la hora.
+
+La entrega retira la caja, libera su hueco y abona una sola vez 25 urbanitos y 15 XP. Quedan 45 urbanitos, 25 XP y 10 huecos libres si no se ha comprado nada. El automático v2 registra ambas misiones y conserva el manual previo. El reloj sigue a las 10:00. El progreso habilita MIS-003, cuya oferta jugable pertenece a D4. [Procedencia de los accesorios](../ASSET_LICENSES.md#d3-t03--zona-de-carga-y-recepción-exterior).
+
+En Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Ejecutar desde la raíz `.\tools\Mvp.ps1 Export`, `.\tools\Mvp.ps1 Run -Boxes` y, con `.\tools\Mvp.ps1 Serve` en otra consola, `.\tools\Mvp.ps1 Web -Suite Boxes -Captures`.
+
+- A/B · [Export](../../builds/mvp/qa/runs/20261227-222739-276-Export/summary.json) PASS por los cambios en reglas, interacción y lector v2. Importación, Rules, Storage, Route y exportación con avisos. [Pruebas de guardado y reglas](../../tests/mvp/inventory.gd) para orden de las misiones, mochila llena, préstamo protegido, pago único, bloqueo de guardado, restauración del manual anterior y rechazo de progreso incoherente.
+- C · [Run -Boxes](../../builds/mvp/qa/runs/20261227-222813-182-Run/summary.json) PASS a 1280 × 720. [Ensayo nativo](../../tests/mvp/boxes.gd) del mostrador, la recogida tras liberar un hueco, la reapertura, la entrega exterior única y la entrega interior después del cierre. Inspeccionadas la [oferta](../../builds/mvp/qa/boxes-offer.png), la [zona de carga](../../builds/mvp/qa/boxes-loading.png) y la [recepción exterior](../../builds/mvp/qa/boxes-returns.png). Se repitió para comprobar que la prueba esperaba a la actualización de la indicación de interacción.
+- D · [Web -Suite Boxes](../../builds/mvp/qa/runs/20261227-223627-322-Web/summary.json) PASS en Google Chrome 159.0.8154.113 visible a 1280 × 720, con Playwright, Node 22.15.0 y un perfil aislado. [Recorrido desde partida nueva](../../tests/mvp/chrome.cjs) con captura y liberación del puntero, foco, oferta pospuesta y aceptada, guardado bloqueado durante MIS-002 y escritura obsoleta rechazada en otra pestaña. Tras cerrar y reabrir Chrome, el manual recuperó 13 urbanitos, dos aguas y 11 huecos totales. El automático recuperó 45 urbanitos y los 10 huecos libres, sin la caja. Ambos puntos cargaron en el estudio a las 10:00 y con 25 XP, sin repetir el aviso ni el pago. Inspeccionadas la [oferta](../../builds/mvp/qa/web-boxes-offer.png), la [recogida](../../builds/mvp/qa/web-boxes-loading.png) y la [recompensa](../../builds/mvp/qa/web-boxes-reward.png). SHA-256 del PCK en Export y Chrome `24B60CB3A6436733661B6DF62A537280FF5B6B9A05237FD19168E96DDFCAC125`.
+- Se repitió Export tras corregir el menú del mostrador y ajustar la validación del progreso v2. En Chrome se ajustó el cambio de foco de la prueba, el itinerario para rodear un banco y la selección de agua. Se reutilizan las evidencias de D3-T02 para el catálogo completo y las de D2 para la gestión de ranuras y la migración. Se omiten la PoC por el alcance exclusivo del MVP y E porque Playwright cubrió la interacción. La importación se completó fuera del sandbox tras el fallo de escritura en la copia temporal.
+
+**Pendientes.** QA independiente de D3. La oferta jugable de «La primera lista» corresponde a D4.

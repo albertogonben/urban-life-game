@@ -66,9 +66,10 @@ func render(note := "") -> void:
    var blocked := session.mission_active and ((page == Page.PAUSE and i == 1) or (page == Page.EXIT and i == 2))
    options[i].modulate = Color("a3aeb5") if blocked else (UI.MINT if i == choice else Color.WHITE)
    options[i].text = ("›   " if i == choice else "     ") + labels[i]
+ var goal := HUD.objective_text(session)
  current.text = "%s   ·   Ranura %d\n%s   ·   %s\n%d urbanitos   ·   %d XP\n%s de juego\n%s" % [
   game.name,game.slot,session.date,session.time_label(),session.balance,session.xp,
-  UI.GameList.duration(saves.played),HUD.OBJECTIVES.get(session.step,"Exploración libre")]
+  UI.GameList.duration(saves.played),tr("Exploración libre") if goal.is_empty() else tr(goal)]
  current.size.x = 328
  current.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
  var latest := Adapter.Saves.newest(view) if view.get("data",{}).get("game") == game.game else {}

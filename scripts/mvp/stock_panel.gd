@@ -274,9 +274,13 @@ func render_inventory() -> void:
   if unit.protected:
    detail.text = tr("Objeto prestado y protegido para un encargo.") if unit.loaned else tr("Objeto propio protegido para un encargo.")
    if mission_detail:
-    item_title.text = tr("Primer reparto") if session.has_package else tr("Encargo activo")
+    item_title.text = tr("Encargo activo")
     if session.has_package:
+     item_title.text = tr("Primer reparto")
      detail.text += "\n" + tr("Entrega el paquete a la vecina de la plaza.")
+    elif session.box_step == Session.BoxStep.RETURN:
+     item_title.text = tr("Cajas de vuelta")
+     detail.text += "\n" + tr("Devuelve la caja a Mercado Brisa. Si está cerrado, usa la recepción exterior.")
     keys.text = tr("Esc  Volver a la mochila")
     return
    keys.text += tr("     Intro  Consultar encargo")

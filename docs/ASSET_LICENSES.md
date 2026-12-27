@@ -130,3 +130,9 @@ Origen del esqueleto y pistas superiores de marcha y carrera según [T04](#d2-t0
 | `assets/characters/d2/diego_Diego.png` | `8ece3622c1ee9b1767640afe06cd70af9dc131228d0c78a7162faa36019d93f3` |
 
 Para reexportar con Blender 4.5.9, usar el comando de T04 con el editable de Diego y una salida separada `builds/mvp/diego-check.glb`.
+
+## D3-T03 · Zona de carga y recepción exterior
+
+La caja abierta, el rótulo de la zona de carga y el depósito exterior son modelado original de Urban Life Game en Blender 4.5.9. La [fuente](../tools/build_loading_d3.py) reutiliza las funciones de modelado de Street y emplea materiales de color sin texturas externas. El recurso es editable y redistribuible con el proyecto según sus términos. Coste adicional 0 €.
+
+[loading_d3.glb](../assets/environment/loading_d3.glb) · SHA-256 `1d717cd70eb62a4517e4a9b0166947a6b2e8e6df96089d07e510ae0e06fe92f1`. El script genera la copia en `builds/mvp/blender`.

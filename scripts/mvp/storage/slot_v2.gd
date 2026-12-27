@@ -31,7 +31,7 @@ static func snapshot(game: Dictionary, kind: String, session: Session, played: i
   "written":int(now), "usec":int((now-int(now))*1000000), "played":played,
   "district":"brisa", "home":"studio", "date":session.date, "minutes":session.minutes,
   "balance":session.balance, "xp":session.xp, "capacity":session.capacity, "inventory":session.inventory.snapshot(),
-  "completed":["MIS-001"] if session.completed else []
+  "completed":session.completed_missions()
  }
  return next if _valid(next,game.slot) else {}
 
@@ -155,13 +155,17 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
   return false
  if not _valid_id(point.id) or point.id == game or not point.game is String or point.game != game:
   return false
- if not point.kind is String or point.kind != kind or not point.completed is Array or point.completed not in [[],["MIS-001"]]:
+ if not point.kind is String or point.kind != kind or not point.completed is Array:
+  return false
+ if point.completed not in [[],[Session.FIRST_MISSION],[Session.FIRST_MISSION,Session.BOX_MISSION]]:
   return false
  if not _bounded_int(point.written) or point.written == 0 or not _bounded_int(point.played):
   return false
  if point.district != "brisa" or point.home != "studio":
   return false
  if not _bounded_int(point.balance) or not _bounded_int(point.xp) or not _bounded_int(point.capacity):
+  return false
+ if Session.BOX_MISSION in point.completed and not point.has("inventory"):
   return false
  if not point.has("inventory"):
   var done: bool = not point.completed.is_empty()

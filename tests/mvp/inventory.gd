@@ -66,6 +66,58 @@ static func rules(check: Callable) -> void:
  check.call(state.capacity == 17 and bag.next_slot_price == 75 and not state.buy_slot()
   and state.balance == cash and bag.snapshot().bought_slots == 3,"bought slots add to permanent XP slots")
  print("Inventory rules OK: units, actions, allocation, costs and XP thresholds")
+ var boxes := Session.new()
+ check.call(not boxes.accept_box() and not boxes.collect_box() and not boxes.deliver_box(),"box starts locked")
+ boxes.step = Session.Step.MERCHANT
+ check.call(boxes.accept() and not boxes.accept_box() and boxes.deliver(),"MIS-001 precedes the box")
+ var pack := boxes.inventory
+ check.call(pack.receive("water",10) and boxes.accept_box() and not boxes.accept_box(),"accept once with a full bag")
+ check.call(not boxes.mis002_unlocked and not boxes.mis003_unlocked and boxes.mission_active
+  and not boxes.collect_box() and not boxes.deliver_box() and not boxes.begin_mission(),"full bag leaves mission active")
+ check.call(pack.remove(10,"consume") and boxes.collect_box() and not boxes.collect_box(),"one box after freeing space")
+ var unit: Dictionary = pack.units().back()
+ check.call(unit.item == "empty_box" and unit.protected and unit.loaned
+  and not pack.remove(unit.id,"discard") and not pack.remove(unit.id,"consume"),"box is a protected loan")
+ check.call(boxes.deliver_box() and not boxes.deliver_box() and not boxes.accept_box()
+  and boxes.xp == 25 and boxes.balance == 45 and boxes.free_slots == 1 and boxes.time_label() == "10:00"
+  and not boxes.mission_active and boxes.mis003_unlocked,"one delivery frees its slot and unlocks only the next offer")
+ print("MIS-002 rules OK")
+
+static func box_storage(check: Callable) -> void:
+ var store := Data.Store.new()
+ var saves := Data.service(store)
+ check.call(await saves.start(Format.new_game(1,"nico","Álex")) == Status.VALID,"box save fixture")
+ var adapter := Adapter.new(saves)
+ var state := saves.session
+ Data.deliver(saves)
+ await adapter.save_result(state)
+ check.call(await saves.save("manual",30) == Status.VALID,"manual after MIS-001")
+ var before := store.data.duplicate()
+ var first: Dictionary = saves.query(1,"manual").point
+ check.call(state.accept_box() and await saves.save("manual",32,true) == Status.ACTIVE
+  and state.collect_box() and await saves.save("auto",40) == Status.ACTIVE and store.data == before,"box blocks both save types")
+ store.trace.clear()
+ check.call(state.deliver_box(),"resolve MIS-002")
+ await adapter.save_result(state)
+ var point: Dictionary = saves.query(1,"auto").point
+ check.call(point.completed == ["MIS-001","MIS-002"] and point.balance == 45 and point.xp == 25
+  and point.inventory.items.is_empty() and point.capacity == 10 and point.minutes == 600,"box result in v2")
+ check.call(saves.query(1,"manual").point == first and store.trace.count("primary") == 1,"automatic updates only once")
+ var record := store.data.primary as String
+ for invalid in [record.replace('["MIS-001","MIS-002"]','["MIS-002"]'),
+  record.replace('["MIS-001","MIS-002"]','["MIS-002","MIS-001"]'),
+  record.replace('["MIS-001","MIS-002"]','["MIS-001","MIS-002","MIS-002"]'),
+  record.replace('"items":[]','"items":[{"id":1,"item":"empty_box"}]')]:
+  check.call(Format.decode(invalid,1).status == Status.INVALID,"reject impossible MIS-002 point")
+ check.call(Format.decode(record.replace('"xp":25','"xp":10'),1).status == Status.VALID,
+  "mission history remains valid after XP loss")
+ var loaded := Data.service(store)
+ check.call(loaded.load_point(1,"auto") == Status.VALID and loaded.session.mis003_unlocked
+  and not loaded.session.mission_active and not loaded.session.deliver_box() and not loaded.session.accept_box()
+  and store.data.primary == record,"restore result once")
+ check.call(loaded.load_point(1,"manual") == Status.VALID and loaded.session.mis002_unlocked
+  and not loaded.session.mis003_unlocked and loaded.session.balance == 20,"previous manual still offers the box")
+ print("MIS-002 storage OK")
 
 static func storage(check: Callable) -> void:
  var store := Data.Store.new()
