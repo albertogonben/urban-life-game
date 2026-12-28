@@ -173,7 +173,7 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
   return false
  if not point.kind is String or point.kind != kind or not point.completed is Array:
   return false
- if point.completed not in [[],[Session.FIRST_MISSION],[Session.FIRST_MISSION,Session.BOX_MISSION]]:
+ if point.completed not in [[],[Session.FIRST_MISSION],[Session.FIRST_MISSION,Session.BOX_MISSION],Session.TUTORIAL_MISSIONS]:
   return false
  if not _bounded_int(point.written) or point.written == 0 or not _bounded_int(point.played):
   return false

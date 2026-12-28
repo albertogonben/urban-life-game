@@ -50,6 +50,11 @@ func open_loan(principal: int, xp: int, issued_at: int, defer_age: bool) -> bool
 func loans() -> Array[Dictionary]:
  return _loans.duplicate(true)
 
+func start_deferred_loans(at: int) -> void:
+ for loan in _loans:
+  if loan.ages_from == null:
+   loan.ages_from = at
+
 func repay(id: int, balance: int) -> int:
  for index in _loans.size():
   var loan := _loans[index]

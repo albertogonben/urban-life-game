@@ -95,16 +95,22 @@ func remove(id: int, action: String) -> bool:
    return true
  return false
 
+func missing_for(requirements: Dictionary) -> Dictionary:
+ var missing := requirements.duplicate()
+ for unit in _items:
+  if missing.get(unit.item,0) > 0:
+   missing[unit.item] -= 1
+   if missing[unit.item] == 0:
+    missing.erase(unit.item)
+ return missing
+
 func begin(requirements: Dictionary, initial_loans: Dictionary) -> bool:
  if mission_active:
   return false
  for item in requirements:
   if not item is String or not allows(item,"deliver") or not requirements[item] is int or requirements[item] < 1:
    return false
- var missing := requirements.duplicate()
- for unit in _items:
-  if missing.get(unit.item,0) > 0:
-   missing[unit.item] -= 1
+ var missing := missing_for(requirements)
  var space := free_slots
  for item in initial_loans:
   var quantity = initial_loans[item]

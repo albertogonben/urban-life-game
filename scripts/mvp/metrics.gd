@@ -128,6 +128,8 @@ func _process(delta: float) -> void:
    "balance":session.balance,"xp":session.xp,"free":session.free_slots,"parcel":session.has_package,
    "completed":session.completed,"shopping":session.shopping_unlocked,"next":session.mis002_unlocked,
    "next_list":session.mis003_unlocked,"box_step":main.Session.BoxStep.keys()[session.box_step],
+   "list_step":main.Session.ListStep.keys()[session.list_step],"list_remaining":session.list_remaining,
+   "unlocked_repeatables":session.unlocked_repeatables,
    "camera":str(camera.name),"view":str(camera.global_transform),"facing":p.visual.rotation.y,
    "model":p.visual.character_id,"name":p.visual.display_name,"motion":p.visual.current_state,"pitch":p.rig.pitch,
    "visible":p.visual.visible,"arm":p.rig.camera.global_position.distance_to(p.rig.global_position),

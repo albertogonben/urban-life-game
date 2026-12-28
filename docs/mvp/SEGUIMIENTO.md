@@ -8,7 +8,7 @@ Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
-| D4 · Compra guiada y banco | D4-T01 verificada por DEV. |
+| D4 · Compra guiada y banco | D4-T01 y D4-T02 verificadas por DEV. |
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
@@ -16,7 +16,7 @@ Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Conectar el crédito a MIS-003 cuando se autorice la tarea correspondiente.
+**Próximo paso.** Continuar con el calendario de avisos y cobros y los cambios de hora del barrio cuando se autorice la tarea correspondiente.
 
 ## D1-T01 · Base ejecutable
 
@@ -479,3 +479,19 @@ Desde la raíz, configurar `GODOT_PATH` como en D1-T01. Entorno de prueba Window
 - La primera importación en sandbox falló al escribir la caché temporal. Se ejecutó Export en una copia aislada con acceso de escritura. Se repitieron Export y Run para verificar la fachada y las colisiones ajustadas, los recursos de importación definitivos, la vista de devolución y el caso de saldo insuficiente fuera de misión. El cambio es exclusivo del MVP. La prueba web del crédito se reserva para la integración de D4.
 
 **Pendientes.** Conectar MIS-003 y activar la antigüedad de sus préstamos al entregarla. Aplicar los avisos y los cobros en la tarea de calendario. El icono del banco corresponde al mapa de D5.
+
+## D4-T02 · La primera lista y crédito de la ventanilla
+
+Tras Cajas de vuelta, **E** junto a la vecina de la plaza abre la oferta. **Intro** acepta y **Esc** permite posponerla. Las unidades propias se asignan al pedido. Si falta pan o leche, el objetivo muestra los diez minutos de compra activa. Tras cinco segundos de déficit, señala la ventanilla, donde se pueden pedir 10 urbanitos y devolver 11. Con el crédito agotado, indica la ayuda de la vecina. En el catálogo se eligen y confirman los productos adelantados y su coste se descuenta al entregar. **I** abre la mochila y **Tab** muestra la lista.
+
+Al caducar, el automático libera las unidades propias, retira las adelantadas y conserva saldo, XP y deudas. La vecina vuelve a ofrecer el encargo. Al completar la lista desaparece el contador. La entrega paga 30 urbanitos menos el adelanto efectivo y 20 XP, activa los tres desbloqueos y guarda a las 10:00. El reloj y la antigüedad de los préstamos del tutorial empiezan en ese punto. El aviso final aparece una vez con el control disponible.
+
+### Pruebas de D4-T02
+
+Candidata con los cambios locales de D4-T02 sobre `2706aa9`. Windows 10.0.26300, Windows PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Ejecutar desde la raíz.
+
+- A y B · `Mvp.ps1 Export` PASS. Incluye Rules, Storage, Route y exportación web sin hilos. Las [pruebas MIS-003](../../tests/mvp/list_mission.gd) cubren fondos exactos, gasto tras aceptar, productos propios, compra normal, crédito, caducidad, reintento, adelanto, restauración de deudas, puntos manual y automático y avance del reloj. [Resumen de Export](../../builds/mvp/qa/runs/20261228-094646-385-Export/summary.json).
+- C · `Mvp.ps1 Run -ListMission` PASS. El [ensayo nativo](../../tests/mvp/list_route.gd) usa el diálogo de la plaza, la ventanilla y el catálogo. Comprueba pausas, cancelación del préstamo, compra, caducidad, oferta de reintento, compra con adelanto y entrega. Revisadas [oferta](../../builds/mvp/qa/list-offer.png), [guía al banco](../../builds/mvp/qa/list-bank-guide.png), [adelanto](../../builds/mvp/qa/list-advance.png), [revisión de compra](../../builds/mvp/qa/list-checkout.png) y [aviso final](../../builds/mvp/qa/list-complete.png). [Resumen de Run](../../builds/mvp/qa/runs/20261228-094605-701-Run/summary.json).
+- D · Con `Mvp.ps1 Serve` activo, `Mvp.ps1 Web -Suite ListMission -Captures` PASS. Playwright con Node 22.15.0 y Google Chrome 159.0.8154.113 visible a 1280 × 720, perfil persistente aislado y PCK idéntico al de Export. Recorre las tres misiones, verifica la compra, la pausa con pérdida de foco, la captura del ratón, el aviso final y el automático al cerrar y reabrir Chrome. Una pestaña con progreso anterior no puede sobrescribir el resultado. Revisadas [oferta](../../builds/mvp/qa/web-list-offer.png), [objetivo](../../builds/mvp/qa/web-list-buy.png) y [aviso final](../../builds/mvp/qa/web-list-complete.png). El primer intento se interrumpió por un argumento ausente en Playwright al comprobar el saldo. Se corrigió el ensayo y se repitió sobre el mismo PCK. [Resumen de Web](../../builds/mvp/qa/runs/20261228-095107-619-Web/summary.json).
+
+**Pendientes.** Avisos y cobros por calendario, ambientación de día y noche, ofertas repetibles de D5 y QA independiente de D4. El crédito y el adelanto se verificaron en Godot nativo. En Chrome se recorrió la compra con fondos propios. Se omiten la navegación interactiva de Codex, cubierta por Playwright, y la PoC por cambios exclusivos del MVP. Los intentos de importación restringidos fallaron al guardar archivos temporales de Godot. Las ejecuciones registradas de C y Export usaron una copia aislada con el importador fuera de esa restricción.

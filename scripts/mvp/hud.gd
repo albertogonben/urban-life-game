@@ -10,11 +10,11 @@ const OBJECTIVES := {
 const DESTINATIONS := {
  &"leave_home":"Salida", &"market":"Mercado Brisa", &"merchant":"Comerciante",
  &"leave_market":"Salida", &"neighbor":"Vecina de la plaza",
- &"box":"Zona de carga", &"box_drop":"Recepción exterior"}
+ &"box":"Zona de carga", &"box_drop":"Recepción exterior", &"bank":"Ventanilla del banco"}
 const MINT := Color("71f1d2")
 const GOLD := Color("ffda81")
 const INK := Color("0d2032ed")
-enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK }
+enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK, LIST_OFFER, LIST_ADVANCE }
 enum Counter { PARCEL, BUY, BOX_OFFER, BOX_ROUTE, BOX_DELIVER }
 
 class Icon extends Node2D:
@@ -56,9 +56,12 @@ var stock := StockPanel.new()
 var bank := BankPanel.new()
 var bank_open: bool:
  get: return dialog in [Dialog.BANK_GREETING,Dialog.BANK]
+var list_dialog: bool:
+ get: return dialog in [Dialog.LIST_OFFER,Dialog.LIST_ADVANCE]
 var counter_options: Array[Counter] = []
 var counter_index := 0
 var box_reward := false
+var reward_notice := false
 
 func card(size: int, color := Color.WHITE, accent := Color.TRANSPARENT) -> Label:
  var label := Label.new()
@@ -121,7 +124,7 @@ func open_counter(session: Session, box_available: bool) -> void:
  counter_index = 0
  show_dialog(Dialog.MENU)
 
-func show_dialog(next: Dialog) -> void:
+func show_dialog(next: Dialog, session: Session = null) -> void:
  dialog = next
  for item in [banner,speech,actions,details]:
   item.hide()
@@ -175,6 +178,18 @@ func show_dialog(next: Dialog) -> void:
    title = tr("Ventanilla   /   Banco de Barrio Brisa")
    line = tr("Hola. Aquí puedes consultar el crédito y devolver tus préstamos.")
    keys = tr("[Intro] Operaciones      [Esc] Cerrar")
+  Dialog.LIST_OFFER:
+   title = tr("La primera lista   /   Vecina de la plaza")
+   line = tr("¿Me traes una barra de pan y una botella de leche? También me sirven las de tu mochila.\n\nEncargo único · Fácil · Tras Cajas de vuelta · Mercado de 08:00 a 20:00\nCoste pendiente: %d urbanitos · Recompensa: 30 urbanitos y 20 XP\n10 minutos activos para reunir lo que falte. Entrega en la plaza sin límite.\nPenalizaciones: ninguna. Si caduca, conservas lo propio y las deudas.\nSe retira lo adelantado por la vecina y puedes volver a intentarlo.") % session.list_missing_cost()
+   keys = tr("[Intro] Aceptar      [Esc] Posponer     ·     Guardado bloqueado durante el encargo")
+   if not session.can_accept_list():
+    keys = tr("La compra requiere que abra Mercado Brisa.    [Esc] Cerrar")
+  Dialog.LIST_ADVANCE:
+   title = tr("Ayuda para la primera lista   /   Vecina de la plaza")
+   var cost := session.list_missing_cost()
+   line = tr("Dejaré pagado en Mercado Brisa lo que todavía te falta. Confirma allí los productos.\n\n%s\nAdelanto de %d urbanitos · Recompensa neta de %d urbanitos y 20 XP") % [
+    StockPanel.list_products(session),cost,Session.LIST_PAY-cost]
+   keys = tr("[Intro] Aceptar el adelanto      [Esc] Volver")
  show_text(actions,keys,base,.5)
  actions.position.y -= actions.size.y
  show_text(speech,line,Vector2(base.x,actions.position.y-6),.5)
@@ -183,6 +198,7 @@ func show_dialog(next: Dialog) -> void:
  banner.position.y -= banner.size.y
 
 func collected(session: Session) -> void:
+ reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
  notice.text = tr("Paquete protegido   ·   %d de %d huecos libres") % [session.free_slots,Session.CAPACITY]
@@ -190,6 +206,7 @@ func collected(session: Session) -> void:
  notice_left = 4
 
 func box_pickup_notice(session: Session, collected_box: bool) -> void:
+ reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
  notice.text = tr("Caja protegida   ·   %d de %d huecos libres") % [session.free_slots,session.capacity] if collected_box \
@@ -198,10 +215,20 @@ func box_pickup_notice(session: Session, collected_box: bool) -> void:
  notice_left = 4
 
 func rewarded(status: Autosave.Status, for_box := false) -> void:
+ reward_notice = true
  box_reward = for_box
  badge.shape = Icon.Shape.CHECK
  badge.queue_redraw()
  reward_text(status)
+ notice_left = 7
+
+func list_result(success: bool) -> void:
+ reward_notice = false
+ badge.shape = Icon.Shape.CHECK if success else Icon.Shape.PARCEL
+ badge.queue_redraw()
+ notice.text = tr("¡Ya formas parte de Barrio Brisa!\nHas completado tus primeros trabajos.\nYa hay nuevos encargos disponibles en el barrio.") if success \
+  else tr("Se acabó el plazo de compra.\nConservas tus compras y puedes volver a hablar con la vecina.")
+ notice.reset_size()
  notice_left = 7
 
 func reward_text(status: Autosave.Status) -> void:
@@ -213,9 +240,10 @@ func reward_text(status: Autosave.Status) -> void:
  notice.reset_size()
 
 func retried(status: Autosave.Status) -> void:
- if notice_left > 0:
+ if notice_left > 0 and reward_notice:
   reward_text(status)
- elif status == Autosave.Status.OK:
+ elif notice_left <= 0 and status == Autosave.Status.OK:
+  reward_notice = false
   badge.shape = Icon.Shape.CHECK
   badge.queue_redraw()
   notice.text = tr("Partida guardada")
@@ -245,6 +273,8 @@ func storage_warning(autosave: Autosave, session: Session, width: float) -> void
  show_text(warning,tr("!   Solo esta sesión") + "\n" + reason,Vector2(width-24,90),1)
 
 static func objective_text(session: Session) -> String:
+ if session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
+  return StockPanel.list_status(session)
  match session.box_step:
   Session.BoxStep.COLLECT: return "Recoge la caja en la zona de carga"
   Session.BoxStep.RETURN: return "Devuelve la caja a Mercado Brisa"
@@ -258,7 +288,8 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  if stock.visible or bank.visible:
   wallet.hide()
  else:
-  show_text(wallet,tr("%s     /     %d urbanitos") % [session.time_label(),session.balance],Vector2(size.x-24,22),1)
+  var time := tr("Barrio · %s") % session.time_label() if session.list_step == Session.ListStep.BUY else session.time_label()
+  show_text(wallet,tr("%s     /     %d urbanitos") % [time,session.balance],Vector2(size.x-24,22),1)
  var exploring := dialog == Dialog.NONE and not switching
  var goal := objective_text(session)
  objective.visible = exploring and not goal.is_empty()
@@ -267,14 +298,14 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  hint.visible = exploring and (session.step == Session.Step.EXIT or at_limit)
  if hint.visible:
   show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar     ·     I    Mochila"),Vector2(size.x/2,size.y-82),.5)
- pause.visible = not session.controlled and not switching and not ((stock.visible or bank_open) and OS.has_feature("web"))
+ pause.visible = not session.controlled and not switching and not ((stock.visible or bank_open or list_dialog) and OS.has_feature("web"))
  if pause.visible:
   show_text(pause,tr("Pausa   ·   Clic para jugar"),Vector2(size.x/2,90),.5)
  if exploring and session.controlled:
   notice_left = maxf(0,notice_left-delta)
  notice.visible = exploring and notice_left > 0
  if notice.visible:
-  show_text(notice,notice.text,Vector2(24,90 if objective.visible else 22))
+  show_text(notice,notice.text,Vector2(24,objective.position.y+objective.size.y+16 if objective.visible else 22))
 
 func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:
  if not target:

@@ -305,6 +305,14 @@ func start_dialog(id: StringName) -> void:
   return
  if id == &"merchant":
   hud.open_counter(session,autosave is GameAutosave)
+ elif session.list_step == Session.ListStep.DELIVER:
+  if session.deliver_list():
+   hud.list_result(true)
+  return
+ elif session.mis003_unlocked or session.can_approve_list_advance():
+  hud.show_dialog(Dialog.LIST_OFFER if session.mis003_unlocked else Dialog.LIST_ADVANCE,session)
+  pause_panel()
+  return
  elif session.deliver():
   hud.show_dialog(Dialog.THANKS)
   set_control(true)
@@ -347,6 +355,7 @@ func dialog_back() -> void:
  dialog_escape_ms = Time.get_ticks_msec()
  var stock_open := hud.stock.visible
  var bank_open := hud.bank_open
+ var list_open := hud.list_dialog
  if stock_open and hud.stock.back():
   return
  if hud.bank.visible and hud.bank.back():
@@ -357,7 +366,7 @@ func dialog_back() -> void:
  else:
   hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
  if hud.dialog == Dialog.NONE:
-  if (stock_open or bank_open) and OS.has_feature("web"):
+  if (stock_open or bank_open or list_open) and OS.has_feature("web"):
    request_control()
   else:
    set_control(session.controlled)
@@ -375,7 +384,7 @@ func dialog_input(event: InputEvent) -> void:
    if event.physical_keycode == KEY_I and hud.dialog == Dialog.SHOP:
     if hud.stock.action == Hud.StockPanel.Action.NONE:
      open_inventory()
-   elif event.physical_keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_ENTER,KEY_DELETE,KEY_SPACE]:
+   elif event.physical_keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_ENTER,KEY_DELETE,KEY_SPACE,KEY_TAB]:
     hud.stock.handle(event.physical_keycode)
   return
  if event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
@@ -412,6 +421,12 @@ func dialog_input(event: InputEvent) -> void:
    Dialog.BANK_GREETING:
     hud.show_dialog(Dialog.BANK)
     hud.bank.open(session)
+   Dialog.LIST_OFFER:
+    if session.accept_list():
+     dialog_back()
+   Dialog.LIST_ADVANCE:
+    if session.approve_list_advance():
+     dialog_back()
  if hud.dialog == Dialog.NONE:
   set_control(session.controlled)
 
@@ -431,7 +446,7 @@ func _input(event: InputEvent) -> void:
   await autosave.retry(session)
   hud.retried(autosave.status)
   return
- var panel_keyboard := (hud.stock.visible or hud.bank_open) and OS.has_feature("web")
+ var panel_keyboard := (hud.stock.visible or hud.bank_open or hud.list_dialog) and OS.has_feature("web")
  if hud.dialog != Dialog.NONE and (session.controlled or panel_keyboard or event.is_action_pressed("pause")):
   if not event.is_action_pressed("toggle_fps"):
    dialog_input(event)
@@ -561,7 +576,17 @@ func clear_path(space: PhysicsDirectSpaceState3D, origin: Vector3, target: Brisa
 
 func destination() -> Brisa.Target:
  var id: StringName
- if session.box_step in [Session.BoxStep.COLLECT,Session.BoxStep.RETURN]:
+ if session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
+  var list_target := &"market"
+  if session.list_step == Session.ListStep.DELIVER or session.list_help() == Session.ListHelp.NEIGHBOR:
+   list_target = &"neighbor"
+  elif session.list_help() == Session.ListHelp.BANK:
+   list_target = &"bank"
+  if in_shop:
+   id = &"merchant" if list_target == &"market" else &"leave_market"
+  else:
+   id = &"leave_home" if inside else list_target
+ elif session.box_step in [Session.BoxStep.COLLECT,Session.BoxStep.RETURN]:
   var collecting: bool = session.box_step == Session.BoxStep.COLLECT
   if in_shop:
    id = &"leave_market" if collecting else &"merchant"
@@ -591,6 +616,8 @@ func _physics_process(delta: float) -> void:
   played_seconds += delta
   autosave.saves.played += int(played_seconds)
   played_seconds = fmod(played_seconds,1.0)
+ if session.controlled and not switching and hud.dialog == Dialog.NONE and session.advance_time(delta):
+  hud.list_result(false)
  update_prompt()
  var limit: bool = not inside and world.near_limit(player.position.x)
  hud.refresh(session,switching,limit,delta,autosave)
@@ -614,7 +641,8 @@ func update_prompt() -> void:
   match selected.id:
    &"box": action = tr("[E] Recoger")
    &"box_drop": action = tr("[E] Entregar caja")
-   &"neighbor": action = tr("[E] Entregar")
+   &"neighbor":
+    action = tr("[E] Entregar") if session.has_package or session.list_step == Session.ListStep.DELIVER else tr("[E] Hablar")
    &"merchant", &"bank": action = tr("[E] Hablar")
    &"market": action = tr("[E] Entrar") if session.market_open else tr("Cerrado · 08:00–20:00 · Abre a las 08:00")
    _: action = tr("[E] Salir") if inside else tr("[E] Entrar")
