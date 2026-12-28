@@ -71,6 +71,7 @@ function Invoke-MvpWeb {
   Stock = @('chrome.cjs','--stock','--compact')
   Boxes = @('chrome.cjs','--boxes','--compact')
   ListMission = @('chrome.cjs','--list-mission','--compact')
+  BankCalendar = @('games.cjs','--bank-calendar')
   Selector = @('selector.cjs')
   Pause = @('games.cjs','--pause')
   Menu = @('games.cjs','--menu')
@@ -85,9 +86,10 @@ function Invoke-MvpWeb {
  }
  $params = $tests[$Suite]
  $params[0] = 'tests/mvp/' + $params[0]
- if ($Suite -in @('Journey','Persistence','Faults','Selector','Games','Pause','Menu') -and !$Captures) { $params += '--compact' }
+ if ($Suite -in @('Journey','Persistence','Faults','Selector','Games','Pause','Menu','BankCalendar') -and !$Captures) { $params += '--compact' }
  if ($Suite -eq 'Boxes' -and $Captures) { $params += '--boxes-captures' }
  if ($Suite -eq 'ListMission' -and $Captures) { $params += '--list-captures' }
+ if ($Suite -eq 'BankCalendar') { $params += "--port=$Port" }
  $log = Join-Path $report.directory 'chrome.log'
  Push-Location $source
  try {

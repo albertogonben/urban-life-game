@@ -98,6 +98,39 @@ func run() -> void:
  await frames(2)
  check(main.hud.dialog == main.Dialog.NONE and main.player.is_physics_processing()
   and main.selected != null and main.selected.id == &"bank","closing restores exterior controls")
+ await calendar(state)
  main.free()
  print("bank complete")
  quit()
+
+func calendar(state: Data.Format.Session) -> void:
+ const Session = Data.Format.Session
+ state.minutes = Session.MINUTES
+ state.accept_box()
+ state.collect_box()
+ state.deliver_box()
+ state.accept_list()
+ state.request_credit()
+ state.buy_item("bread")
+ state.buy_item("milk")
+ state.deliver_list()
+ state.advance_time((144*60-1)*Session.ACTIVE_SECONDS_PER_MINUTE + 2.3)
+ await open_window()
+ var before := state.clock_minute()
+ await frames(20)
+ check(state.clock_minute() == before and not main.hud.notice.visible,"bank panel freezes the calendar")
+ press(KEY_ESCAPE)
+ await frames(18)
+ check(main.hud.notice.visible and "Préstamo más antiguo #2" in main.hud.notice.text
+  and "Cobro en 24 h 00 min" in main.hud.notice.text and "puedes perder XP" in main.hud.notice.text,
+  "late reminder shows the debt, remaining time and risk")
+ await capture("calendar","bank")
+ state.begin_mission()
+ state.advance_time(24*60*Session.ACTIVE_SECONDS_PER_MINUTE)
+ await frames(2)
+ check("aplazado hasta que termine el encargo" in main.hud.notice.text,"show the deferred charge")
+ state.finish_mission(Session.Outcome.FAILURE)
+ main.hud.rewarded(main.autosave.status,true)
+ await frames(2)
+ check("Cajas de vuelta completada" in main.hud.notice.text and "Cobro automático de 11" in main.hud.notice.text,
+  "bank activity and ordinary mission notice share one card")

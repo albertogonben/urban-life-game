@@ -210,6 +210,8 @@ static func _valid_credit(point: Dictionary) -> bool:
    return false
   if loan.interest != Session.Credit.interest(loan.principal) or loan.issued_at > saved_at:
    return false
+  if loan.notices > Session.Credit.NOTICE_HOURS.size():
+   return false
   if not loan.get("collection_pending") is bool or not loan.has("ages_from"):
    return false
   if loan.ages_from == null:

@@ -8,7 +8,7 @@ Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
-| D4 · Compra guiada y banco | D4-T01 y D4-T02 verificadas por DEV. |
+| D4 · Compra guiada y banco | D4-T01 a D4-T03 verificadas por DEV. |
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
@@ -16,7 +16,7 @@ Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Continuar con el calendario de avisos y cobros y los cambios de hora del barrio cuando se autorice la tarea correspondiente.
+**Próximo paso.** Continuar con la ambientación de día y noche cuando se autorice la tarea correspondiente. QA independiente queda pendiente para la entrega integrada de D4.
 
 ## D1-T01 · Base ejecutable
 
@@ -495,3 +495,18 @@ Candidata con los cambios locales de D4-T02 sobre `2706aa9`. Windows 10.0.26300,
 - D · Con `Mvp.ps1 Serve` activo, `Mvp.ps1 Web -Suite ListMission -Captures` PASS. Playwright con Node 22.15.0 y Google Chrome 159.0.8154.113 visible a 1280 × 720, perfil persistente aislado y PCK idéntico al de Export. Recorre las tres misiones, verifica la compra, la pausa con pérdida de foco, la captura del ratón, el aviso final y el automático al cerrar y reabrir Chrome. Una pestaña con progreso anterior no puede sobrescribir el resultado. Revisadas [oferta](../../builds/mvp/qa/web-list-offer.png), [objetivo](../../builds/mvp/qa/web-list-buy.png) y [aviso final](../../builds/mvp/qa/web-list-complete.png). El primer intento se interrumpió por un argumento ausente en Playwright al comprobar el saldo. Se corrigió el ensayo y se repitió sobre el mismo PCK. [Resumen de Web](../../builds/mvp/qa/runs/20261228-095107-619-Web/summary.json).
 
 **Pendientes.** Avisos y cobros por calendario, ambientación de día y noche, ofertas repetibles de D5 y QA independiente de D4. El crédito y el adelanto se verificaron en Godot nativo. En Chrome se recorrió la compra con fondos propios. Se omiten la navegación interactiva de Codex, cubierta por Playwright, y la PoC por cambios exclusivos del MVP. Los intentos de importación restringidos fallaron al guardar archivos temporales de Godot. Las ejecuciones registradas de C y Export usaron una copia aislada con el importador fuera de esa restricción.
+
+## D4-T03 · Calendario bancario
+
+El reloj del barrio inicia la antigüedad de los préstamos del tutorial al entregar MIS-003. Desde entonces, el banco agrupa los avisos que coinciden y destaca el préstamo más antiguo que puede cobrar. Los últimos cuatro recordatorios indican el plazo restante y el riesgo de perder XP. A las 168 horas de juego, el banco cobra en orden de concesión. Si falta saldo para un préstamo, conserva el dinero y cancela la deuda con una pérdida máxima de 5 XP. Los cobros vencidos durante un encargo se resuelven después de su resultado, con un único autoguardado del conjunto. Fuera de misión, el resultado del cobro genera su propio automático.
+
+### Pruebas de D4-T03
+
+Candidata con los cambios locales de D4-T03 sobre `ae1cb1e`. Windows 10.0.26300, Windows PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Desde la raíz, configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · `Mvp.ps1 Export` PASS. Importación, Rules, Storage, Route y Web MVP sin hilos. Las [pruebas del banco](../../tests/mvp/credit.gd) cubren los 12 hitos con guardado y recarga, avisos agrupados, antigüedades distintas, saldo exacto, superior e insuficiente, pérdida de XP con suelo cero, huecos permanentes, devolución voluntaria durante el aplazamiento, cobros simultáneos de distinto importe y un solo automático al resolver el encargo. [Resumen de Export](../../builds/mvp/qa/runs/20261228-101327-293-Export/summary.json).
+- C · `Mvp.ps1 Run -Bank` PASS. [Ensayo nativo](../../tests/mvp/bank.gd) a 1280 × 720 con pausa del reloj en la ventanilla, [aviso de cobro inminente](../../builds/mvp/qa/bank-calendar.png), aplazamiento y resumen bancario integrado en la tarjeta de misión. [Resumen de Run](../../builds/mvp/qa/runs/20261228-101356-282-Run/summary.json).
+- D · `Mvp.ps1 Web -Suite BankCalendar -Port 8071 -Captures` PASS. Node 22.15.0 y Google Chrome 159.0.8154.113 visible a 1280 × 720, con perfil persistente aislado y PCK idéntico al de Export. El ensayo prepara dos préstamos un minuto antes del vencimiento del primero. Comprueba foco, captura del ratón, pausa por cambio de pestaña, [recordatorio e impago coincidentes](../../builds/mvp/qa/web-games-bank-calendar.png), escritura automática real, rechazo de la escritura desde una pestaña obsoleta y reapertura de Chrome sin repetir el aviso ni la penalización. [Resumen de Web](../../builds/mvp/qa/runs/20261228-101616-331-Web/summary.json).
+- El primer Validate quedó invalidado por la escritura bloqueada del registro de Godot. Export y Run completaron en copia aislada con acceso de escritura. Se usó el puerto 8071 porque el 8070 estaba ocupado. El ensayo de Chrome se repitió sobre el mismo PCK tras corregir el foco del lienzo al reabrir el perfil. Se reutiliza el recorrido completo de D4-T02 y se omiten E y la PoC por cobertura automatizada y alcance exclusivo del MVP, respectivamente.
+
+**Pendientes.** Ambientación de día y noche y QA independiente de D4. El aplazamiento se verificó con un encargo de ensayo. La comprobación con las ofertas repetibles jugables queda para D5.

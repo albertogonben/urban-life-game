@@ -3,7 +3,8 @@ extends RefCounted
 const Inventory = preload("res://scripts/mvp/session/inventory.gd")
 const Credit = preload("res://scripts/mvp/session/credit.gd")
 signal mission_resolved
-signal loan_repaid_outside_mission
+signal bank_settled_outside_mission
+signal bank_activity(report: Dictionary)
 
 enum Step { EXIT, MARKET, MERCHANT, DELIVERY, COMPLETE }
 enum BoxStep { INACTIVE, COLLECT, RETURN, COMPLETE }
@@ -133,7 +134,7 @@ func request_credit() -> bool:
  if not can_request_credit:
   return false
  var principal := Credit.TUTORIAL_PRINCIPAL
- if not credit.open_loan(principal,xp,Credit.minute_at(date,minutes),true):
+ if not credit.open_loan(principal,xp,clock_minute(),not tutorial_complete):
   return false
  balance += principal
  _update_list_purchase()
@@ -146,7 +147,7 @@ func repay_loan(id: int) -> bool:
  balance -= paid
  _update_list_purchase()
  if not mission_active:
-  loan_repaid_outside_mission.emit()
+  bank_settled_outside_mission.emit()
  return true
 
 func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
@@ -167,9 +168,11 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
   list_step = ListStep.COMPLETE if success else ListStep.INACTIVE
   _reset_list_attempt()
   if success:
-   credit.start_deferred_loans(Credit.minute_at(date,minutes))
+   credit.start_deferred_loans(clock_minute())
  if settle_deferred.is_valid():
   settle_deferred.call()
+ if tutorial_complete:
+  _advance_credit(false)
  _settling = false
  mission_resolved.emit()
  return true
@@ -295,7 +298,22 @@ func advance_time(delta: float) -> bool:
     var days := minutes / 1440
     date = Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_datetime_string(date))+days*86400)
     minutes %= 1440
+   if credit.total > 0 and _advance_credit(mission_active):
+    bank_settled_outside_mission.emit()
  return false
+
+func clock_minute() -> int:
+ return Credit.minute_at(date,minutes)
+
+func _advance_credit(defer_collection: bool) -> bool:
+ var report := credit.advance(clock_minute(),defer_collection,balance,xp)
+ balance -= report.charged
+ if report.xp_lost > 0:
+  xp -= report.xp_lost
+ var settled: bool = report.charged > 0 or report.cancelled > 0
+ if settled or not report.reminders.is_empty() or not report.deferred.is_empty():
+  bank_activity.emit(report)
+ return settled
 
 func time_label() -> String:
  return "%02d:%02d" % [minutes / 60.0, minutes % 60]

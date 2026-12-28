@@ -220,7 +220,9 @@ func enter_studio(saves: Saves) -> void:
  exterior_zoom = 3.2
  played_seconds = 0.0
  hud.notice_left = 0
+ hud.bank_notice_left = 0
  session = saves.session
+ session.bank_activity.connect(hud.show_bank_activity)
  autosave = GameAutosave.new(saves)
  player.visual.free()
  player.visual = Cast.visual(saves.identity.model)

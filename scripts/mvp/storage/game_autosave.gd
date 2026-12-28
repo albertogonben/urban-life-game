@@ -10,7 +10,7 @@ func _init(service: Saves) -> void:
  super(null)
  saves = service
  saves.session.mission_resolved.connect(_save_auto)
- saves.session.loan_repaid_outside_mission.connect(_save_auto)
+ saves.session.bank_settled_outside_mission.connect(_save_auto)
  sync_status()
 
 func sync_status() -> void:

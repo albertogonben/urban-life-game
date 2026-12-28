@@ -41,6 +41,9 @@ var pin := Icon.new()
 var badge := Icon.new()
 var dialog := Dialog.NONE
 var notice_left := 0.0
+var notice_text := ""
+var bank_notice_left := 0.0
+var bank_report := {}
 var objective: Label
 var wallet: Label
 var hint: Label
@@ -201,17 +204,15 @@ func collected(session: Session) -> void:
  reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
- notice.text = tr("Paquete protegido   ·   %d de %d huecos libres") % [session.free_slots,Session.CAPACITY]
- notice.reset_size()
+ set_notice_text(tr("Paquete protegido   ·   %d de %d huecos libres") % [session.free_slots,Session.CAPACITY])
  notice_left = 4
 
 func box_pickup_notice(session: Session, collected_box: bool) -> void:
  reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
- notice.text = tr("Caja protegida   ·   %d de %d huecos libres") % [session.free_slots,session.capacity] if collected_box \
-  else tr("Mochila llena. Libera un hueco con [I] para recoger la caja.")
- notice.reset_size()
+ set_notice_text(tr("Caja protegida   ·   %d de %d huecos libres") % [session.free_slots,session.capacity] if collected_box
+  else tr("Mochila llena. Libera un hueco con [I] para recoger la caja."))
  notice_left = 4
 
 func rewarded(status: Autosave.Status, for_box := false) -> void:
@@ -226,18 +227,53 @@ func list_result(success: bool) -> void:
  reward_notice = false
  badge.shape = Icon.Shape.CHECK if success else Icon.Shape.PARCEL
  badge.queue_redraw()
- notice.text = tr("¡Ya formas parte de Barrio Brisa!\nHas completado tus primeros trabajos.\nYa hay nuevos encargos disponibles en el barrio.") if success \
-  else tr("Se acabó el plazo de compra.\nConservas tus compras y puedes volver a hablar con la vecina.")
- notice.reset_size()
+ set_notice_text(tr("¡Ya formas parte de Barrio Brisa!\nHas completado tus primeros trabajos.\nYa hay nuevos encargos disponibles en el barrio.") if success
+  else tr("Se acabó el plazo de compra.\nConservas tus compras y puedes volver a hablar con la vecina."))
  notice_left = 7
 
 func reward_text(status: Autosave.Status) -> void:
- if box_reward:
-  notice.text = tr("Cajas de vuelta completada\n+%d urbanitos     +%d XP\nSiguiente encargo · La primera lista") % [Session.BOX_PAY,Session.BOX_EXPERIENCE]
- else:
-  notice.text = tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
- notice.text += "\n" + (tr("Partida guardada") if status == Autosave.Status.OK else tr("No se pudo guardar"))
+ var message := tr("Cajas de vuelta completada\n+%d urbanitos     +%d XP\nSiguiente encargo · La primera lista") % [Session.BOX_PAY,Session.BOX_EXPERIENCE] if box_reward \
+  else tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
+ set_notice_text(message + "\n" + (tr("Partida guardada") if status == Autosave.Status.OK else tr("No se pudo guardar")))
+
+func set_notice_text(message: String) -> void:
+ notice_text = message
+ notice.text = message
  notice.reset_size()
+
+func show_bank_activity(report: Dictionary) -> void:
+ bank_report = report
+ bank_notice_left = 4
+
+func bank_notice_text(session: Session) -> String:
+ var lines := PackedStringArray()
+ var oldest := {}
+ var has_reminder := false
+ var deferred := 0
+ for loan in session.credit.loans():
+  if loan.id in bank_report.deferred:
+   deferred += Session.Credit.due(loan)
+  if loan.ages_from == null or loan.collection_pending:
+   continue
+  has_reminder = has_reminder or loan.id in bank_report.reminders
+  if oldest.is_empty() or loan.ages_from < oldest.ages_from:
+   oldest = loan
+ if has_reminder:
+  lines.append(tr("Banco · Deuda total %d urbanitos\nPréstamo más antiguo #%d · %d urbanitos") % [
+   session.credit.total,oldest.id,Session.Credit.due(oldest)])
+  var age: int = session.clock_minute()-oldest.ages_from
+  if age >= Session.Credit.FINAL_NOTICES_HOUR*60:
+   var left := Session.Credit.COLLECTION_MINUTES-age
+   @warning_ignore("integer_division")
+   lines.append(tr("Cobro en %d h %02d min · Si falta saldo, puedes perder XP") % [left/60,left%60])
+ if deferred > 0:
+  lines.append(tr("Banco · Cobro de %d urbanitos aplazado hasta que termine el encargo") % deferred)
+ if bank_report.charged > 0:
+  lines.append(tr("Banco · Cobro automático de %d urbanitos") % bank_report.charged)
+ if bank_report.cancelled > 0:
+  lines.append(tr("Banco · Deuda cancelada por impago: %d urbanitos · XP perdida: %d") % [
+   bank_report.cancelled,bank_report.xp_lost])
+ return "\n".join(lines)
 
 func retried(status: Autosave.Status) -> void:
  if notice_left > 0 and reward_notice:
@@ -246,8 +282,7 @@ func retried(status: Autosave.Status) -> void:
   reward_notice = false
   badge.shape = Icon.Shape.CHECK
   badge.queue_redraw()
-  notice.text = tr("Partida guardada")
-  notice.reset_size()
+  set_notice_text(tr("Partida guardada"))
   notice_left = 3
 
 func storage_warning(autosave: Autosave, session: Session, width: float) -> void:
@@ -303,9 +338,16 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
   show_text(pause,tr("Pausa   ·   Clic para jugar"),Vector2(size.x/2,90),.5)
  if exploring and session.controlled:
   notice_left = maxf(0,notice_left-delta)
- notice.visible = exploring and notice_left > 0
+  bank_notice_left = maxf(0,bank_notice_left-delta)
+ var message := notice_text if notice_left > 0 else ""
+ if exploring and bank_notice_left > 0:
+  var bank_text := bank_notice_text(session)
+  if not bank_text.is_empty():
+   message = "\n".join([message,bank_text]) if not message.is_empty() else bank_text
+ badge.visible = notice_left > 0
+ notice.visible = exploring and not message.is_empty()
  if notice.visible:
-  show_text(notice,notice.text,Vector2(24,objective.position.y+objective.size.y+16 if objective.visible else 22))
+  show_text(notice,message,Vector2(24,objective.position.y+objective.size.y+16 if objective.visible else 22))
 
 func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:
  if not target:

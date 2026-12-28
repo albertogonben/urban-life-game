@@ -1,4 +1,4 @@
-// Real Web MVP menu, isolated Chrome profile. Port 8070 must be free.
+// Real Web MVP menu, isolated Chrome profile.
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
 const {mkdtempSync} = require('node:fs');
@@ -6,7 +6,9 @@ const {resolve} = require('node:path');
 const assert = require('node:assert/strict');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-const url = 'http://127.0.0.1:8070/?qa=1';
+const port = process.argv.find(arg=>arg.startsWith('--port='))?.slice(7) || '8070';
+const origin = 'http://127.0.0.1:'+port;
+const url = origin+'/?qa=1';
 const prefix = 'ulg.mvp.qa.slot-';
 const key = (n,part='primary') => prefix+n+'.'+part;
 const profile = mkdtempSync(resolve('builds/mvp/qa/games-profile-'));
@@ -156,6 +158,78 @@ async function focus() {
  assert.deepEqual(await read(3),game);
  assert.deepEqual(errors,[]);
  console.log('Third card, latest manual, editor, keyboard echo, pointer and focus OK');
+}
+
+async function bankCalendar() {
+ await open();
+ await press('n','Enter','Enter','Enter');
+ await wait(()=>window.mvpQA?.inside);
+ const fixture = await read(1);
+ const minuteAt = date => Date.parse(date+'T10:00:00Z')/60000+62135596800/60;
+ const loan = (id,date,notices) => ({
+  ages_from:minuteAt(date),collection_pending:false,id,interest:1,
+  issued_at:minuteAt(date),notices,principal:10
+ });
+ Object.assign(fixture.auto,{
+  balance:6,completed:['MIS-001','MIS-002','MIS-003'],date:'2027-01-08',minutes:599,xp:3,
+  credit:{last_id:2,loans:[loan(1,'2027-01-01',12),loan(2,'2027-01-02',8)]}
+ });
+ for (const part of ['primary','backup']) await put(key(1,part),JSON.stringify(fixture));
+ await reload();
+ await press('Enter');
+ await wait(()=>window.mvpQA.inside && window.mvpQA.time==='09:59');
+ const other = await context.newPage();
+ await visit(other);
+ await other.bringToFront();
+ await other.locator('canvas').focus();
+ await other.keyboard.press('Enter');
+ await other.waitForFunction(()=>window.mvpQA?.inside && window.mvpQA.time==='09:59');
+ await page.bringToFront();
+ const captureMouse = async tab => {
+  await tab.bringToFront();
+  await tab.locator('canvas').focus();
+  await tab.waitForFunction(()=>document.hasFocus() && document.visibilityState==='visible');
+  await tab.mouse.click(640,350,{delay:100});
+  await tab.waitForFunction(()=>window.mvpQA.active && document.pointerLockElement);
+ };
+ await captureMouse(page);
+ await other.bringToFront();
+ await page.waitForTimeout(3000);
+ await page.bringToFront();
+ await wait(()=>!window.mvpQA.active && !document.pointerLockElement);
+ assert.equal((await state()).time,'09:59');
+ assert.deepEqual(await read(1),fixture);
+
+ await captureMouse(page);
+ await wait(()=>window.mvpQA.xp===0 && window.mvpQA.notice.includes('Deuda cancelada por impago'));
+ const result = await state();
+ assert.match(result.notice,/Préstamo más antiguo #2[\s\S]*24 h 00 min[\s\S]*puedes perder XP/);
+ assert.match(result.notice,/Deuda cancelada por impago: 11 urbanitos · XP perdida: 3/);
+ assert.equal(result.balance,6);
+ await capture('bank-calendar');
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('ulg.mvp.qa.slot-1.primary')).auto.xp===0);
+ const saved = await read(1);
+ assert.equal(saved.auto.minutes,600);
+ assert.deepEqual(saved.auto.credit.loans,[loan(2,'2027-01-02',9)]);
+ assert.deepEqual(JSON.parse(await raw(key(1,'backup'))),fixture);
+
+ await other.bringToFront();
+ await captureMouse(other);
+ await other.waitForFunction(()=>window.mvpQA.xp===0 && window.mvpQA.save==='INVALID');
+ assert.deepEqual(await read(1),saved);
+ await context.close();
+ await open();
+ await press('Enter');
+ await wait(()=>window.mvpQA.inside && window.mvpQA.time==='10:00');
+ assert.equal((await state()).notice,'');
+ assert.equal((await state()).balance,6);
+ assert.equal((await state()).xp,0);
+ await captureMouse(page);
+ await wait(()=>window.mvpQA.time==='10:01');
+ assert.equal((await state()).notice,'');
+ assert.deepEqual(await read(1),saved);
+ assert.deepEqual(errors,[]);
+ console.log('Bank calendar Chrome OK: focus and pointer, grouped reminder and default, persistent automatic and stale tab');
 }
 
 async function run() {
@@ -308,10 +382,12 @@ async function run() {
 }
 
 (async () => {
- const server = spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File','tools/Mvp.ps1','Serve'],{windowsHide:true});
+ const server = spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File','tools/Mvp.ps1','Serve','-Port',port],{windowsHide:true});
  try {
-  assert.match(String(await Promise.race([once(server.stdout,'data'),once(server,'exit')])),/127.0.0.1:8070/);
-  if (process.argv.includes('--focus')) await focus();
+  const ready = await Promise.race([once(server.stdout,'data'),once(server.stderr,'data'),once(server,'exit')]);
+  assert.ok(String(ready).includes(origin),String(ready));
+  if (process.argv.includes('--bank-calendar')) await bankCalendar();
+  else if (process.argv.includes('--focus')) await focus();
   else if (process.argv.includes('--menu')) {
    await open();
    await require('./menu.cjs')({page,state,press,read,studio,capture,

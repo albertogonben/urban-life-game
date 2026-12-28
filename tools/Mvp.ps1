@@ -15,7 +15,7 @@ param(
  [switch]$Nico,
  [switch]$Diego,
  [ValidateSet('All','Rules','Storage','Route')][string]$Scope = 'All',
- [ValidateSet('Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games','Pause','Menu','Stock','Boxes','ListMission')][string]$Suite,
+ [ValidateSet('Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games','Pause','Menu','Stock','Boxes','ListMission','BankCalendar')][string]$Suite,
  [switch]$Captures
 )
 . "$PSScriptRoot/Common.ps1"
@@ -40,7 +40,7 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 if (!(Test-Path "$source/builds/.gdignore")) { New-Item "$source/builds/.gdignore" -ItemType File | Out-Null }
 $timer = [Diagnostics.Stopwatch]::StartNew()
 $catalog = @('import','Rules','Storage','Route','native','rig','export','notices',
- 'Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games','Pause','Menu','Stock','Boxes','ListMission')
+ 'Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games','Pause','Menu','Stock','Boxes','ListMission','BankCalendar')
 $fast = $Scope -in @('Rules','Storage')
 $cases = @(
  if ($Action -eq 'Web') { $Suite }

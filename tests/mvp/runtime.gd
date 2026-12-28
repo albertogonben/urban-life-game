@@ -385,6 +385,7 @@ func run() -> void:
   rules()
   preload("res://tests/mvp/inventory.gd").rules(check)
   preload("res://tests/mvp/credit.gd").rules(check)
+  preload("res://tests/mvp/credit.gd").calendar_rules(check)
   preload("res://tests/mvp/list_mission.gd").rules(check)
  if scope in ["all","storage"]:
   print("BEGIN Storage")
@@ -395,6 +396,7 @@ func run() -> void:
   await preload("res://tests/mvp/inventory.gd").storage(check)
   await preload("res://tests/mvp/inventory.gd").box_storage(check)
   await preload("res://tests/mvp/credit.gd").storage(check)
+  await preload("res://tests/mvp/credit.gd").calendar_storage(check)
   await preload("res://tests/mvp/list_mission.gd").storage(check)
  if scope in ["rules","storage"]:
   print("MVP OK ",scope)

@@ -4,6 +4,7 @@ const Data = preload("res://tests/mvp/saves.gd")
 const Session = Data.Format.Session
 const Credit = Session.Credit
 const GameAutosave = preload("res://scripts/mvp/storage/game_autosave.gd")
+const ListTrial = preload("res://tests/mvp/list_mission.gd")
 
 static func rules(check: Callable) -> void:
  var state := Session.new()
@@ -42,6 +43,144 @@ static func rules(check: Callable) -> void:
  var small := Credit.new()
  check.call(not small.open_loan(31,0,123,false),"principal that fits without interest is refused")
  print("Credit rules OK: 10/11, exact XP thresholds, rounded interest and whole repayments")
+
+static func calendar_rules(check: Callable) -> void:
+ for sample in [[11,25,0,25],[14,25,3,25],[6,25,6,20],[6,3,6,0],[6,0,6,0]]:
+  var state := Session.new()
+  start_tutorial_debt(state,1)
+  var reports := []
+  state.bank_activity.connect(func(report): reports.append(report))
+  state.advance_time(599)
+  check.call(state.credit.loans()[0].ages_from == null and reports.is_empty()
+   and state.minutes == Session.MINUTES,"tutorial debt does not age")
+  finish_tutorial(state)
+  state.balance = sample[0]
+  state.xp = 100
+  state.xp = sample[1]
+  advance_hours(state,168, -1)
+  check.call(state.credit.total == 11 and state.balance == sample[0] and state.xp == sample[1],
+   "no early collection")
+  var previous := reports.size()
+  state.advance_time(Session.ACTIVE_SECONDS_PER_MINUTE)
+  check.call(state.credit.total == 0 and state.balance == sample[2] and state.xp == sample[3]
+   and state.capacity == 11 and reports.size() == previous+1 and reports.back().reminders.is_empty()
+   and reports.back().xp_lost == sample[1]-sample[3],
+   "one settlement at hour 168, preserve slots: "+str(sample))
+
+ var staggered := Session.new()
+ start_tutorial_debt(staggered,2)
+ finish_tutorial(staggered)
+ advance_hours(staggered,1)
+ staggered.begin_mission({}, {}, true)
+ check.call(staggered.request_credit() and staggered.credit.loans()[2].ages_from == staggered.clock_minute(),
+  "post-tutorial loan ages from issuance")
+ staggered.finish_mission(Session.Outcome.FAILURE)
+ advance_hours(staggered,167)
+ check.call(staggered.credit.total == 11 and staggered.credit.loans()[0].id == 3,
+  "only loans reaching their own due time are collected")
+ advance_hours(staggered,1)
+ check.call(staggered.credit.total == 0,"staggered loan settles at its own deadline")
+
+ var voluntary := Session.new()
+ start_tutorial_debt(voluntary,1)
+ finish_tutorial(voluntary)
+ voluntary.begin_mission()
+ advance_hours(voluntary,168)
+ var balance := voluntary.balance
+ check.call(voluntary.credit.loans()[0].collection_pending and voluntary.repay_loan(1)
+  and voluntary.finish_mission(Session.Outcome.FAILURE) and voluntary.balance == balance-11,
+  "voluntary repayment after deferral prevents a later automatic charge")
+ print("Bank calendar rules OK: tutorial, independent ages, exact and insufficient funds, XP floor and permanent slots")
+
+static func start_tutorial_debt(state: Session, count: int) -> void:
+ ListTrial.after_boxes(state)
+ state.accept_list()
+ for i in count:
+  state.request_credit()
+
+static func finish_tutorial(state: Session) -> void:
+ state.buy_item("bread")
+ state.buy_item("milk")
+ state.deliver_list()
+
+static func advance_hours(state: Session, hours: int, minutes := 0) -> void:
+ state.advance_time((hours*60+minutes)*Session.ACTIVE_SECONDS_PER_MINUTE)
+
+static func calendar_storage(check: Callable) -> void:
+ var store := Data.Store.new()
+ var saves := Data.service(store)
+ await saves.start(Data.Format.new_game(1,"nico","Álex"))
+ var state := saves.session
+ var adapter := GameAutosave.new(saves)
+ var reports := []
+ state.bank_activity.connect(func(report): reports.append(report))
+ start_tutorial_debt(state,1)
+ state.credit.open_loan(8,state.xp,state.clock_minute(),true)
+ finish_tutorial(state)
+ await adapter.save_result(state)
+
+ var previous := 0
+ var hits := [24,48,72,84,96,108,120,132,144,150,156,162]
+ for index in hits.size():
+  var hour: int = hits[index]
+  advance_hours(state,hour-previous,-1)
+  check.call(reports.size() == index,"no early reminder at hour "+str(hour))
+  state.advance_time(Session.ACTIVE_SECONDS_PER_MINUTE)
+  check.call(reports.size() == index+1 and reports.back().reminders == [1,2]
+   and reports.back().charged == 0,"one grouped reminder at hour "+str(hour))
+  check.call(await saves.save("manual",index,true) == Data.Status.VALID,"save after reminder")
+  var reader := Data.service(store)
+  check.call(reader.load_point(1,"manual") == Data.Status.VALID
+   and reader.session.date == state.date and reader.session.minutes == state.minutes
+   and reader.session.credit.loans()[0].notices == index+1,"restore time and notice cursor")
+  reader.session.bank_activity.connect(func(report): reports.append(report))
+  reader.session.advance_time(Session.ACTIVE_SECONDS_PER_MINUTE)
+  check.call(reports.size() == index+1,"loading the reminder checkpoint does not repeat it")
+  state.restore(saves.current_game.manual)
+  previous = hour
+
+ # Add one staggered, smaller loan. Its third reminder coincides with collection
+ # for the first two loans, but only those two may settle at hour 168.
+ state.credit.open_loan(5,state.xp,state.clock_minute()-66*60,false)
+ state.balance = 6
+ state.xp = 25
+ await saves.save("manual",20,true)
+ var before: Dictionary = saves.current_game.manual.duplicate(true)
+ store.trace.clear()
+ check.call(state.begin_mission({"envelope":1},{"envelope":1}),"start an ordinary mission with protected inventory")
+ advance_hours(state,6)
+ advance_hours(state,1)
+ check.call(reports.size() == 13 and reports.back().deferred == [1,2] and reports.back().reminders == [3]
+  and state.credit.loans()[0].collection_pending and state.credit.total == 26 and state.balance == 6
+  and state.xp == 25 and store.trace.is_empty(),"due loans defer once without payment, XP or writes")
+ check.call(await saves.save("manual",21,true) == Data.Status.ACTIVE,"no save while collection is deferred by a mission")
+ var reopened := Data.service(store)
+ check.call(reopened.load_point(1,"manual") == Data.Status.VALID and not reopened.session.mission_active
+  and not reopened.session.credit.loans()[0].collection_pending and reopened.session.credit.total == 26
+  and reopened.session.clock_minute() == Credit.minute_at(before.date,before.minutes),
+  "closing during the mission restores the prior checkpoint")
+ check.call(state.finish_mission(Session.Outcome.SUCCESS,5,1) and not state.finish_mission(Session.Outcome.SUCCESS,5,1),
+  "resolve only once")
+ await adapter.save_result(state)
+ check.call(reports.size() == 14 and reports.back().charged == 11 and reports.back().cancelled == 9
+  and reports.back().xp_lost == 5 and state.balance == 0 and state.xp == 21 and state.credit.total == 6
+  and state.inventory.units().is_empty(),"reward and inventory precede ordered collection and default")
+ check.call(store.trace.count("primary") == 1 and saves.current_game.manual == before
+  and saves.current_game.auto.balance == 0 and saves.current_game.auto.xp == 21
+  and saves.current_game.auto.credit.loans == state.credit.loans(),"one combined automatic point")
+ check.call(reopened.load_point(1,"auto") == Data.Status.VALID and reopened.session.credit.loans()[0].id == 3
+  and reopened.session.xp == 21,"reload keeps the two closed loans closed")
+ state.begin_mission()
+ state.finish_mission(Session.Outcome.SUCCESS,12,5)
+ await adapter.save_result(state)
+ check.call(state.balance == 12 and state.xp == 26 and state.credit.total == 6 and reports.size() == 14,
+  "a later reward does not collect cancelled debts")
+ advance_hours(state,99)
+ await adapter.save_result(state)
+ check.call(reopened.load_point(1,"auto") == Data.Status.VALID and reopened.session.balance == 6
+  and reopened.session.xp == 26 and reopened.session.credit.total == 0 and reports.back().charged == 6,
+  "out-of-mission collection automatically persists the resulting state")
+ print("Bank calendar storage OK: 12 grouped notices, reloads, deferred mixed settlement and one combined save")
 
 static func storage(check: Callable) -> void:
  var store := Data.Store.new()
