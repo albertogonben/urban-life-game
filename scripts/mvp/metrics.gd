@@ -146,6 +146,10 @@ func _process(delta: float) -> void:
     "message":stock.message.text,"action":stock.Action.keys()[stock.action],"confirm":stock.confirm}
   if hud.dialog == main.Dialog.MENU:
    stats.counter = hud.speech.text
+  stats.mail_wait = session.mail_wait
+  if hud.dialog == main.Dialog.MAIL_OFFER:
+   stats.mail_offer = session.mail_offer
+   stats.mail_speech = hud.speech.text
   if main.autosave is GameAutosave:
    stats.pause = main.pause_menu.Page.keys()[main.pause_menu.page] if main.pause_menu else ""
    if main.pause_menu:

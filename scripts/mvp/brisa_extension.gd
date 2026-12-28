@@ -24,8 +24,7 @@ func build(world: Node3D, street: Node, kit: Node) -> void:
  gate.free()
  for id in [&"pond_mailbox",&"olmos_mailbox"]:
   var at: Vector3 = Routes.POINTS[id]+Vector3(0,0,-1.15)
-  place(mailbox,id,at)
-  Solid.collider(self,at+Vector3.UP*.67,Vector3(.65,1.34,.4))
+  world.add_prop(id,place(mailbox,id,at),Vector3(.65,1.34,.4),1.1)
  mailbox.free()
  for id in [&"arcade_collection",&"terrace_collection",&"boulevard_collection",&"warehouse_collection"]:
   var at: Vector3 = Routes.POINTS[id]+(Vector3.RIGHT if id == &"terrace_collection" else Vector3.FORWARD)*1.25
@@ -95,12 +94,13 @@ func housing(world: Node3D, kit: Node, at: Vector3, yaw: float) -> void:
  var shape := Vector3(6.6,9.3,9) if abs(yaw) == PI/2 else Vector3(9,9.3,6.6)
  Solid.collider(self,at+depth+Vector3.UP*4.65,shape)
 
-func place(template: MeshInstance3D, id: StringName, at: Vector3) -> void:
+func place(template: MeshInstance3D, id: StringName, at: Vector3) -> MeshInstance3D:
  var model := MeshInstance3D.new()
  model.name = id
  model.mesh = template.mesh
  model.position = at
  add_child(model)
+ return model
 
 func add_gate(template: MeshInstance3D, at: Vector3, yaw: float) -> void:
  var gate := Node3D.new()

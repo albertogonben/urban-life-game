@@ -10,11 +10,12 @@ const OBJECTIVES := {
 const DESTINATIONS := {
  &"leave_home":"Salida", &"market":"Mercado Brisa", &"merchant":"Comerciante",
  &"leave_market":"Salida", &"neighbor":"Vecina de la plaza",
- &"box":"Zona de carga", &"box_drop":"Recepción exterior", &"bank":"Ventanilla del banco"}
+ &"box":"Zona de carga", &"box_drop":"Recepción exterior", &"bank":"Ventanilla del banco",
+ &"olmos_mailbox":"Buzón de Los Olmos", &"pond_mailbox":"Buzón del estanque"}
 const MINT := Color("71f1d2")
 const GOLD := Color("ffda81")
 const INK := Color("0d2032ed")
-enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK, LIST_OFFER, LIST_ADVANCE }
+enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK, LIST_OFFER, LIST_ADVANCE, MAIL_OFFER }
 enum Counter { PARCEL, BUY, BOX_OFFER, BOX_ROUTE, BOX_DELIVER }
 
 class Icon extends Node2D:
@@ -59,11 +60,12 @@ var stock := StockPanel.new()
 var bank := BankPanel.new()
 var bank_open: bool:
  get: return dialog in [Dialog.BANK_GREETING,Dialog.BANK]
-var list_dialog: bool:
- get: return dialog in [Dialog.LIST_OFFER,Dialog.LIST_ADVANCE]
+var mission_dialog: bool:
+ get: return dialog in [Dialog.LIST_OFFER,Dialog.LIST_ADVANCE,Dialog.MAIL_OFFER]
 var counter_options: Array[Counter] = []
 var counter_index := 0
 var box_reward := false
+var mail_reward := 0
 var reward_notice := false
 
 func card(size: int, color := Color.WHITE, accent := Color.TRANSPARENT) -> Label:
@@ -193,6 +195,23 @@ func show_dialog(next: Dialog, session: Session = null) -> void:
    line = tr("Dejaré pagado en Mercado Brisa lo que todavía te falta. Confirma allí los productos.\n\n%s\nAdelanto de %d urbanitos · Recompensa neta de %d urbanitos y 20 XP") % [
     StockPanel.list_products(session),cost,Session.LIST_PAY-cost]
    keys = tr("[Intro] Aceptar el adelanto      [Esc] Volver")
+  Dialog.MAIL_OFFER:
+   title = tr("Correo del barrio   /   Repartidor en la zona de carga")
+   keys = tr("[Esc] Cerrar")
+   if session.mission_active:
+    line = tr("Termina el encargo activo antes de recoger otro sobre.")
+   elif session.mail_wait > 0.0:
+    var left := ceili(session.mail_wait)
+    @warning_ignore("integer_division")
+    line = tr("Próximo reparto en %d:%02d") % [left/60,left%60]
+   else:
+    var bonus := session.mail_night_bonus()
+    line = tr("Lleva este sobre a %s.\n\nReparto repetible · Fácil · 24 horas · Coste 0 · Sin plazo\n1 hueco protegido · Penalizaciones: ninguna\nRecompensa: %d urbanitos y %d XP · Plus nocturno: +%d urbanitos") % [
+     tr(DESTINATIONS[session.mail_offer]),session.mail_base_pay()+bonus,Session.MAIL_EXPERIENCE,bonus]
+    if session.free_slots > 0:
+     keys = tr("[Intro] Aceptar      [Esc] Posponer     ·     Guardado bloqueado durante el encargo")
+    else:
+     keys = tr("Mochila llena. Cierra la oferta y libera un hueco con [I].    [Esc] Cerrar")
  show_text(actions,keys,base,.5)
  actions.position.y -= actions.size.y
  show_text(speech,line,Vector2(base.x,actions.position.y-6),.5)
@@ -215,9 +234,10 @@ func box_pickup_notice(session: Session, collected_box: bool) -> void:
   else tr("Mochila llena. Libera un hueco con [I] para recoger la caja."))
  notice_left = 4
 
-func rewarded(status: Autosave.Status, for_box := false) -> void:
+func rewarded(status: Autosave.Status, for_box := false, for_mail := 0) -> void:
  reward_notice = true
  box_reward = for_box
+ mail_reward = for_mail
  badge.shape = Icon.Shape.CHECK
  badge.queue_redraw()
  reward_text(status)
@@ -234,6 +254,8 @@ func list_result(success: bool) -> void:
 func reward_text(status: Autosave.Status) -> void:
  var message := tr("Cajas de vuelta completada\n+%d urbanitos     +%d XP\nSiguiente encargo · La primera lista") % [Session.BOX_PAY,Session.BOX_EXPERIENCE] if box_reward \
   else tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
+ if mail_reward > 0:
+  message = tr("Correo del barrio completado\n+%d urbanitos     +%d XP") % [mail_reward,Session.MAIL_EXPERIENCE]
  set_notice_text(message + "\n" + (tr("Partida guardada") if status == Autosave.Status.OK else tr("No se pudo guardar")))
 
 func set_notice_text(message: String) -> void:
@@ -308,6 +330,8 @@ func storage_warning(autosave: Autosave, session: Session, width: float) -> void
  show_text(warning,tr("!   Solo esta sesión") + "\n" + reason,Vector2(width-24,90),1)
 
 static func objective_text(session: Session) -> String:
+ if session.mail_destination != &"":
+  return TranslationServer.translate("Entrega el sobre · %s") % TranslationServer.translate(DESTINATIONS[session.mail_destination])
  if session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
   return StockPanel.list_status(session)
  match session.box_step:
@@ -333,7 +357,7 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  hint.visible = exploring and (session.step == Session.Step.EXIT or at_limit)
  if hint.visible:
   show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar     ·     I    Mochila"),Vector2(size.x/2,size.y-82),.5)
- pause.visible = not session.controlled and not switching and not ((stock.visible or bank_open or list_dialog) and OS.has_feature("web"))
+ pause.visible = not session.controlled and not switching and not ((stock.visible or bank_open or mission_dialog) and OS.has_feature("web"))
  if pause.visible:
   show_text(pause,tr("Pausa   ·   Clic para jugar"),Vector2(size.x/2,90),.5)
  if exploring and session.controlled:

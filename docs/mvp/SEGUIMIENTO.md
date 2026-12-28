@@ -9,14 +9,14 @@ Rama activa `codex/d5-barrio-y-trabajos` desde `c7cdc7a`. F5 conserva la PoC.
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
-| D5 · Barrio y trabajos | D5-T01 verificada por DEV. |
+| D5 · Barrio y trabajos | D5-T01 y D5-T02 verificadas por DEV. |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Implementar los encargos repetibles de D5 cuando se autorice la siguiente tarea.
+**Próximo paso.** Implementar MIS-005 cuando se autorice la siguiente tarea de D5.
 
 ## D1-T01 · Base ejecutable
 
@@ -560,3 +560,29 @@ Desde la raíz, configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Win
 - Reutilizadas las pruebas completas de D4-T02 para crédito y compra, de D4-T03 para calendario y concurrencia y de D4-T04 para reapertura de Chrome con hora persistida. Se omitió E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
 
 **Pendientes.** D5 continúa con los encargos repetibles, el ajuste de importes y plazos, el mapa, el minimapa y el teléfono. QA independiente corresponde a la entrega integrada de D5. La prueba de juego y la medición comparativa de rendimiento quedan para D6.
+
+## D5-T02 · Correo del barrio
+
+El repartidor de la zona de carga ofrece MIS-004 a cualquier hora tras MIS-003. El sorteo incluye a la vecina, la ventanilla exterior y los dos buzones. El destino se mantiene al cerrar y reabrir la oferta y se excluye del siguiente sorteo tras una entrega. Aceptar es gratuito y requiere un hueco para el sobre protegido. El HUD guía al destinatario asignado. Al entregar, se libera el hueco, se pagan 5 XP y los urbanitos pactados y se autoguarda el resultado, incluidos los cobros bancarios aplazados.
+
+La calibración inicial usa rutas cortas de menos de 75 m, medias desde 75 m y largas desde 175 m. El plus del 25 % rige entre las 22:00 inclusive y las 06:00 exclusive. El importe queda fijado al aceptar.
+
+| Destino desde zona de carga | Medición a pie | Tramo | Día | Noche |
+|---|---:|---|---:|---:|
+| Ventanilla del banco | 15,59 m | Corto | 8 | 10 |
+| Vecina de la plaza | 22,05 m | Corto | 8 | 10 |
+| Buzón de Los Olmos | 139,00 m | Medio | 12 | 15 |
+| Buzón del estanque | 189,51 m | Largo | 16 | 20 |
+
+La espera de 90 segundos avanza con el control recuperado durante la exploración, incluido el regreso al repartidor. Cada punto conserva los milisegundos restantes, el último destino y el número de entregas de correo. Las partidas v2 anteriores arrancan con el correo disponible tras completar el tutorial. El bloqueo de guardado y la salida sin guardar durante el reparto siguen las reglas comunes de misión activa.
+
+### Pruebas de D5-T02
+
+Candidata con los cambios locales de D5-T02 sobre `aa838c5`. Windows 10.0.26300, Windows PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Godot nativo y Chrome visible a 1280 × 720. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-142504-533-Export/summary.json) PASS. Importación, Rules, Storage, Route y Web MVP sin hilos. Las [pruebas de correo](../../tests/mvp/mail.gd) cubren mochila llena, destino erróneo, cobro único, 90 segundos de espera, el cambio de tarifa a las 06:00 y las 22:00, guardado bloqueado durante el reparto y autoguardado único con un cobro bancario aplazado. La prueba [de rutas](../../tests/mvp/district_route.gd) valida las cuatro distancias y detecta regresiones de paso tras incorporar al repartidor.
+- C · [`Mvp.ps1 Run -Mail`](../../builds/mvp/qa/runs/20261228-142448-567-Run/summary.json) PASS. Revisadas la [oferta diurna](../../builds/mvp/qa/mail-oferta-dia.png), la [entrega a la vecina](../../builds/mvp/qa/mail-entrega-dia.png), el [depósito nocturno](../../builds/mvp/qa/mail-destino-noche.png) y la [consulta de espera](../../builds/mvp/qa/mail-espera.png). El ensayo comprueba que la espera se detiene mientras el diálogo está abierto.
+- D · [`Mvp.ps1 Web -Suite Mail -Port 8072 -Captures`](../../builds/mvp/qa/runs/20261228-142614-939-Web/summary.json) PASS. Playwright, Node 22.15.0 y Google Chrome 159.0.8154.113 con perfil aislado. Desde un punto v2 anterior al cambio, el [ensayo](../../tests/mvp/mail.cjs) sale del estudio, recoge el sobre con saldo cero y recorre la pasarela hasta el [buzón del estanque](../../builds/mvp/qa/web-games-mail-destino-noche.png). Comprueba puntero, foco, bloqueo de guardado y [pago nocturno de 20 urbanitos y 5 XP](../../builds/mvp/qa/web-games-mail-entrega-noche.png). Guarda la espera reducida, rechaza la escritura de una pestaña obsoleta y recupera ambos puntos al reabrir Chrome. Export y Web usaron el mismo PCK, SHA-256 `FC6AE320FB2D5055DC5DC333A9C3EBD0A230D8F362AB46A4C05B4361CD561949`.
+- Los ensayos iniciales se repitieron para redirigir el registro de Godot a un directorio escribible, corregir el orden de medición tras el desbloqueo del este y esperar al siguiente paso físico al reabrir la oferta en la prueba nativa. Se reutilizan las evidencias del tutorial de D5-T01. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** MIS-005 cuando se autorice. La convivencia de sus ofertas con la espera de correo se revisará al integrar ese encargo. Quedan la QA independiente de D5 y la calibración económica durante la prueba del MVP.

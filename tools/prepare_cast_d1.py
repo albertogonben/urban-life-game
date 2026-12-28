@@ -1,6 +1,7 @@
 """Blender 4.5.9. Derive only the required clips from the CC0 casting copies."""
 from pathlib import Path
 import hashlib
+import sys
 import bpy
 
 root = Path(__file__).resolve().parents[1]
@@ -59,7 +60,9 @@ def prepare(source, name, scale, clips):
                               export_format='GLB', export_animation_mode='NLA_TRACKS')
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and '--courier' in sys.argv:
+    prepare('man', 'courier', .39, {'Man_Idle': 'idle_loop'})
+elif __name__ == '__main__':
     prepare('driver_academy_head_rafa', 'merchant', 1.0, {'parado': 'idle_loop'})
     prepare('casual', 'neighbor', .39, {'Female_Idle': 'idle_loop'})
     prepare('man', 'rig_trial', .39, {'Man_Idle': 'rest', 'Man_Walk': 'step', 'Man_Run': 'dash'})

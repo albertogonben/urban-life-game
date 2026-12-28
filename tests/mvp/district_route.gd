@@ -105,6 +105,8 @@ func measure(id: String, running: bool) -> void:
   for index in range(1,leg.size()):
    await walk(point(leg[index]))
    if leg[index] is StringName:
+    if leg[index] == &"pond_mailbox" and id == "MIS-004" and not running:
+     check(absf(main.Session.MAIL_METRES[&"pond_mailbox"]-metres) < .15,"mail reference metres for pond")
     distances.append("%s=%.2f" % [leg[index],metres])
     times.append("%.2f" % (ticks/60.0))
     metres = 0.0
@@ -125,6 +127,27 @@ func tutorial_gates() -> void:
  await place(Vector3(94.5,0,17))
  await barrier(Brisa.Extension.SOUTH_GATE,Vector3.BACK)
  check(main.session.time_label()=="10:00" and main.session.unlocked_repeatables.is_empty(),"tutorial lock")
+
+func mail_routes() -> void:
+ var to_olmos: Array = WALKS["MIS-004"][0].slice(0,9)
+ to_olmos.append(&"olmos_mailbox")
+ var routes := {
+  &"neighbor":[&"loading_yard",LOADING_EXIT,&"plaza_neighbor"],
+  &"bank":[&"loading_yard",Vector3(82.5,0,9),Vector3(82.5,0,2.5),&"bank_window"],
+  &"olmos_mailbox":to_olmos,
+ }
+ player.test_running = false
+ var calibrated := true
+ for id: StringName in routes:
+  var leg: Array = routes[id]
+  await place(point(leg[0]))
+  metres = 0.0
+  ticks = 0
+  for index in range(1,leg.size()):
+   await walk(point(leg[index]))
+  print("MIS-004 walk %s=%.2f m %.2f s" % [id,metres,ticks/60.0])
+  calibrated = calibrated and absf(main.Session.MAIL_METRES[id]-metres) < .15
+ check(calibrated,"mail reference metres")
 
 func perimeter() -> void:
  for running in [false,true]:
@@ -176,6 +199,7 @@ func run() -> void:
    if id == "MIS-006":
     main.session.minutes = 600
    await measure(id,running)
+ await mail_routes()
  await place(Points[&"olmos_mailbox"])
  await walk(Vector3(192,0,34))
  await walk(Vector3(192,0,167))

@@ -302,6 +302,11 @@ func set_control(enabled: bool) -> void:
   update_prompt()
 
 func start_dialog(id: StringName) -> void:
+ if id == &"courier":
+  session.offer_mail()
+  hud.show_dialog(Dialog.MAIL_OFFER,session)
+  pause_panel()
+  return
  if id == &"bank":
   hud.show_dialog(Dialog.BANK_GREETING)
   pause_panel()
@@ -344,6 +349,16 @@ func deliver_box() -> void:
  if store == autosave:
   hud.rewarded(store.status,true)
 
+func deliver_mail(id: StringName) -> void:
+ var reward := session.mail_reward
+ if not session.deliver_mail(id):
+  return
+ update_prompt()
+ var store := autosave
+ await store.save_result(session)
+ if store == autosave:
+  hud.rewarded(store.status,false,reward)
+
 func open_inventory() -> void:
  var from_shop := hud.dialog == Dialog.SHOP
  hud.show_dialog(Dialog.INVENTORY)
@@ -361,7 +376,7 @@ func dialog_back() -> void:
  dialog_escape_ms = Time.get_ticks_msec()
  var stock_open := hud.stock.visible
  var bank_open := hud.bank_open
- var list_open := hud.list_dialog
+ var mission_open := hud.mission_dialog
  if stock_open and hud.stock.back():
   return
  if hud.bank.visible and hud.bank.back():
@@ -372,7 +387,7 @@ func dialog_back() -> void:
  else:
   hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
  if hud.dialog == Dialog.NONE:
-  if (stock_open or bank_open or list_open) and OS.has_feature("web"):
+  if (stock_open or bank_open or mission_open) and OS.has_feature("web"):
    request_control()
   else:
    set_control(session.controlled)
@@ -433,6 +448,9 @@ func dialog_input(event: InputEvent) -> void:
    Dialog.LIST_ADVANCE:
     if session.approve_list_advance():
      dialog_back()
+   Dialog.MAIL_OFFER:
+    if session.accept_mail():
+     dialog_back()
  if hud.dialog == Dialog.NONE:
   set_control(session.controlled)
 
@@ -452,7 +470,7 @@ func _input(event: InputEvent) -> void:
   await autosave.retry(session)
   hud.retried(autosave.status)
   return
- var panel_keyboard := (hud.stock.visible or hud.bank_open or hud.list_dialog) and OS.has_feature("web")
+ var panel_keyboard := (hud.stock.visible or hud.bank_open or hud.mission_dialog) and OS.has_feature("web")
  if hud.dialog != Dialog.NONE and (session.controlled or panel_keyboard or event.is_action_pressed("pause")):
   if not event.is_action_pressed("toggle_fps"):
    dialog_input(event)
@@ -460,20 +478,23 @@ func _input(event: InputEvent) -> void:
   return
  if event.is_action_pressed("interact"):
   if selected and selected == choose_target():
-   match selected.id:
-    &"box":
-     var picked := session.collect_box()
-     hud.box_pickup_notice(session,picked)
-     if picked:
-      world.update_box(false)
-      update_prompt()
-    &"box_drop":
-     deliver_box()
-    &"merchant", &"neighbor", &"bank":
-     talk_requested.emit(selected.id)
-    _:
-     if selected.id != &"market" or session.market_open:
-      cross_door(selected.id)
+   if selected.id == session.mail_destination:
+    deliver_mail(selected.id)
+   else:
+    match selected.id:
+     &"box":
+      var picked := session.collect_box()
+      hud.box_pickup_notice(session,picked)
+      if picked:
+       world.update_box(false)
+       update_prompt()
+     &"box_drop":
+      deliver_box()
+     &"merchant", &"neighbor", &"bank", &"courier":
+      talk_requested.emit(selected.id)
+     _:
+      if selected.id != &"market" or session.market_open:
+       cross_door(selected.id)
    get_viewport().set_input_as_handled()
  elif event is InputEventKey and event.physical_keycode == KEY_I and event.pressed and not event.echo \
    and session.controlled and not switching:
@@ -544,8 +565,11 @@ func choose_target() -> Brisa.Target:
  var best_alignment := -INF
  var nearest := INF
  for target in world.targets:
-  if target.id in [&"merchant",&"neighbor"] and not session.can_talk(target.id):
-   continue
+  if target.id != session.mail_destination:
+   if target.id in [&"merchant",&"neighbor"] and not session.can_talk(target.id):
+    continue
+   if target.id in [&"olmos_mailbox",&"pond_mailbox"]:
+    continue
   if target.id == &"box_drop" and (session.market_open or session.box_step != Session.BoxStep.RETURN):
    continue
   var offset: Vector3 = target.point-origin
@@ -583,7 +607,9 @@ func clear_path(space: PhysicsDirectSpaceState3D, origin: Vector3, target: Brisa
 
 func destination() -> Brisa.Target:
  var id: StringName
- if session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
+ if session.mail_destination != &"":
+  id = (&"leave_market" if in_shop else &"leave_home") if inside else session.mail_destination
+ elif session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
   var list_target := &"market"
   if session.list_step == Session.ListStep.DELIVER or session.list_help() == Session.ListHelp.NEIGHBOR:
    list_target = &"neighbor"
@@ -650,8 +676,10 @@ func update_prompt() -> void:
    &"box": action = tr("[E] Recoger")
    &"box_drop": action = tr("[E] Entregar caja")
    &"neighbor":
-    action = tr("[E] Entregar") if session.has_package or session.list_step == Session.ListStep.DELIVER else tr("[E] Hablar")
-   &"merchant", &"bank": action = tr("[E] Hablar")
+    action = tr("[E] Entregar") if session.has_package or session.list_step == Session.ListStep.DELIVER or session.mail_destination == &"neighbor" else tr("[E] Hablar")
+   &"olmos_mailbox", &"pond_mailbox": action = tr("[E] Depositar")
+   &"bank": action = tr("[E] Entregar") if session.mail_destination == &"bank" else tr("[E] Hablar")
+   &"merchant", &"courier": action = tr("[E] Hablar")
    &"market": action = tr("[E] Entrar") if session.market_open else tr("Cerrado · 08:00–20:00 · Abre a las 08:00")
    _: action = tr("[E] Salir") if inside else tr("[E] Entrar")
   if prompt.text != action:

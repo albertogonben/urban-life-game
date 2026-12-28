@@ -34,6 +34,9 @@ static func snapshot(game: Dictionary, kind: String, session: Session, played: i
   "credit":session.credit.snapshot(),
   "completed":session.completed_missions()
  }
+ if session.mail_deliveries > 0:
+  next[kind].mail = {"deliveries":session.mail_deliveries,"last":String(session.last_mail_destination),
+   "wait_ms":ceili(session.mail_wait*1000.0)}
  return next if _valid(next,game.slot) else {}
 
 static func encode(game: Dictionary) -> String:
@@ -95,6 +98,9 @@ static func _numbers(point: Dictionary) -> bool:
  if point.has("usec") and not _integer(point,"usec"):
   return false
  if point.has("credit") and not _credit_numbers(point.credit):
+  return false
+ if point.has("mail") and (not point.mail is Dictionary or not _integer(point.mail,"deliveries")
+  or not _integer(point.mail,"wait_ms")):
   return false
  if not point.has("inventory"):
   return true
@@ -166,7 +172,7 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
  # T01 points have second resolution. New points also order same-second saves.
  if point.has("usec") and (not point.usec is int or point.usec < 0 or point.usec >= 1000000):
   return false
- if point.size() != 13 + int(point.has("usec")) + int(point.has("inventory")) + int(point.has("credit")) or not point.has_all(["id","game","kind","written","played","district","home",
+ if point.size() != 13 + int(point.has("usec")) + int(point.has("inventory")) + int(point.has("credit")) + int(point.has("mail")) or not point.has_all(["id","game","kind","written","played","district","home",
   "date","minutes","balance","xp","capacity","completed"]):
   return false
  if not _valid_id(point.id) or point.id == game or not point.game is String or point.game != game:
@@ -183,6 +189,8 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
   return false
  if Session.BOX_MISSION in point.completed and not point.has("inventory"):
   return false
+ if point.has("mail") and not _valid_mail(point):
+  return false
  if not point.has("inventory"):
   var done: bool = not point.completed.is_empty()
   return (not point.has("credit") and point.date == Session.START_DATE and point.minutes is int and point.minutes == Session.MINUTES
@@ -193,6 +201,13 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
 
 static func _bounded_int(value: Variant) -> bool:
  return value is int and value >= 0 and value <= MAX_TIME
+
+static func _valid_mail(point: Dictionary) -> bool:
+ var mail = point.mail
+ return (Session.LIST_MISSION in point.completed and mail is Dictionary and mail.size() == 3
+  and _bounded_int(mail.get("deliveries")) and mail.deliveries > 0
+  and mail.get("last") is String and Session.MAIL_METRES.has(StringName(mail.last))
+  and _bounded_int(mail.get("wait_ms")) and mail.wait_ms <= int(Session.MAIL_WAIT*1000))
 
 static func _valid_credit(point: Dictionary) -> bool:
  var credit = point.credit

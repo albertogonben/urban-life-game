@@ -18,13 +18,18 @@ const BOX_EXPERIENCE := 15
 const FIRST_MISSION := "MIS-001"
 const BOX_MISSION := "MIS-002"
 const LIST_MISSION := "MIS-003"
+const MAIL_MISSION := "MIS-004"
 const TUTORIAL_MISSIONS := [FIRST_MISSION,BOX_MISSION,LIST_MISSION]
-const REPEATABLE_MISSIONS := ["MIS-004","MIS-005","MIS-006"]
+const REPEATABLE_MISSIONS := [MAIL_MISSION,"MIS-005","MIS-006"]
 const LIST_ITEMS := {"bread":1,"milk":1}
 const LIST_PAY := 30
 const LIST_EXPERIENCE := 20
 const LIST_LIMIT := 600.0
 const HELP_DELAY := 5.0
+const MAIL_EXPERIENCE := 5
+const MAIL_WAIT := 90.0
+# Walking distances from loading_yard, checked by the district route trial.
+const MAIL_METRES := {&"neighbor":22.05,&"bank":15.59,&"olmos_mailbox":139.0,&"pond_mailbox":189.51}
 const ACTIVE_SECONDS_PER_MINUTE := 2.5
 const MARKET_OPEN := 8 * 60
 const MARKET_CLOSE := 20 * 60
@@ -39,6 +44,12 @@ var list_step := ListStep.INACTIVE
 var list_remaining := 0.0
 var list_advance_approved := false
 var list_advance_paid := 0
+var mail_offer: StringName
+var mail_destination: StringName
+var mail_reward := 0
+var mail_wait := 0.0
+var mail_deliveries := 0
+var last_mail_destination: StringName
 var _help_seconds := 0.0
 var _clock_seconds := 0.0
 var date := START_DATE
@@ -102,6 +113,13 @@ func restore(point: Dictionary) -> void:
  box_step = BoxStep.COMPLETE if BOX_MISSION in point.completed else BoxStep.INACTIVE
  _reset_list_attempt()
  list_step = ListStep.COMPLETE if LIST_MISSION in point.completed else ListStep.INACTIVE
+ var mail: Dictionary = point.get("mail",{})
+ mail_offer = &""
+ mail_destination = &""
+ mail_reward = 0
+ mail_wait = mail.get("wait_ms",0) / 1000.0
+ mail_deliveries = mail.get("deliveries",0)
+ last_mail_destination = mail.get("last","")
  _clock_seconds = 0.0
 
 func buy_item(item: String, quantity := 1) -> bool:
@@ -169,6 +187,14 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
   _reset_list_attempt()
   if success:
    credit.start_deferred_loans(clock_minute())
+ if mail_destination != &"":
+  if success:
+   last_mail_destination = mail_destination
+   mail_deliveries += 1
+   mail_wait = MAIL_WAIT
+  mail_destination = &""
+  mail_offer = &""
+  mail_reward = 0
  if settle_deferred.is_valid():
   settle_deferred.call()
  if tutorial_complete:
@@ -280,6 +306,36 @@ func _reset_list_attempt() -> void:
 func deliver_list() -> bool:
  return list_step == ListStep.DELIVER and finish_mission(Outcome.SUCCESS,LIST_PAY-list_advance_paid,LIST_EXPERIENCE)
 
+func offer_mail() -> StringName:
+ if not tutorial_complete or mission_active or mail_wait > 0.0:
+  return &""
+ if mail_offer == &"":
+  var destinations := MAIL_METRES.keys()
+  destinations.erase(last_mail_destination)
+  mail_offer = destinations.pick_random()
+ return mail_offer
+
+func mail_base_pay() -> int:
+ var metres: float = MAIL_METRES[mail_offer]
+ return 8 if metres < 75.0 else (12 if metres < 175.0 else 16)
+
+func mail_night_bonus() -> int:
+ @warning_ignore("integer_division")
+ return mail_base_pay() / 4 if minutes >= 22*60 or minutes < 6*60 else 0
+
+func accept_mail() -> bool:
+ if not tutorial_complete or mail_wait > 0.0 or not MAIL_METRES.has(mail_offer) \
+  or not begin_mission({"envelope":1},{"envelope":1}):
+  return false
+ mail_destination = mail_offer
+ mail_reward = mail_base_pay() + mail_night_bonus()
+ mail_offer = &""
+ return true
+
+func deliver_mail(id: StringName) -> bool:
+ return mail_destination != &"" and id == mail_destination \
+  and finish_mission(Outcome.SUCCESS,mail_reward,MAIL_EXPERIENCE)
+
 func advance_time(delta: float) -> bool:
  if list_step == ListStep.BUY:
   list_remaining = maxf(0.0,list_remaining-delta)
@@ -288,6 +344,9 @@ func advance_time(delta: float) -> bool:
   if _needed_list_help() != ListHelp.NONE:
    _help_seconds = minf(HELP_DELAY,_help_seconds+delta)
  elif tutorial_complete:
+  mail_wait = maxf(0.0,mail_wait-delta)
+  if mail_wait < 0.000001:
+   mail_wait = 0.0
   _clock_seconds += delta
   var elapsed := floori((_clock_seconds+0.000001)/ACTIVE_SECONDS_PER_MINUTE)
   if elapsed > 0:
