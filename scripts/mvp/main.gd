@@ -33,6 +33,7 @@ var requesting_lock := false
 var dialog_escape_ms := -1000
 @onready var player = $Player
 @onready var hud: Hud = $HUD
+@onready var daylight = $Day
 
 func _enter_tree() -> void:
  # Preserve the isolated D1 and locomotion fixtures.
@@ -94,6 +95,7 @@ func _ready() -> void:
  open_menu()
 
 func open_menu() -> void:
+ daylight.update_time(session)
  hud.hide()
  player.hide()
  player.process_mode = PROCESS_MODE_DISABLED
@@ -220,7 +222,10 @@ func enter_studio(saves: Saves) -> void:
  exterior_zoom = 3.2
  played_seconds = 0.0
  hud.notice_left = 0
+ hud.bank_notice_left = 0
  session = saves.session
+ daylight.update_time(session)
+ session.bank_activity.connect(hud.show_bank_activity)
  autosave = GameAutosave.new(saves)
  player.visual.free()
  player.visual = Cast.visual(saves.identity.model)
@@ -297,10 +302,22 @@ func set_control(enabled: bool) -> void:
   update_prompt()
 
 func start_dialog(id: StringName) -> void:
+ if id == &"bank":
+  hud.show_dialog(Dialog.BANK_GREETING)
+  pause_panel()
+  return
  if not session.can_talk(id):
   return
  if id == &"merchant":
   hud.open_counter(session,autosave is GameAutosave)
+ elif session.list_step == Session.ListStep.DELIVER:
+  if session.deliver_list():
+   hud.list_result(true)
+  return
+ elif session.mis003_unlocked or session.can_approve_list_advance():
+  hud.show_dialog(Dialog.LIST_OFFER if session.mis003_unlocked else Dialog.LIST_ADVANCE,session)
+  pause_panel()
+  return
  elif session.deliver():
   hud.show_dialog(Dialog.THANKS)
   set_control(true)
@@ -330,9 +347,9 @@ func open_inventory() -> void:
  var from_shop := hud.dialog == Dialog.SHOP
  hud.show_dialog(Dialog.INVENTORY)
  hud.stock.open_inventory(session,from_shop)
- pause_stock()
+ pause_panel()
 
-func pause_stock() -> void:
+func pause_panel() -> void:
  # Leave Escape available to the canvas while navigating the panels in Chrome.
  if OS.has_feature("web"):
   pause_game()
@@ -342,7 +359,11 @@ func pause_stock() -> void:
 func dialog_back() -> void:
  dialog_escape_ms = Time.get_ticks_msec()
  var stock_open := hud.stock.visible
+ var bank_open := hud.bank_open
+ var list_open := hud.list_dialog
  if stock_open and hud.stock.back():
+  return
+ if hud.bank.visible and hud.bank.back():
   return
  if hud.dialog == Dialog.INVENTORY and hud.stock.from_shop:
   hud.show_dialog(Dialog.SHOP)
@@ -350,7 +371,7 @@ func dialog_back() -> void:
  else:
   hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
  if hud.dialog == Dialog.NONE:
-  if stock_open and OS.has_feature("web"):
+  if (stock_open or bank_open or list_open) and OS.has_feature("web"):
    request_control()
   else:
    set_control(session.controlled)
@@ -359,12 +380,16 @@ func dialog_input(event: InputEvent) -> void:
  if event.is_action_pressed("pause"):
   dialog_back()
   return
+ if hud.bank.visible:
+  if event is InputEventKey and event.pressed and not event.echo:
+   hud.bank.handle(event.physical_keycode)
+  return
  if hud.stock.visible:
   if event is InputEventKey and event.pressed and not event.echo:
    if event.physical_keycode == KEY_I and hud.dialog == Dialog.SHOP:
     if hud.stock.action == Hud.StockPanel.Action.NONE:
      open_inventory()
-   elif event.physical_keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_ENTER,KEY_DELETE,KEY_SPACE]:
+   elif event.physical_keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_ENTER,KEY_DELETE,KEY_SPACE,KEY_TAB]:
     hud.stock.handle(event.physical_keycode)
   return
  if event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
@@ -383,7 +408,7 @@ func dialog_input(event: InputEvent) -> void:
      Hud.Counter.BUY:
       hud.show_dialog(Dialog.SHOP)
       hud.stock.open_shop(session)
-      pause_stock()
+      pause_panel()
      Hud.Counter.BOX_OFFER:
       hud.show_dialog(Dialog.BOX_OFFER)
      Hud.Counter.BOX_ROUTE:
@@ -398,6 +423,15 @@ func dialog_input(event: InputEvent) -> void:
      hud.show_dialog(Dialog.NONE)
    Dialog.THANKS:
     hud.show_dialog(Dialog.NONE)
+   Dialog.BANK_GREETING:
+    hud.show_dialog(Dialog.BANK)
+    hud.bank.open(session)
+   Dialog.LIST_OFFER:
+    if session.accept_list():
+     dialog_back()
+   Dialog.LIST_ADVANCE:
+    if session.approve_list_advance():
+     dialog_back()
  if hud.dialog == Dialog.NONE:
   set_control(session.controlled)
 
@@ -412,13 +446,13 @@ func _input(event: InputEvent) -> void:
   get_viewport().set_input_as_handled()
   pause_menu.handle(event)
   return
- if event.is_action_pressed("retry_save") and session.controlled and not switching and not hud.stock.visible and autosave.can_retry(session):
+ if event.is_action_pressed("retry_save") and session.controlled and not switching and not hud.stock.visible and not hud.bank_open and autosave.can_retry(session):
   get_viewport().set_input_as_handled()
   await autosave.retry(session)
   hud.retried(autosave.status)
   return
- var stock_keyboard := hud.stock.visible and OS.has_feature("web")
- if hud.dialog != Dialog.NONE and (session.controlled or stock_keyboard or event.is_action_pressed("pause")):
+ var panel_keyboard := (hud.stock.visible or hud.bank_open or hud.list_dialog) and OS.has_feature("web")
+ if hud.dialog != Dialog.NONE and (session.controlled or panel_keyboard or event.is_action_pressed("pause")):
   if not event.is_action_pressed("toggle_fps"):
    dialog_input(event)
    get_viewport().set_input_as_handled()
@@ -434,7 +468,7 @@ func _input(event: InputEvent) -> void:
       update_prompt()
     &"box_drop":
      deliver_box()
-    &"merchant", &"neighbor":
+    &"merchant", &"neighbor", &"bank":
      talk_requested.emit(selected.id)
     _:
      if selected.id != &"market" or session.market_open:
@@ -485,6 +519,7 @@ func arrive(at: Vector3, yaw: float) -> void:
  player.position = at + Vector3.UP*.03
  player.recovery_point = player.position
  var rig = player.rig
+ rig.camera.environment = daylight.indoor if inside else null
  rig.yaw = yaw
  rig.rotation.y = yaw
  rig.pitch = -.25 if inside else -.08
@@ -547,7 +582,17 @@ func clear_path(space: PhysicsDirectSpaceState3D, origin: Vector3, target: Brisa
 
 func destination() -> Brisa.Target:
  var id: StringName
- if session.box_step in [Session.BoxStep.COLLECT,Session.BoxStep.RETURN]:
+ if session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
+  var list_target := &"market"
+  if session.list_step == Session.ListStep.DELIVER or session.list_help() == Session.ListHelp.NEIGHBOR:
+   list_target = &"neighbor"
+  elif session.list_help() == Session.ListHelp.BANK:
+   list_target = &"bank"
+  if in_shop:
+   id = &"merchant" if list_target == &"market" else &"leave_market"
+  else:
+   id = &"leave_home" if inside else list_target
+ elif session.box_step in [Session.BoxStep.COLLECT,Session.BoxStep.RETURN]:
   var collecting: bool = session.box_step == Session.BoxStep.COLLECT
   if in_shop:
    id = &"leave_market" if collecting else &"merchant"
@@ -573,10 +618,13 @@ func destination() -> Brisa.Target:
 func _physics_process(delta: float) -> void:
  if selector or pause_menu:
   return
- if autosave is GameAutosave and session.controlled and not hud.stock.visible:
+ if autosave is GameAutosave and session.controlled and not hud.stock.visible and not hud.bank_open:
   played_seconds += delta
   autosave.saves.played += int(played_seconds)
   played_seconds = fmod(played_seconds,1.0)
+ if session.controlled and not switching and hud.dialog == Dialog.NONE and session.advance_time(delta):
+  hud.list_result(false)
+ daylight.update_time(session)
  update_prompt()
  var limit: bool = not inside and world.near_limit(player.position.x)
  hud.refresh(session,switching,limit,delta,autosave)
@@ -600,8 +648,9 @@ func update_prompt() -> void:
   match selected.id:
    &"box": action = tr("[E] Recoger")
    &"box_drop": action = tr("[E] Entregar caja")
-   &"neighbor": action = tr("[E] Entregar")
-   &"merchant": action = tr("[E] Hablar")
+   &"neighbor":
+    action = tr("[E] Entregar") if session.has_package or session.list_step == Session.ListStep.DELIVER else tr("[E] Hablar")
+   &"merchant", &"bank": action = tr("[E] Hablar")
    &"market": action = tr("[E] Entrar") if session.market_open else tr("Cerrado · 08:00–20:00 · Abre a las 08:00")
    _: action = tr("[E] Salir") if inside else tr("[E] Entrar")
   if prompt.text != action:

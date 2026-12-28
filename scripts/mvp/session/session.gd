@@ -1,10 +1,15 @@
 extends RefCounted
 
 const Inventory = preload("res://scripts/mvp/session/inventory.gd")
+const Credit = preload("res://scripts/mvp/session/credit.gd")
 signal mission_resolved
+signal bank_settled_outside_mission
+signal bank_activity(report: Dictionary)
 
 enum Step { EXIT, MARKET, MERCHANT, DELIVERY, COMPLETE }
 enum BoxStep { INACTIVE, COLLECT, RETURN, COMPLETE }
+enum ListStep { INACTIVE, BUY, DELIVER, COMPLETE }
+enum ListHelp { NONE, BANK, NEIGHBOR }
 enum Outcome { SUCCESS, FAILURE, EXPIRED }
 const PAY := 20
 const EXPERIENCE := 10
@@ -12,6 +17,15 @@ const BOX_PAY := 25
 const BOX_EXPERIENCE := 15
 const FIRST_MISSION := "MIS-001"
 const BOX_MISSION := "MIS-002"
+const LIST_MISSION := "MIS-003"
+const TUTORIAL_MISSIONS := [FIRST_MISSION,BOX_MISSION,LIST_MISSION]
+const REPEATABLE_MISSIONS := ["MIS-004","MIS-005","MIS-006"]
+const LIST_ITEMS := {"bread":1,"milk":1}
+const LIST_PAY := 30
+const LIST_EXPERIENCE := 20
+const LIST_LIMIT := 600.0
+const HELP_DELAY := 5.0
+const ACTIVE_SECONDS_PER_MINUTE := 2.5
 const MARKET_OPEN := 8 * 60
 const MARKET_CLOSE := 20 * 60
 const CAPACITY := Inventory.BASE_CAPACITY
@@ -21,15 +35,28 @@ const START_DATE := "2027-01-01"
 var controlled := false
 var step := Step.EXIT
 var box_step := BoxStep.INACTIVE
+var list_step := ListStep.INACTIVE
+var list_remaining := 0.0
+var list_advance_approved := false
+var list_advance_paid := 0
+var _help_seconds := 0.0
+var _clock_seconds := 0.0
 var date := START_DATE
 var minutes := MINUTES
 var inventory := Inventory.new()
+var credit := Credit.new()
 var balance := 0
 var xp := 0:
  set(value):
   xp = maxi(value,0)
   inventory.award_xp_slots(xp)
 var _settling := false
+var _mission_credit := false
+
+var credit_enabled: bool:
+ get: return inventory.mission_active and _mission_credit and not _settling
+var can_request_credit: bool:
+ get: return credit_enabled and credit.available_principal(xp) >= Credit.TUTORIAL_PRINCIPAL
 
 var has_package: bool:
  get: return step == Step.DELIVERY
@@ -46,12 +73,18 @@ var shopping_unlocked: bool:
 var mis002_unlocked: bool:
  get: return completed and box_step == BoxStep.INACTIVE and not mission_active
 var mis003_unlocked: bool:
- get: return box_step == BoxStep.COMPLETE
+ get: return box_step == BoxStep.COMPLETE and list_step == ListStep.INACTIVE and not mission_active
+var tutorial_complete: bool:
+ get: return list_step == ListStep.COMPLETE
+var unlocked_repeatables: Array:
+ get: return REPEATABLE_MISSIONS.duplicate() if tutorial_complete else []
 var market_open: bool:
  get: return minutes >= MARKET_OPEN and minutes < MARKET_CLOSE
 
 func completed_missions() -> Array:
- if mis003_unlocked:
+ if tutorial_complete:
+  return TUTORIAL_MISSIONS.duplicate()
+ if box_step == BoxStep.COMPLETE:
   return [FIRST_MISSION,BOX_MISSION]
  return [FIRST_MISSION] if completed else []
 
@@ -62,9 +95,14 @@ func restore(point: Dictionary) -> void:
  inventory = Inventory.new()
  if point.has("inventory"):
   inventory.restore(point.inventory)
+ credit.restore(point.get("credit",{}))
+ _mission_credit = false
  xp = point.xp
  step = Step.EXIT if point.completed.is_empty() else Step.COMPLETE
  box_step = BoxStep.COMPLETE if BOX_MISSION in point.completed else BoxStep.INACTIVE
+ _reset_list_attempt()
+ list_step = ListStep.COMPLETE if LIST_MISSION in point.completed else ListStep.INACTIVE
+ _clock_seconds = 0.0
 
 func buy_item(item: String, quantity := 1) -> bool:
  var price := Inventory.price(item)
@@ -74,6 +112,7 @@ func buy_item(item: String, quantity := 1) -> bool:
  if not inventory.receive(item,quantity):
   return false
  balance -= quantity * price
+ _update_list_purchase()
  return true
 
 func buy_slot() -> bool:
@@ -82,10 +121,34 @@ func buy_slot() -> bool:
   return false
  balance -= price
  inventory.add_bought_slot()
+ _update_list_purchase()
  return true
 
-func begin_mission(requirements := {}, initial_loans := {}) -> bool:
- return not _settling and inventory.begin(requirements,initial_loans)
+func begin_mission(requirements := {}, initial_loans := {}, enables_credit := false) -> bool:
+ if _settling or not inventory.begin(requirements,initial_loans):
+  return false
+ _mission_credit = enables_credit
+ return true
+
+func request_credit() -> bool:
+ if not can_request_credit:
+  return false
+ var principal := Credit.TUTORIAL_PRINCIPAL
+ if not credit.open_loan(principal,xp,clock_minute(),not tutorial_complete):
+  return false
+ balance += principal
+ _update_list_purchase()
+ return true
+
+func repay_loan(id: int) -> bool:
+ var paid := credit.repay(id,balance)
+ if paid == 0:
+  return false
+ balance -= paid
+ _update_list_purchase()
+ if not mission_active:
+  bank_settled_outside_mission.emit()
+ return true
 
 func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
   settle_deferred := Callable()) -> bool:
@@ -96,12 +159,20 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
  balance = maxi(balance + money_delta,0)
  xp += xp_delta
  inventory.close(success)
+ _mission_credit = false
  if has_package:
   step = Step.COMPLETE if success else Step.MERCHANT
  if box_step in [BoxStep.COLLECT,BoxStep.RETURN]:
   box_step = BoxStep.COMPLETE if success else BoxStep.INACTIVE
+ if list_step in [ListStep.BUY,ListStep.DELIVER]:
+  list_step = ListStep.COMPLETE if success else ListStep.INACTIVE
+  _reset_list_attempt()
+  if success:
+   credit.start_deferred_loans(clock_minute())
  if settle_deferred.is_valid():
   settle_deferred.call()
+ if tutorial_complete:
+  _advance_credit(false)
  _settling = false
  mission_resolved.emit()
  return true
@@ -114,7 +185,8 @@ func crossed(door: StringName) -> void:
 
 func can_talk(id: StringName) -> bool:
  return (id == &"merchant" and (step == Step.MERCHANT or shopping_unlocked)) \
-  or (id == &"neighbor" and has_package)
+  or (id == &"neighbor" and (has_package or mis003_unlocked or list_step == ListStep.DELIVER
+   or can_approve_list_advance()))
 
 func accept() -> bool:
  if step != Step.MERCHANT or not begin_mission({"parcel":1},{"parcel":1}):
@@ -139,6 +211,109 @@ func collect_box() -> bool:
 
 func deliver_box() -> bool:
  return box_step == BoxStep.RETURN and finish_mission(Outcome.SUCCESS,BOX_PAY,BOX_EXPERIENCE)
+
+func list_missing() -> Dictionary:
+ return inventory.missing_for(LIST_ITEMS)
+
+func list_missing_cost() -> int:
+ var total := 0
+ for item in list_missing():
+  total += Inventory.price(item)
+ return total
+
+func list_help() -> ListHelp:
+ return _needed_list_help() if _help_seconds >= HELP_DELAY-0.000001 else ListHelp.NONE
+
+func _needed_list_help() -> ListHelp:
+ if list_step != ListStep.BUY or list_advance_approved or balance >= list_missing_cost():
+  return ListHelp.NONE
+ return ListHelp.BANK if can_request_credit else ListHelp.NEIGHBOR
+
+func can_accept_list() -> bool:
+ # The tutorial stays at 10:00. Both help routes fit within the 600-second purchase window.
+ return mis003_unlocked and (market_open or list_missing().is_empty())
+
+func accept_list() -> bool:
+ if not can_accept_list() or not begin_mission(LIST_ITEMS,{},true):
+  return false
+ list_step = ListStep.BUY
+ list_remaining = LIST_LIMIT
+ _update_list_purchase()
+ return true
+
+func can_approve_list_advance() -> bool:
+ return _needed_list_help() == ListHelp.NEIGHBOR
+
+func approve_list_advance() -> bool:
+ if not can_approve_list_advance():
+  return false
+ list_advance_approved = true
+ _help_seconds = 0.0
+ return true
+
+func list_advance_covers(item: String, quantity: int) -> bool:
+ return list_step == ListStep.BUY and list_advance_approved and quantity > 0 and quantity <= list_missing().get(item,0)
+
+func buy_advanced_item(item: String, quantity: int) -> bool:
+ if not list_advance_covers(item,quantity) or not inventory.receive(item,quantity,true):
+  return false
+ list_advance_paid += Inventory.price(item)*quantity
+ _update_list_purchase()
+ return true
+
+func _update_list_purchase() -> void:
+ if list_step != ListStep.BUY:
+  return
+ if inventory.can_finish(true):
+  list_step = ListStep.DELIVER
+  list_remaining = 0.0
+  _mission_credit = false
+ if _needed_list_help() == ListHelp.NONE:
+  _help_seconds = 0.0
+
+func _reset_list_attempt() -> void:
+ list_remaining = 0.0
+ list_advance_approved = false
+ list_advance_paid = 0
+ _help_seconds = 0.0
+
+func deliver_list() -> bool:
+ return list_step == ListStep.DELIVER and finish_mission(Outcome.SUCCESS,LIST_PAY-list_advance_paid,LIST_EXPERIENCE)
+
+func advance_time(delta: float) -> bool:
+ if list_step == ListStep.BUY:
+  list_remaining = maxf(0.0,list_remaining-delta)
+  if list_remaining <= 0.000001:
+   return finish_mission(Outcome.EXPIRED)
+  if _needed_list_help() != ListHelp.NONE:
+   _help_seconds = minf(HELP_DELAY,_help_seconds+delta)
+ elif tutorial_complete:
+  _clock_seconds += delta
+  var elapsed := floori((_clock_seconds+0.000001)/ACTIVE_SECONDS_PER_MINUTE)
+  if elapsed > 0:
+   _clock_seconds = maxf(0.0,_clock_seconds-elapsed*ACTIVE_SECONDS_PER_MINUTE)
+   minutes += elapsed
+   if minutes >= 1440:
+    @warning_ignore("integer_division")
+    var days := minutes / 1440
+    date = Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_datetime_string(date))+days*86400)
+    minutes %= 1440
+   if credit.total > 0 and _advance_credit(mission_active):
+    bank_settled_outside_mission.emit()
+ return false
+
+func clock_minute() -> int:
+ return Credit.minute_at(date,minutes)
+
+func _advance_credit(defer_collection: bool) -> bool:
+ var report := credit.advance(clock_minute(),defer_collection,balance,xp)
+ balance -= report.charged
+ if report.xp_lost > 0:
+  xp -= report.xp_lost
+ var settled: bool = report.charged > 0 or report.cancelled > 0
+ if settled or not report.reminders.is_empty() or not report.deferred.is_empty():
+  bank_activity.emit(report)
+ return settled
 
 func time_label() -> String:
  return "%02d:%02d" % [minutes / 60.0, minutes % 60]

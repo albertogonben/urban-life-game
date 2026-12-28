@@ -141,6 +141,7 @@ static func storage(check: Callable) -> void:
  var manual: Dictionary = saves.query(1,"manual").point
  var old_record := saves.current_game.duplicate(true)
  old_record.auto.erase("inventory")
+ old_record.auto.erase("credit")
  old_record.manual = null
  var legacy_store := Data.Store.new()
  legacy_store.data.primary = Format.encode(old_record)

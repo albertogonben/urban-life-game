@@ -148,6 +148,9 @@ func shop_input(key: Key) -> void:
     review(Action.BUY)
 
 func inventory_input(key: Key) -> void:
+ if key == KEY_TAB and session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
+  mission_detail = true
+  return
  if key == KEY_SPACE and session.balance >= session.inventory.next_slot_price:
   review(Action.EXPAND)
   return
@@ -178,7 +181,13 @@ func apply_action() -> void:
   Action.BUY:
    var product: String = PRODUCTS[shop_index]
    var paid := Inventory.price(product)*quantity
-   if session.buy_item(product,quantity):
+   var covered := session.list_advance_covers(product,quantity)
+   var bought := session.buy_advanced_item(product,quantity) if covered else session.buy_item(product,quantity)
+   if bought and covered:
+    shop_message = tr("La vecina ha pagado %s · Descuento acumulado de %d urbanitos") % [
+     tr(NAMES[product]),session.list_advance_paid]
+    quantity = 1
+   elif bought:
     shop_message = tr("Compra realizada · %d × %s · %d CR pagados\nSaldo %d CR · %d huecos libres") % [
      quantity,tr(NAMES[product]),paid,session.balance,session.free_slots]
     quantity = 1
@@ -203,7 +212,7 @@ func shop_blocker() -> String:
  if missing_space > 0:
   reasons.append(tr("Libera %d huecos en la mochila.") % missing_space)
  var missing_money := quantity*Inventory.price(PRODUCTS[shop_index])-session.balance
- if missing_money > 0:
+ if missing_money > 0 and not session.list_advance_covers(PRODUCTS[shop_index],quantity):
   reasons.append(tr("Saldo insuficiente. Faltan %d CR.") % missing_money)
  return "\n".join(reasons)
 
@@ -234,7 +243,8 @@ func render_shop() -> void:
  if session.minutes >= 20*60:
   summary.text += tr("\nPuedes seguir comprando hasta salir.")
  for product in PRODUCTS:
-  rows.add_item("%s   ·   %d CR" % [tr(NAMES[product]),Inventory.price(product)])
+  var covered := tr("   ·   Adelanto") if session.list_advance_covers(product,1) else ""
+  rows.add_item("%s   ·   %d CR%s" % [tr(NAMES[product]),Inventory.price(product),covered])
  var product: String = PRODUCTS[shop_index]
  var price := Inventory.price(product)*quantity
  var owned := 0
@@ -244,7 +254,12 @@ func render_shop() -> void:
  item_title.text = tr(NAMES[product])
  detail.text = tr("Unidades   ‹  %d  ›\nEn la mochila   %d\n\nTotal   %d CR") % [quantity,owned,price]
  var blocker := shop_blocker()
- if blocker.is_empty():
+ if session.list_advance_covers(product,quantity):
+  detail.text += "\n" + tr("Paga la vecina · Tu saldo queda en %d urbanitos\nRecompensa tras este descuento   %d urbanitos") % [
+   session.balance,Session.LIST_PAY-session.list_advance_paid-price]
+  if not blocker.is_empty():
+   detail.text += "\n\n" + blocker
+ elif blocker.is_empty():
   detail.text += "\n" + tr("Saldo previsto   %d CR\nHuecos libres previstos   %d") % [
    session.balance-price,session.free_slots-quantity]
  else:
@@ -265,6 +280,14 @@ func render_inventory() -> void:
   rows.add_item("%02d   %s%s" % [index+1,tr(NAMES[unit.item]),"   🔒" if unit.protected else ""])
  message.text = inventory_message
  keys.text = tr("Esc  Volver")
+ var list_active := session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]
+ if list_active and mission_detail:
+  item_title.text = tr("La primera lista")
+  detail.text = list_status(session)
+  keys.text = tr("Esc  Volver a la mochila")
+  return
+ if list_active:
+  keys.text += tr("     Tab  Consultar la lista")
  if units.size() > 1:
   keys.text = tr("Arriba / Abajo  Elegir     ") + keys.text
  item_title.text = tr("La mochila está vacía")
@@ -298,3 +321,28 @@ func render_inventory() -> void:
   keys.text += tr("     Espacio  Ampliar")
  else:
   detail.text += "\n" + tr("Saldo insuficiente para ampliar.")
+
+static func list_products(session: Session) -> String:
+ var names := PackedStringArray()
+ var missing := session.list_missing()
+ for item in Session.LIST_ITEMS:
+  if missing.has(item):
+   names.append(TranslationServer.translate("Una barra de pan" if item == "bread" else "Una botella de leche"))
+ return " · ".join(names)
+
+static func list_status(session: Session) -> String:
+ if session.list_step == Session.ListStep.DELIVER:
+  return TranslationServer.translate("Entrega el pan y la leche a la vecina de la plaza")
+ var seconds := ceili(session.list_remaining-0.000001)
+ @warning_ignore("integer_division")
+ var countdown := TranslationServer.translate("Compra · %02d:%02d") % [seconds / 60,seconds % 60]
+ var text := "%s\n%s" % [list_products(session),countdown]
+ match session.list_help():
+  Session.ListHelp.BANK:
+   text += "\n" + TranslationServer.translate("Te faltan %d urbanitos. Pide 10 en el banco y devuelve 11.") % [
+    session.list_missing_cost()-session.balance]
+  Session.ListHelp.NEIGHBOR:
+   text += "\n" + TranslationServer.translate("Habla con la vecina. Puede dejar pagado lo que falta.")
+ if session.list_advance_approved:
+  text += "\n" + TranslationServer.translate("Recoge los productos pendientes en Mercado Brisa.")
+ return text
