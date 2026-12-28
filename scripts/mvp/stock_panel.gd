@@ -148,7 +148,7 @@ func shop_input(key: Key) -> void:
     review(Action.BUY)
 
 func inventory_input(key: Key) -> void:
- if key == KEY_TAB and session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
+ if key == KEY_TAB and (session.weekly_active or session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]):
   mission_detail = true
   return
  if key == KEY_SPACE and session.balance >= session.inventory.next_slot_price:
@@ -280,10 +280,10 @@ func render_inventory() -> void:
   rows.add_item("%02d   %s%s" % [index+1,tr(NAMES[unit.item]),"   🔒" if unit.protected else ""])
  message.text = inventory_message
  keys.text = tr("Esc  Volver")
- var list_active := session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]
+ var list_active := session.weekly_active or session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]
  if list_active and mission_detail:
-  item_title.text = tr("La primera lista")
-  detail.text = list_status(session)
+  item_title.text = tr("Pedido de la semana") if session.weekly_active else tr("La primera lista")
+  detail.text = weekly_status(session) if session.weekly_active else list_status(session)
   keys.text = tr("Esc  Volver a la mochila")
   return
  if list_active:
@@ -346,3 +346,23 @@ static func list_status(session: Session) -> String:
  if session.list_advance_approved:
   text += "\n" + TranslationServer.translate("Recoge los productos pendientes en Mercado Brisa.")
  return text
+
+static func weekly_products(order: Dictionary, missing: Dictionary) -> String:
+ var rows := PackedStringArray()
+ for item in PRODUCTS:
+  if order.has(item):
+   rows.append(TranslationServer.translate("%s: %d/%d") % [
+    TranslationServer.translate(NAMES[item]),order[item]-missing.get(item,0),order[item]])
+ return "  ·  ".join(rows)
+
+static func weekly_status(session: Session) -> String:
+ var rows := weekly_products(session.weekly_order,session.weekly_missing())
+ if session.weekly_delivery:
+  return rows + "\n" + TranslationServer.translate("Entrega el pedido a la vecina · Sin límite")
+ var seconds := ceili(session.weekly_remaining)
+ @warning_ignore("integer_division")
+ var text := TranslationServer.translate("Compra · %02d:%02d · Pendiente: %d urbanitos") % [
+  seconds/60,seconds%60,session.weekly_missing_cost()]
+ if session.weekly_shortfall > 0:
+  text += "\n" + TranslationServer.translate("Pide %d urbanitos en el banco.") % session.weekly_shortfall
+ return rows + "\n" + text

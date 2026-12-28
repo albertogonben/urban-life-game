@@ -3,7 +3,9 @@ extends RefCounted
 const Inventory = preload("res://scripts/mvp/session/inventory.gd")
 const Credit = preload("res://scripts/mvp/session/credit.gd")
 const Urgent = preload("res://scripts/mvp/session/urgent.gd")
+const Weekly = preload("res://scripts/mvp/session/weekly.gd")
 signal mission_resolved
+signal weekly_resolved(outcome: Outcome, money: int, experience: int)
 signal bank_settled_outside_mission
 signal bank_activity(report: Dictionary)
 
@@ -12,6 +14,7 @@ enum BoxStep { INACTIVE, COLLECT, RETURN, COMPLETE }
 enum ListStep { INACTIVE, BUY, DELIVER, COMPLETE }
 enum ListHelp { NONE, BANK, NEIGHBOR }
 enum Outcome { SUCCESS, FAILURE, EXPIRED }
+enum WeeklyBlocker { NONE, UNAVAILABLE, FUNDS, ROUTE }
 const PAY := 20
 const EXPERIENCE := 10
 const BOX_PAY := 25
@@ -21,7 +24,7 @@ const BOX_MISSION := "MIS-002"
 const LIST_MISSION := "MIS-003"
 const MAIL_MISSION := "MIS-004"
 const TUTORIAL_MISSIONS := [FIRST_MISSION,BOX_MISSION,LIST_MISSION]
-const REPEATABLE_MISSIONS := [MAIL_MISSION,"MIS-005","MIS-006"]
+const REPEATABLE_MISSIONS := [MAIL_MISSION,"MIS-005",Weekly.ID]
 const LIST_ITEMS := {"bread":1,"milk":1}
 const LIST_PAY := 30
 const LIST_EXPERIENCE := 20
@@ -59,6 +62,10 @@ var urgent_remaining := 0.0
 var urgent_reward := 0
 var urgent_xp := 0
 var urgent_wait := 0.0
+var weekly_offer: Dictionary = {}
+var weekly_order: Dictionary = {}
+var weekly_remaining := 0.0
+var weekly_wait := 0.0
 var _help_seconds := 0.0
 var _clock_seconds := 0.0
 var date := START_DATE
@@ -76,7 +83,13 @@ var _mission_credit := false
 var credit_enabled: bool:
  get: return inventory.mission_active and _mission_credit and not _settling
 var can_request_credit: bool:
- get: return credit_enabled and credit.available_principal(xp) >= Credit.TUTORIAL_PRINCIPAL
+ get: return credit_enabled and credit.available_principal(xp) >= (1 if weekly_active else Credit.TUTORIAL_PRINCIPAL)
+var weekly_shortfall: int:
+ get: return maxi(0,weekly_missing_cost()-balance) if weekly_active else 0
+var weekly_active: bool:
+ get: return not weekly_order.is_empty()
+var weekly_delivery: bool:
+ get: return weekly_active and inventory.can_finish(true)
 
 var has_package: bool:
  get: return step == Step.DELIVERY
@@ -131,6 +144,8 @@ func restore(point: Dictionary) -> void:
  last_mail_destination = mail.get("last","")
  _reset_urgent()
  urgent_wait = point.get("urgent_wait_ms",0) / 1000.0
+ _reset_weekly()
+ weekly_wait = point.get("weekly_wait_ms",0) / 1000.0
  _clock_seconds = 0.0
 
 func buy_item(item: String, quantity := 1) -> bool:
@@ -142,6 +157,7 @@ func buy_item(item: String, quantity := 1) -> bool:
   return false
  balance -= quantity * price
  _update_list_purchase()
+ _update_weekly_purchase()
  return true
 
 func buy_slot() -> bool:
@@ -151,6 +167,7 @@ func buy_slot() -> bool:
  balance -= price
  inventory.add_bought_slot()
  _update_list_purchase()
+ _update_weekly_purchase()
  return true
 
 func begin_mission(requirements := {}, initial_loans := {}, enables_credit := false) -> bool:
@@ -159,23 +176,25 @@ func begin_mission(requirements := {}, initial_loans := {}, enables_credit := fa
  _mission_credit = enables_credit
  return true
 
-func request_credit() -> bool:
- if not can_request_credit:
+func request_credit(principal := Credit.TUTORIAL_PRINCIPAL) -> bool:
+ if not can_request_credit or (not weekly_active and principal != Credit.TUTORIAL_PRINCIPAL):
   return false
- var principal := Credit.TUTORIAL_PRINCIPAL
  if not credit.open_loan(principal,xp,clock_minute(),not tutorial_complete):
   return false
  balance += principal
  _update_list_purchase()
+ _update_weekly_purchase()
  return true
 
 func repay_loan(id: int) -> bool:
+ var was_active := mission_active
  var paid := credit.repay(id,balance)
  if paid == 0:
   return false
  balance -= paid
  _update_list_purchase()
- if not mission_active:
+ _update_weekly_purchase()
+ if not was_active:
   bank_settled_outside_mission.emit()
  return true
 
@@ -185,6 +204,7 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
  if _settling or not inventory.can_finish(success):
   return false
  _settling = true
+ var reported_xp := maxi(-xp,xp_delta)
  balance = maxi(balance + money_delta,0)
  xp += xp_delta
  inventory.close(success)
@@ -209,12 +229,18 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
  if urgent_total > 0:
   urgent_wait = Urgent.WAIT
   _reset_urgent()
+ var was_weekly := weekly_active
+ if was_weekly:
+  weekly_wait = Weekly.WAIT
+  _reset_weekly()
  if settle_deferred.is_valid():
   settle_deferred.call()
  if tutorial_complete:
   _advance_credit(false)
  _settling = false
  mission_resolved.emit()
+ if was_weekly:
+  weekly_resolved.emit(outcome,money_delta,reported_xp)
  return true
 
 func crossed(door: StringName) -> void:
@@ -226,7 +252,7 @@ func crossed(door: StringName) -> void:
 func can_talk(id: StringName) -> bool:
  return (id == &"merchant" and (step == Step.MERCHANT or shopping_unlocked)) \
   or (id == &"neighbor" and (has_package or mis003_unlocked or list_step == ListStep.DELIVER
-   or can_approve_list_advance()))
+   or can_approve_list_advance() or tutorial_complete))
 
 func accept() -> bool:
  if step != Step.MERCHANT or not begin_mission({"parcel":1},{"parcel":1}):
@@ -396,6 +422,60 @@ func _reset_urgent() -> void:
  urgent_reward = 0
  urgent_xp = 0
 
+func offer_weekly() -> void:
+ if tutorial_complete and not mission_active and weekly_wait == 0.0 and weekly_offer.is_empty():
+  weekly_offer = Weekly.draw(xp)
+
+func weekly_missing() -> Dictionary:
+ return inventory.missing_for(weekly_order if weekly_active else weekly_offer)
+
+func weekly_missing_cost() -> int:
+ return Weekly.cost(weekly_missing())
+
+func weekly_blocker() -> WeeklyBlocker:
+ if not tutorial_complete or mission_active or weekly_wait > 0.0 or weekly_offer.is_empty():
+  return WeeklyBlocker.UNAVAILABLE
+ var cost := weekly_missing_cost()
+ if cost > balance+credit.available_principal(xp):
+  return WeeklyBlocker.FUNDS
+ if cost > 0 and not Weekly.purchase_fits(minutes*ACTIVE_SECONDS_PER_MINUTE+_clock_seconds,
+  1440*ACTIVE_SECONDS_PER_MINUTE,MARKET_OPEN*ACTIVE_SECONDS_PER_MINUTE,
+  MARKET_CLOSE*ACTIVE_SECONDS_PER_MINUTE,Weekly.quote(weekly_offer).seconds,cost > balance):
+  return WeeklyBlocker.ROUTE
+ return WeeklyBlocker.NONE
+
+func accept_weekly() -> bool:
+ if weekly_blocker() != WeeklyBlocker.NONE or not begin_mission(weekly_offer,{},true):
+  return false
+ weekly_order = weekly_offer
+ weekly_offer = {}
+ weekly_remaining = Weekly.quote(weekly_order).seconds
+ _update_weekly_purchase()
+ return true
+
+func deliver_weekly() -> bool:
+ if not weekly_delivery:
+  return false
+ var quote := Weekly.quote(weekly_order)
+ return finish_mission(Outcome.SUCCESS,quote.pay,quote.xp)
+
+func _update_weekly_purchase() -> bool:
+ if not weekly_active:
+  return false
+ if weekly_delivery:
+  weekly_remaining = 0.0
+  _mission_credit = false
+ elif weekly_remaining < 0.000001:
+  return finish_mission(Outcome.EXPIRED,0,-Weekly.PENALTY)
+ elif weekly_missing_cost() > balance+credit.available_principal(xp):
+  return finish_mission(Outcome.FAILURE,0,-Weekly.PENALTY)
+ return false
+
+func _reset_weekly() -> void:
+ weekly_offer.clear()
+ weekly_order.clear()
+ weekly_remaining = 0.0
+
 func advance_time(delta: float) -> bool:
  if list_step == ListStep.BUY:
   list_remaining = maxf(0.0,list_remaining-delta)
@@ -410,6 +490,9 @@ func advance_time(delta: float) -> bool:
   urgent_wait = maxf(0.0,urgent_wait-delta)
   if urgent_wait < 0.000001:
    urgent_wait = 0.0
+  weekly_wait = maxf(0.0,weekly_wait-delta)
+  if weekly_wait < 0.000001:
+   weekly_wait = 0.0
   _clock_seconds += delta
   var elapsed := floori((_clock_seconds+0.000001)/ACTIVE_SECONDS_PER_MINUTE)
   if elapsed > 0:
@@ -426,6 +509,9 @@ func advance_time(delta: float) -> bool:
    urgent_remaining = maxf(0.0,urgent_remaining-delta)
    if urgent_remaining < 0.000001:
     return finish_mission(Outcome.EXPIRED,0,-Urgent.PENALTY)
+  if weekly_active and not weekly_delivery:
+   weekly_remaining -= delta
+   return _update_weekly_purchase()
  return false
 
 func clock_minute() -> int:

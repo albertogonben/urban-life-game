@@ -76,6 +76,7 @@ function Invoke-MvpWeb {
   District = @('games.cjs','--district')
   Mail = @('games.cjs','--mail')
   Urgent = @('games.cjs','--urgent')
+  Weekly = @('games.cjs','--weekly')
   Selector = @('selector.cjs')
   Pause = @('games.cjs','--pause')
   Menu = @('games.cjs','--menu')
@@ -90,10 +91,10 @@ function Invoke-MvpWeb {
  }
  $params = $tests[$Suite]
  $params[0] = 'tests/mvp/' + $params[0]
- if ($Suite -in @('Journey','Persistence','Faults','Selector','Games','Pause','Menu','BankCalendar','Daylight','District','Mail','Urgent') -and !$Captures) { $params += '--compact' }
+ if ($Suite -in @('Journey','Persistence','Faults','Selector','Games','Pause','Menu','BankCalendar','Daylight','District','Mail','Urgent','Weekly') -and !$Captures) { $params += '--compact' }
  if ($Suite -eq 'Boxes' -and $Captures) { $params += '--boxes-captures' }
  if ($Suite -eq 'ListMission' -and $Captures) { $params += '--list-captures' }
- if ($Suite -in @('BankCalendar','Daylight','District','Mail','Urgent')) { $params += "--port=$Port" }
+ if ($Suite -in @('BankCalendar','Daylight','District','Mail','Urgent','Weekly')) { $params += "--port=$Port" }
  $log = Join-Path $report.directory 'chrome.log'
  Push-Location $source
  try {

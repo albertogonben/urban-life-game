@@ -150,6 +150,12 @@ func _process(delta: float) -> void:
   stats.urgent_wait = session.urgent_wait
   stats.urgent_remaining = session.urgent_remaining
   stats.urgent_pending = session.urgent_pending
+  stats.weekly_wait = session.weekly_wait
+  stats.weekly_remaining = session.weekly_remaining
+  stats.weekly_missing = session.weekly_missing() if session.weekly_active else {}
+  if hud.dialog == main.Dialog.WEEKLY_OFFER:
+   stats.weekly_offer = session.weekly_offer
+   stats.weekly_speech = hud.speech.text
   if hud.dialog == main.Dialog.URGENT_OFFER:
    stats.urgent_offer = session.urgent_offer
    stats.urgent_quote = session.urgent_quote

@@ -9,14 +9,14 @@ Rama activa `codex/d5-barrio-y-trabajos` desde `c7cdc7a`. F5 conserva la PoC.
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
-| D5 · Barrio y trabajos | D5-T01, D5-T02 y D5-T03 verificadas por DEV. |
+| D5 · Barrio y trabajos | D5-T01 a D5-T04 verificadas por DEV. |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Continuar con MIS-006 cuando se autorice la siguiente tarea de D5.
+**Próximo paso.** Continuar D5 con mapa, minimapa y teléfono cuando se autorice su alcance.
 
 ## D1-T01 · Base ejecutable
 
@@ -603,3 +603,20 @@ Candidata con los cambios locales de D5-T03 sobre `a05ce71`. Windows 10.0.26300,
 - Se repitió la importación por el fallo de escritura temporal del entorno restringido y la exportación tras corregir el ensayo de autoguardado y el texto de la oferta. En Chrome se corrigieron el orden canónico del punto v2 de prueba y los giros automatizados al retomar el control. Se reutilizan las evidencias del tutorial y el reparto de D5-T01 y D5-T02. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
 
 **Pendientes.** Incorporar los puntos al mapa cuando se autorice esa tarea. QA independiente de D5 y calibración de plazos y recompensas durante la prueba del MVP.
+
+## D5-T04 · Pedido de la semana
+
+Tras MIS-003, la vecina de la plaza ofrece una lista fija al presentarla, con 2, 3 o 4 tipos según la XP y de 1 a 3 unidades por tipo. La ficha muestra las unidades propias y las que faltan. Al aceptar se protegen las necesarias y se puede liberar espacio para las restantes. El préstamo requiere confirmación en ventanilla y permite elegir el importe. La compra se evalúa con el saldo y el crédito restante después de asignar las unidades adquiridas. Una lista completa se entrega a la vecina sin plazo.
+
+La comprobación de entrada usa 36 s a pie hasta la puerta según las mediciones de D5-T01. Se estiman 15 s para la ventanilla cuando hace falta crédito y 15 s para la compra dentro del mercado. La visita se mantiene si el cierre ocurre después de entrar. Tras entregar o fallar se autoguarda el resultado y comienza una espera de 180 s de juego activo para MIS-006. Las partidas v2 anteriores admiten el pedido sin espera inicial.
+
+### Pruebas de D5-T04
+
+Candidata con los cambios locales de D5-T04 sobre `0985aa8`. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-150549-659-Export/summary.json) PASS. Rules, Storage, Route y exportación web sin hilos. Las [pruebas](../../tests/mvp/weekly.gd) cubren compra parcial y sobrantes, cambios 99→100 y 199→200 XP, pedido de 12 unidades, entrada según horario, capital e intereses, caducidad y entrega fuera del plazo de compra. Verifican un solo resultado y autoguardado ante fondos insuficientes y caducidad simultánea, la espera inicial de 180 s y la conservación del tiempo restante en cada punto.
+- C · [`Mvp.ps1 Run -Weekly`](../../builds/mvp/qa/runs/20261228-150646-511-Run/summary.json) PASS. Nico a 1280 × 720. Revisadas la [oferta](../../builds/mvp/qa/weekly-oferta.png), la [confirmación del préstamo](../../builds/mvp/qa/weekly-credito.png), la [lista completa](../../builds/mvp/qa/weekly-lista-completa.png), la [entrega](../../builds/mvp/qa/weekly-entrega.png) y la [espera](../../builds/mvp/qa/weekly-espera.png). El ensayo elige el importe en la ventanilla y confirma un urbanito, compra las dos manzanas pendientes y entrega transcurrido el plazo original.
+- D · [`Mvp.ps1 Web -Suite Weekly -Port 8075 -Captures`](../../builds/mvp/qa/runs/20261228-150916-534-Web/summary.json) PASS. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720 con perfil aislado. Desde un punto v2 anterior, el [ensayo](../../tests/mvp/weekly.cjs) recorre estudio, plaza, mercado y plaza. En la [entrega](../../builds/mvp/qa/web-games-weekly-entrega.png) cobra 35 urbanitos y 10 XP por un pedido de cinco unidades con 12 urbanitos de compra pendiente. Comprueba foco, captura del ratón, pausa, bloqueo de guardado activo, rechazo de la pestaña obsoleta y reapertura de Chrome con la [espera](../../builds/mvp/qa/web-games-weekly-espera.png) del manual y el automático intacto. Export y Web usaron el mismo PCK, SHA-256 `38A5697839BFD9D4D44376E518E227A811A039BA14771528E995F71285ADAF12`.
+- Se repitió Export para dar a la importación un perfil escribible con las plantillas locales y validar el selector de importe del préstamo. Se repitió Web tras corregir la comprobación de reapertura, que apuntaba a la pestaña cerrada. Se reutilizan las mediciones de D5-T01 y las evidencias del tutorial, correo y recogida. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** QA independiente de D5 y calibración de importes, plazos y recorridos durante la prueba del MVP.

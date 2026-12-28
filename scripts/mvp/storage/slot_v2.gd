@@ -39,6 +39,8 @@ static func snapshot(game: Dictionary, kind: String, session: Session, played: i
    "wait_ms":ceili(session.mail_wait*1000.0)}
  if session.urgent_wait > 0.0:
   next[kind].urgent_wait_ms = ceili(session.urgent_wait*1000.0)
+ if session.weekly_wait > 0.0:
+  next[kind].weekly_wait_ms = ceili(session.weekly_wait*1000.0)
  return next if _valid(next,game.slot) else {}
 
 static func encode(game: Dictionary) -> String:
@@ -105,6 +107,8 @@ static func _numbers(point: Dictionary) -> bool:
   or not _integer(point.mail,"wait_ms")):
   return false
  if point.has("urgent_wait_ms") and not _integer(point,"urgent_wait_ms"):
+  return false
+ if point.has("weekly_wait_ms") and not _integer(point,"weekly_wait_ms"):
   return false
  if not point.has("inventory"):
   return true
@@ -177,7 +181,7 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
  if point.has("usec") and (not point.usec is int or point.usec < 0 or point.usec >= 1000000):
   return false
  var optional := int(point.has("usec")) + int(point.has("inventory")) + int(point.has("credit")) \
-  + int(point.has("mail")) + int(point.has("urgent_wait_ms"))
+  + int(point.has("mail")) + int(point.has("urgent_wait_ms")) + int(point.has("weekly_wait_ms"))
  if point.size() != 13 + optional or not point.has_all(["id","game","kind","written","played","district","home",
   "date","minutes","balance","xp","capacity","completed"]):
   return false
@@ -200,6 +204,10 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
  if point.has("urgent_wait_ms") and (Session.LIST_MISSION not in point.completed
   or not _bounded_int(point.urgent_wait_ms) or point.urgent_wait_ms == 0
   or point.urgent_wait_ms > int(Session.Urgent.WAIT*1000)):
+  return false
+ if point.has("weekly_wait_ms") and (Session.LIST_MISSION not in point.completed
+  or not _bounded_int(point.weekly_wait_ms) or point.weekly_wait_ms == 0
+  or point.weekly_wait_ms > int(Session.Weekly.WAIT*1000)):
   return false
  if not point.has("inventory"):
   var done: bool = not point.completed.is_empty()

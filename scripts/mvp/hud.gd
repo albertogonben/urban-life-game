@@ -18,7 +18,7 @@ const DESTINATIONS := {
 const MINT := Color("71f1d2")
 const GOLD := Color("ffda81")
 const INK := Color("0d2032ed")
-enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK, LIST_OFFER, LIST_ADVANCE, MAIL_OFFER, URGENT_OFFER }
+enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK, LIST_OFFER, LIST_ADVANCE, MAIL_OFFER, URGENT_OFFER, WEEKLY_OFFER }
 enum Counter { PARCEL, BUY, BOX_OFFER, BOX_ROUTE, BOX_DELIVER }
 
 class Icon extends Node2D:
@@ -64,12 +64,12 @@ var bank := BankPanel.new()
 var bank_open: bool:
  get: return dialog in [Dialog.BANK_GREETING,Dialog.BANK]
 var mission_dialog: bool:
- get: return dialog in [Dialog.LIST_OFFER,Dialog.LIST_ADVANCE,Dialog.MAIL_OFFER,Dialog.URGENT_OFFER]
+ get: return dialog in [Dialog.LIST_OFFER,Dialog.LIST_ADVANCE,Dialog.MAIL_OFFER,Dialog.URGENT_OFFER,Dialog.WEEKLY_OFFER]
 var counter_options: Array[Counter] = []
 var counter_index := 0
 var box_reward := false
 var mail_reward := 0
-var urgent_result_text := ""
+var job_result_text := ""
 var reward_notice := false
 
 func card(size: int, color := Color.WHITE, accent := Color.TRANSPARENT) -> Label:
@@ -234,6 +234,34 @@ func show_dialog(next: Dialog, session: Session = null) -> void:
      line += tr("\nPuedes aceptar. Libera espacio con [I] para recoger todas las bolsas.")
     keys = tr("[Intro] Aceptar      [Esc] Posponer     ·     Guardado bloqueado durante el encargo")
    keys += tr("      [Izq./Der.] Correo del barrio")
+  Dialog.WEEKLY_OFFER:
+   title = tr("Pedido de la semana   /   Vecina de la plaza")
+   keys = tr("[Esc] Cerrar")
+   if session.weekly_active:
+    line = StockPanel.weekly_status(session)
+   elif session.mission_active:
+    line = tr("Termina el encargo activo antes de aceptar el pedido.")
+   elif session.weekly_wait > 0.0:
+    line = tr("Próximo pedido en %s") % countdown(session.weekly_wait)
+   else:
+    var offer := session.weekly_offer
+    var missing := session.weekly_missing()
+    var quote := Session.Weekly.quote(offer)
+    var cost := Session.Weekly.cost(missing)
+    line = tr("%s\nCoste pendiente: %d urbanitos · Recompensa: %d urbanitos y %d XP") % [
+     StockPanel.weekly_products(offer,missing),cost,quote.pay,quote.xp]
+    if cost == 0:
+     line += "\n" + tr("La mochila cubre el pedido. Entrega en la plaza sin límite.")
+    else:
+     line += "\n" + tr("Compra: %s · Mercado de 08:00 a 20:00 · Entrega sin límite") % countdown(quote.seconds)
+     line += "\n" + tr("Si caduca o faltan fondos: −2 XP. Conservas tus compras y deudas.")
+    match session.weekly_blocker():
+     Session.WeeklyBlocker.FUNDS:
+      line += "\n" + tr("El saldo y el crédito disponible no cubren la compra.")
+     Session.WeeklyBlocker.ROUTE:
+      line += "\n" + tr("El trayecto y el horario del mercado no dejan tiempo suficiente para comprar.")
+     _:
+      keys = tr("[Intro] Aceptar      [Esc] Posponer     ·     Guardado bloqueado durante el encargo")
  show_text(actions,keys,base,.5)
  actions.position.y -= actions.size.y
  show_text(speech,line,Vector2(base.x,actions.position.y-6),.5)
@@ -260,7 +288,7 @@ func rewarded(status: Autosave.Status, for_box := false, for_mail := 0) -> void:
  reward_notice = true
  box_reward = for_box
  mail_reward = for_mail
- urgent_result_text = ""
+ job_result_text = ""
  badge.shape = Icon.Shape.CHECK
  badge.queue_redraw()
  reward_text(status)
@@ -274,9 +302,22 @@ func urgent_pickup_notice(picked: bool) -> void:
  notice_left = 4
 
 func urgent_result(status: Autosave.Status, success: bool, pay: int, experience: int) -> void:
- reward_notice = true
- urgent_result_text = tr("Recogida urgente completada\n+%d urbanitos     +%d XP") % [pay,experience] if success \
+ job_result_text = tr("Recogida urgente completada\n+%d urbanitos     +%d XP") % [pay,experience] if success \
   else tr("Se acabó el plazo de la recogida\nBolsas devueltas · −%d XP") % experience
+ show_job_result(status,success)
+
+func weekly_result(status: Autosave.Status, outcome: Session.Outcome, pay: int, experience: int) -> void:
+ match outcome:
+  Session.Outcome.SUCCESS:
+   job_result_text = tr("Pedido de la semana completado\n+%d urbanitos     +%d XP") % [pay,experience]
+  Session.Outcome.EXPIRED:
+   job_result_text = tr("Se acabó el plazo de compra\nConservas tus productos · −%d XP") % -experience
+  Session.Outcome.FAILURE:
+   job_result_text = tr("El saldo y el crédito ya no cubren el pedido\nConservas tus productos · −%d XP") % -experience
+ show_job_result(status,outcome == Session.Outcome.SUCCESS)
+
+func show_job_result(status: Autosave.Status, success: bool) -> void:
+ reward_notice = true
  badge.shape = Icon.Shape.CHECK if success else Icon.Shape.PARCEL
  badge.queue_redraw()
  reward_text(status)
@@ -295,8 +336,8 @@ func reward_text(status: Autosave.Status) -> void:
   else tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
  if mail_reward > 0:
   message = tr("Correo del barrio completado\n+%d urbanitos     +%d XP") % [mail_reward,Session.MAIL_EXPERIENCE]
- if not urgent_result_text.is_empty():
-  message = urgent_result_text
+ if not job_result_text.is_empty():
+  message = job_result_text
  set_notice_text(message + "\n" + (tr("Partida guardada") if status == Autosave.Status.OK else tr("No se pudo guardar")))
 
 func set_notice_text(message: String) -> void:
@@ -389,6 +430,8 @@ static func objective_text(session: Session) -> String:
   var task: String = destination_names(session.urgent_pending) if remaining > 0 else TranslationServer.translate("Entrega al repartidor")
   return TranslationServer.translate("Bolsas %d/%d · %s\n%s") % [
    session.urgent_total-remaining,session.urgent_total,countdown(session.urgent_remaining),task]
+ if session.weekly_active:
+  return StockPanel.weekly_status(session)
  if session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
   return StockPanel.list_status(session)
  match session.box_step:

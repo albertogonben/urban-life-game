@@ -392,6 +392,7 @@ func run() -> void:
   preload("res://tests/mvp/list_mission.gd").rules(check)
   preload("res://tests/mvp/mail.gd").rules(check)
   preload("res://tests/mvp/urgent.gd").rules(check)
+  preload("res://tests/mvp/weekly.gd").rules(check)
  if scope in ["all","storage"]:
   print("BEGIN Storage")
   persistence()
@@ -405,6 +406,7 @@ func run() -> void:
   await preload("res://tests/mvp/list_mission.gd").storage(check)
   await preload("res://tests/mvp/mail.gd").storage(check)
   await preload("res://tests/mvp/urgent.gd").storage(check)
+  await preload("res://tests/mvp/weekly.gd").storage(check)
  if scope in ["rules","storage"]:
   print("MVP OK ",scope)
   quit()

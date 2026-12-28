@@ -226,6 +226,7 @@ func enter_studio(saves: Saves) -> void:
  session = saves.session
  daylight.update_time(session)
  session.bank_activity.connect(hud.show_bank_activity)
+ session.weekly_resolved.connect(finish_weekly)
  autosave = GameAutosave.new(saves)
  player.visual.free()
  player.visual = Cast.visual(saves.identity.model)
@@ -325,6 +326,14 @@ func start_dialog(id: StringName) -> void:
   hud.show_dialog(Dialog.LIST_OFFER if session.mis003_unlocked else Dialog.LIST_ADVANCE,session)
   pause_panel()
   return
+ elif session.tutorial_complete:
+  if session.weekly_delivery:
+   session.deliver_weekly()
+  else:
+   session.offer_weekly()
+   hud.show_dialog(Dialog.WEEKLY_OFFER,session)
+   pause_panel()
+  return
  elif session.deliver():
   hud.show_dialog(Dialog.THANKS)
   set_control(true)
@@ -380,6 +389,13 @@ func finish_urgent(success: bool, reward: int, experience: int) -> void:
  await store.save_result(session)
  if store == autosave:
   hud.urgent_result(store.status,success,reward,experience)
+
+func finish_weekly(outcome: Session.Outcome, reward: int, experience: int) -> void:
+ update_prompt()
+ var store := autosave
+ await store.save_result(session)
+ if store == autosave:
+  hud.weekly_result(store.status,outcome,reward,experience)
 
 func open_inventory() -> void:
  var from_shop := hud.dialog == Dialog.SHOP
@@ -479,6 +495,9 @@ func dialog_input(event: InputEvent) -> void:
    Dialog.URGENT_OFFER:
     if session.accept_urgent():
      world.update_urgent_bags(session.urgent_pending)
+     dialog_back()
+   Dialog.WEEKLY_OFFER:
+    if session.accept_weekly():
      dialog_back()
  if hud.dialog == Dialog.NONE:
   set_control(session.controlled)
@@ -661,6 +680,14 @@ func destination() -> Brisa.Target:
       nearest = bag
       distance = next_distance
    return nearest
+ elif session.weekly_active:
+  var weekly_target := &"neighbor" if session.weekly_delivery else &"market"
+  if not session.weekly_delivery and session.weekly_shortfall > 0:
+   weekly_target = &"bank"
+  if in_shop:
+   id = &"merchant" if weekly_target == &"market" else &"leave_market"
+  else:
+   id = &"leave_home" if inside else weekly_target
  elif session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
   var list_target := &"market"
   if session.list_step == Session.ListStep.DELIVER or session.list_help() == Session.ListHelp.NEIGHBOR:
@@ -703,11 +730,12 @@ func _physics_process(delta: float) -> void:
   played_seconds = fmod(played_seconds,1.0)
  if session.controlled and not switching and hud.dialog == Dialog.NONE:
   var urgent := session.urgent_total > 0
+  var weekly := session.weekly_active
   var penalty := mini(session.xp,Session.Urgent.PENALTY)
   if session.advance_time(delta):
    if urgent:
     finish_urgent(false,0,penalty)
-   else:
+   elif not weekly:
     hud.list_result(false)
  daylight.update_time(session)
  update_prompt()
@@ -734,7 +762,9 @@ func update_prompt() -> void:
    &"box": action = tr("[E] Recoger")
    &"box_drop": action = tr("[E] Entregar caja")
    &"neighbor":
-    action = tr("[E] Entregar") if session.has_package or session.list_step == Session.ListStep.DELIVER or session.mail_destination == &"neighbor" else tr("[E] Hablar")
+    var delivering := (session.has_package or session.list_step == Session.ListStep.DELIVER
+     or session.mail_destination == &"neighbor" or session.weekly_delivery)
+    action = tr("[E] Entregar") if delivering else tr("[E] Hablar")
    &"olmos_mailbox", &"pond_mailbox": action = tr("[E] Depositar")
    &"bank": action = tr("[E] Entregar") if session.mail_destination == &"bank" else tr("[E] Hablar")
    &"merchant": action = tr("[E] Hablar")
