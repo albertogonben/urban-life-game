@@ -97,7 +97,13 @@ func start(draft: Dictionary) -> int:
 func save(kind: String, seconds: int, confirmed := false, seen := {}) -> int:
  if _busy:
   return Status.BUSY
- if session.has_package:
+ return await _queue_save(kind,seconds,confirmed,seen)
+
+func save_mission_result() -> int:
+ return await _queue_save("auto",played,false,{})
+
+func _queue_save(kind: String, seconds: int, confirmed: bool, seen: Dictionary) -> int:
+ if session.mission_active:
   return Status.ACTIVE
  if _protected:
   return Status.READ_ONLY
@@ -119,12 +125,14 @@ func save(kind: String, seconds: int, confirmed := false, seen := {}) -> int:
   if same:
    return await retry(seen)
  _pending.append(next)
- return await retry(seen)
+ # A mission can finish while a previous promotion waits for a browser lock.
+ # Queue its immutable result for the writer already draining these snapshots.
+ return Status.BUSY if _busy else await retry(seen)
 
 func retry(seen := {}) -> int:
  if _busy:
   return Status.BUSY
- if session.has_package:
+ if session.mission_active:
   return Status.ACTIVE
  _busy = true
  while not _pending.is_empty():

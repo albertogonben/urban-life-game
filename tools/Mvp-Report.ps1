@@ -68,6 +68,8 @@ function Invoke-MvpGodot([string]$Executable, [string[]]$Arguments, [string]$Log
 function Invoke-MvpWeb {
  $tests = @{
   Journey = @('chrome.cjs')
+  Stock = @('chrome.cjs','--stock','--compact')
+  Boxes = @('chrome.cjs','--boxes','--compact')
   Selector = @('selector.cjs')
   Pause = @('games.cjs','--pause')
   Menu = @('games.cjs','--menu')
@@ -83,6 +85,7 @@ function Invoke-MvpWeb {
  $params = $tests[$Suite]
  $params[0] = 'tests/mvp/' + $params[0]
  if ($Suite -in @('Journey','Persistence','Faults','Selector','Games','Pause','Menu') -and !$Captures) { $params += '--compact' }
+ if ($Suite -eq 'Boxes' -and $Captures) { $params += '--boxes-captures' }
  $log = Join-Path $report.directory 'chrome.log'
  Push-Location $source
  try {

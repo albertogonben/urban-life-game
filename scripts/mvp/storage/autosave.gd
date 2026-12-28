@@ -49,7 +49,7 @@ func save_result(session: Session) -> void:
  retry(session)
 
 func can_retry(session: Session) -> bool:
- return not pending.is_empty() and not session.has_package and not _protected()
+ return not pending.is_empty() and not session.mission_active and not _protected()
 
 func retry(session: Session) -> void:
  if not can_retry(session):

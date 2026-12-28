@@ -2,16 +2,19 @@ extends CanvasLayer
 
 const Session = preload("res://scripts/mvp/session/session.gd")
 const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
+const StockPanel = preload("res://scripts/mvp/stock_panel.gd")
 const OBJECTIVES := {
  Session.Step.EXIT:"Sal del apartamento", Session.Step.MARKET:"Ve a Mercado Brisa",
  Session.Step.MERCHANT:"Habla con el comerciante", Session.Step.DELIVERY:"Entrega el paquete a la vecina"}
 const DESTINATIONS := {
  &"leave_home":"Salida", &"market":"Mercado Brisa", &"merchant":"Comerciante",
- &"leave_market":"Salida", &"neighbor":"Vecina de la plaza"}
+ &"leave_market":"Salida", &"neighbor":"Vecina de la plaza",
+ &"box":"Zona de carga", &"box_drop":"Recepción exterior"}
 const MINT := Color("71f1d2")
 const GOLD := Color("ffda81")
 const INK := Color("0d2032ed")
-enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS }
+enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER }
+enum Counter { PARCEL, BUY, BOX_OFFER, BOX_ROUTE, BOX_DELIVER }
 
 class Icon extends Node2D:
  enum Shape { PIN, LEFT, RIGHT, PARCEL, CHECK }
@@ -48,6 +51,10 @@ var speech: Label
 var actions: Label
 var pause: Label
 var warning: Label
+var stock := StockPanel.new()
+var counter_options: Array[Counter] = []
+var counter_index := 0
+var box_reward := false
 
 func card(size: int, color := Color.WHITE, accent := Color.TRANSPARENT) -> Label:
  var label := Label.new()
@@ -87,6 +94,7 @@ func _ready() -> void:
  details = card(18,Color.WHITE,MINT)
  pause = card(20)
  warning = card(17,Color.WHITE,GOLD)
+ add_child(stock)
  move_child($Fade,-1)
 
 func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
@@ -96,10 +104,25 @@ func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
  label.position = (at - Vector2(label.size.x*align,0)).round()
  label.show()
 
+func open_counter(session: Session, box_available: bool) -> void:
+ counter_options.clear()
+ counter_options.append(Counter.BUY if session.shopping_unlocked else Counter.PARCEL)
+ if box_available and session.mis002_unlocked:
+  counter_options.append(Counter.BOX_OFFER)
+ elif session.box_step == Session.BoxStep.COLLECT:
+  counter_options.append(Counter.BOX_ROUTE)
+ elif session.box_step == Session.BoxStep.RETURN:
+  counter_options.append(Counter.BOX_DELIVER)
+ counter_index = 0
+ show_dialog(Dialog.MENU)
+
 func show_dialog(next: Dialog) -> void:
  dialog = next
  for item in [banner,speech,actions,details]:
   item.hide()
+ if next in [Dialog.SHOP,Dialog.INVENTORY]:
+  return
+ stock.hide()
  if next == Dialog.NONE:
   return
  var size := get_viewport().get_visible_rect().size
@@ -109,8 +132,19 @@ func show_dialog(next: Dialog) -> void:
  var keys := ""
  match next:
   Dialog.MENU:
-   line = tr("Primer reparto")
+   var labels := {
+    Counter.PARCEL:tr("Primer reparto"), Counter.BUY:tr("Comprar"),
+    Counter.BOX_OFFER:tr("Cajas de vuelta"), Counter.BOX_ROUTE:tr("Ir a la zona de carga"),
+    Counter.BOX_DELIVER:tr("Entregar caja")
+   }
+   var items := PackedStringArray()
+   for index in counter_options.size():
+    var prefix := ("›  " if index == counter_index else "    ") if counter_options.size() > 1 else ""
+    items.append(prefix + labels[counter_options[index]])
+   line = "\n".join(items)
    keys = tr("[Intro] Elegir      [Esc] Cerrar")
+   if counter_options.size() > 1:
+    keys = tr("Arriba / Abajo  Elegir     [Intro] Abrir     [Esc] Cerrar")
   Dialog.OFFER, Dialog.DETAILS:
    line = tr("¡Hola! No te había visto antes por el barrio. ¿Acabas de llegar?\nMe vendría bien que alguien llevara este paquete a una vecina que está en la plaza.\nTe pagaré 20 urbanitos por el recado.")
    title += tr("     ·     Muy fácil   /   Obligatoria   /   Coste 0   /   Sin plazo   /   +20 urbanitos y +10 XP")
@@ -123,6 +157,10 @@ func show_dialog(next: Dialog) -> void:
    title = tr("Vecina   /   Plaza de Brisa")
    line = tr("¡Muchas gracias! Estaba esperando este paquete.\nSi estás buscando trabajo, seguro que encuentras a alguien por el barrio que necesite una mano.")
    keys = tr("[Intro] Continuar      [Esc] Cerrar")
+  Dialog.BOX_OFFER:
+   title = tr("Cajas de vuelta   /   Comerciante de Mercado Brisa")
+   line = tr("El transportista se ha dejado una caja en la zona de carga.\nRecógela y tráela al mercado. Si está cerrado, déjala en la recepción exterior.\n\nRecogida única · Fácil · Coste 0 · Sin plazo · Sin penalizaciones\n1 hueco protegido · Recompensa de 25 urbanitos y 15 XP")
+   keys = tr("[Intro] Aceptar      [Esc] Posponer     ·     Guardado bloqueado hasta la entrega")
  show_text(actions,keys,base,.5)
  actions.position.y -= actions.size.y
  show_text(speech,line,Vector2(base.x,actions.position.y-6),.5)
@@ -137,14 +175,26 @@ func collected(session: Session) -> void:
  notice.reset_size()
  notice_left = 4
 
-func rewarded(status: Autosave.Status) -> void:
+func box_pickup_notice(session: Session, collected_box: bool) -> void:
+ badge.shape = Icon.Shape.PARCEL
+ badge.queue_redraw()
+ notice.text = tr("Caja protegida   ·   %d de %d huecos libres") % [session.free_slots,session.capacity] if collected_box \
+  else tr("Mochila llena. Libera un hueco con [I] para recoger la caja.")
+ notice.reset_size()
+ notice_left = 4
+
+func rewarded(status: Autosave.Status, for_box := false) -> void:
+ box_reward = for_box
  badge.shape = Icon.Shape.CHECK
  badge.queue_redraw()
  reward_text(status)
  notice_left = 7
 
 func reward_text(status: Autosave.Status) -> void:
- notice.text = tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
+ if box_reward:
+  notice.text = tr("Cajas de vuelta completada\n+%d urbanitos     +%d XP\nSiguiente encargo · La primera lista") % [Session.BOX_PAY,Session.BOX_EXPERIENCE]
+ else:
+  notice.text = tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
  notice.text += "\n" + (tr("Partida guardada") if status == Autosave.Status.OK else tr("No se pudo guardar"))
  notice.reset_size()
 
@@ -180,20 +230,30 @@ func storage_warning(autosave: Autosave, session: Session, width: float) -> void
   reason += tr("\n[G] Reintentar al jugar")
  show_text(warning,tr("!   Solo esta sesión") + "\n" + reason,Vector2(width-24,90),1)
 
+static func objective_text(session: Session) -> String:
+ match session.box_step:
+  Session.BoxStep.COLLECT: return "Recoge la caja en la zona de carga"
+  Session.BoxStep.RETURN: return "Devuelve la caja a Mercado Brisa"
+  _: return OBJECTIVES.get(session.step,"")
+
 func refresh(session: Session, switching: bool, at_limit: bool, delta: float, autosave: Autosave) -> void:
  var size := get_viewport().get_visible_rect().size
  storage_warning(autosave,session,size.x)
  if dialog == Dialog.DETAILS:
   details.position.y = warning.position.y + warning.size.y + 8 if warning.visible else 112.0
- show_text(wallet,tr("%s     /     %d urbanitos") % [session.time_label(),session.balance],Vector2(size.x-24,22),1)
+ if stock.visible:
+  wallet.hide()
+ else:
+  show_text(wallet,tr("%s     /     %d urbanitos") % [session.time_label(),session.balance],Vector2(size.x-24,22),1)
  var exploring := dialog == Dialog.NONE and not switching
- objective.visible = exploring and not session.completed
+ var goal := objective_text(session)
+ objective.visible = exploring and not goal.is_empty()
  if objective.visible:
-  show_text(objective,tr(OBJECTIVES[session.step]),Vector2(24,22))
+  show_text(objective,tr(goal),Vector2(24,22))
  hint.visible = exploring and (session.step == Session.Step.EXIT or at_limit)
  if hint.visible:
-  show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar"),Vector2(size.x/2,size.y-82),.5)
- pause.visible = not session.controlled and not switching
+  show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar     ·     I    Mochila"),Vector2(size.x/2,size.y-82),.5)
+ pause.visible = not session.controlled and not switching and not (stock.visible and OS.has_feature("web"))
  if pause.visible:
   show_text(pause,tr("Pausa   ·   Clic para jugar"),Vector2(size.x/2,90),.5)
  if exploring and session.controlled:

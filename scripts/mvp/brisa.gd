@@ -13,12 +13,15 @@ const ROOM := Vector3(0,-20,0)
 const START := ROOM + Vector3(0,0,3.55)
 const RETURN := ROOM + Vector3(0,0,2.3)
 const Shop = preload("res://assets/environment/market_d1.glb")
+const Loading = preload("res://assets/environment/loading_d3.glb")
 const Merchant = preload("res://assets/characters/d1/merchant.glb")
 const Neighbor = preload("res://assets/characters/d1/neighbor.glb")
 const SHOP := Vector3(20,-20,0)
 const SHOP_SPAWN := SHOP + Vector3(0,0,4.25)
 const MERCHANT := SHOP + Vector3(.55,0,1.02)
 const NEIGHBOR := PLAZA + Vector3(.4,0,-.85)
+const BOX := Vector3(86,0,11.55)
+const RETURNS := Vector3(60.35,0,1.08)
 
 class Target:
  var id: StringName
@@ -40,6 +43,7 @@ const MARKET_END := 68.0
 const PLAZA_END := 114.0
 var west_limit: StaticBody3D
 var east_limit: StaticBody3D
+var carton: Target
 
 # Only the player sees these temporary limits. The camera still sweeps layer 1.
 func route_limit(x: float) -> StaticBody3D:
@@ -153,8 +157,35 @@ func _ready() -> void:
  basin.add_child(rim)
  add_child(basin)
  Solid.collider(self,center+Vector3.UP*2.24,Vector3(1.6,3.12,1.6))
+ var loading := Loading.instantiate()
+ var sign_at := BOX + Vector3.BACK*1.04
+ place(loading,"LoadingSign",sign_at,PI)
+ Solid.collider(self,sign_at+Vector3.UP*.62,Vector3(1.34,1.24,.15))
+ carton = add_prop(&"box",place(loading,"EmptyCarton",BOX,PI),Vector3(.63,.48,.66),.42)
+ add_prop(&"box_drop",place(loading,"Returns",RETURNS),Vector3(.74,.91,.49),.81)
+ update_box(false)
+ loading.free()
  street.free()
  kit.free()
+
+func add_prop(id: StringName, mesh: MeshInstance3D, size: Vector3, anchor_height: float) -> Target:
+ var at := mesh.position
+ var body := StaticBody3D.new()
+ body.position = at+Vector3.UP*size.y/2
+ body.collision_mask = 0
+ var collider := CollisionShape3D.new()
+ var shape := BoxShape3D.new()
+ shape.size = size
+ collider.shape = shape
+ body.add_child(collider)
+ add_child(body)
+ var target := Target.new(id,mesh,at+Vector3.UP*anchor_height,body)
+ targets.append(target)
+ return target
+
+func update_box(collecting: bool) -> void:
+ carton.mesh.visible = collecting
+ carton.body.collision_layer = 1 if collecting else 0
 
 func add_door(id: StringName, door: MeshInstance3D) -> void:
  var front := door.basis.z

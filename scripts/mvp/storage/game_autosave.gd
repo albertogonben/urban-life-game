@@ -2,12 +2,14 @@ extends "res://scripts/mvp/storage/autosave.gd"
 
 # Adapt v2 delivery and retry results to the existing HUD.
 const Saves = preload("res://scripts/mvp/storage/saves.gd")
+signal write_finished
 var saves: Saves
 var writing := false
 
 func _init(service: Saves) -> void:
  super(null)
  saves = service
+ saves.session.mission_resolved.connect(_save_resolved)
  sync_status()
 
 func sync_status() -> void:
@@ -18,16 +20,22 @@ func sync_status() -> void:
   Saves.Status.READ_ONLY, Saves.Status.CONFLICT: status = Status.INVALID
   _: status = Status.WRITE_FAILED
 
-func save_result(session: Session) -> void:
- if not session.completed or writing:
+func save_result(_session: Session) -> void:
+ if writing:
+  await write_finished
+
+func _save_resolved() -> void:
+ if writing:
+  await saves.save_mission_result()
   return
  writing = true
- await saves.save("auto",saves.played)
+ await saves.save_mission_result()
  sync_status()
  writing = false
+ write_finished.emit()
 
 func can_retry(session: Session) -> bool:
- return not writing and not session.has_package and status in [Status.UNAVAILABLE,Status.WRITE_FAILED]
+ return not writing and not session.mission_active and status in [Status.UNAVAILABLE,Status.WRITE_FAILED]
 
 func retry(session: Session) -> void:
  if not can_retry(session):
@@ -36,3 +44,4 @@ func retry(session: Session) -> void:
  await saves.retry()
  sync_status()
  writing = false
+ write_finished.emit()

@@ -238,6 +238,85 @@ func offer(main) -> void:
  main.update_prompt()
  press(main)
  check(not main.selected and main.session.free_slots == 9 and main.destination().id == &"leave_market","collected")
+ press(main,false,KEY_I)
+ var stock = main.hud.stock
+ check(main.hud.dialog == dialog.INVENTORY and stock.rows.item_count == 1,"backpack from play")
+ press(main,false,KEY_DELETE)
+ check(stock.action == stock.Action.NONE,"protected discard unavailable")
+ press(main,false,KEY_ENTER)
+ check(stock.mission_detail and "vecina" in stock.detail.text,"protected unit opens its mission")
+ press(main,false,KEY_ESCAPE)
+ check(not stock.mission_detail and stock.rows.is_selected(0),"return to selected unit")
+ press(main,false,KEY_ESCAPE)
+ check(main.hud.dialog == dialog.NONE and main.session.has_package and main.player.is_physics_processing(),"return with parcel")
+
+func shopping(main) -> void:
+ var stock = main.hud.stock
+ var session = main.session
+ var player = main.player
+ var camera = player.rig.camera.global_transform
+ talk(main,&"merchant")
+ check(main.hud.speech.text == "Comprar" and session.balance == 20,"merchant menu after MIS-001")
+ press(main,false,KEY_ENTER)
+ check(main.hud.dialog == main.Dialog.SHOP and stock.rows.item_count == 6,"six products from the counter")
+ for i in 12:
+  await physics_frame
+ check(player.rig.camera.global_transform == camera and not player.is_physics_processing(),"shopping freezes camera and movement")
+ press(main,false,KEY_RIGHT)
+ press(main,false,KEY_ENTER)
+ press(main,true,KEY_ENTER)
+ check(stock.action == stock.Action.BUY and not stock.confirm and session.balance == 20,"safe default")
+ press(main,false,KEY_ENTER)
+ check(session.balance == 20 and session.free_slots == 10,"cancel purchase")
+ press(main,false,KEY_ENTER)
+ press(main,false,KEY_RIGHT)
+ press(main,false,KEY_ENTER)
+ press(main,true,KEY_ENTER)
+ check(session.balance == 14 and session.free_slots == 8 and "2 × Pan" in stock.message.text,"one payment for two units")
+ for i in 4:
+  press(main,false,KEY_RIGHT)
+ press(main,false,KEY_ENTER)
+ check("Saldo insuficiente" in stock.detail.text and stock.action == stock.Action.NONE and session.balance == 14,"no quote with insufficient funds")
+ press(main,false,KEY_I)
+ check(main.hud.dialog == main.Dialog.INVENTORY and stock.rows.item_count == 2,"separate rows from shop")
+ press(main,false,KEY_ENTER)
+ press(main,true,KEY_ENTER)
+ check(session.free_slots == 9 and stock.rows.item_count == 1,"consume one unit")
+ press(main,false,KEY_DELETE)
+ press(main,false,KEY_ESCAPE)
+ check(session.free_slots == 9,"cancel discard")
+ press(main,false,KEY_DELETE)
+ press(main,false,KEY_RIGHT)
+ press(main,false,KEY_ENTER)
+ press(main,true,KEY_ENTER)
+ check(session.free_slots == 10 and stock.rows.item_count == 0,"discard one unit")
+ press(main,false,KEY_ESCAPE)
+ check(main.hud.dialog == main.Dialog.SHOP and stock.quantity == 5 and "2 × Pan" in stock.message.text,"return to same quote and receipt")
+ # Exercise a full backpack and the expansion price with a funded fixture.
+ session.balance = 85
+ check(session.inventory.receive("apple",10),"full backpack fixture")
+ press(main,false,KEY_ENTER)
+ check("Libera" in stock.detail.text and stock.action == stock.Action.NONE and session.balance == 85,"full backpack blocks purchase")
+ press(main,false,KEY_I)
+ press(main,false,KEY_SPACE)
+ press(main,false,KEY_ENTER)
+ check(session.balance == 85 and session.capacity == 10,"cancel expansion")
+ press(main,false,KEY_SPACE)
+ press(main,false,KEY_RIGHT)
+ press(main,false,KEY_ENTER)
+ press(main,true,KEY_ENTER)
+ check(session.balance == 55 and session.capacity == 11 and session.free_slots == 1,"expand full backpack once")
+ press(main,false,KEY_SPACE)
+ press(main,false,KEY_RIGHT)
+ press(main,false,KEY_ENTER)
+ check(session.balance == 10 and session.capacity == 12 and session.free_slots == 2,"successive price and capacity")
+ press(main,false,KEY_ESCAPE)
+ press(main,false,KEY_ESCAPE)
+ check(main.hud.dialog == main.Dialog.NONE and main.in_shop and player.is_physics_processing(),"return to market")
+ # Keep the existing route assertions on the original MIS-001 reward.
+ session.inventory.restore({"items":[],"xp_slots":0,"bought_slots":0})
+ session.balance = 20
+ print("Stock UI OK")
 
 func push_limit(main, direction: Vector2, edge: float) -> void:
  var player = main.player
@@ -304,12 +383,15 @@ func run() -> void:
  if scope in ["all","rules"]:
   print("BEGIN Rules")
   rules()
+  preload("res://tests/mvp/inventory.gd").rules(check)
  if scope in ["all","storage"]:
   print("BEGIN Storage")
   persistence()
   await preload("res://tests/mvp/slots.gd").run(check,Storage)
   await preload("res://tests/mvp/saves.gd").run(check)
   await preload("res://tests/mvp/migration.gd").run(check)
+  await preload("res://tests/mvp/inventory.gd").storage(check)
+  await preload("res://tests/mvp/inventory.gd").box_storage(check)
  if scope in ["rules","storage"]:
   print("MVP OK ",scope)
   quit()
@@ -389,8 +471,7 @@ func run() -> void:
    await competition(main)
    await offer(main)
   else:
-   press(main)
-   check(not main.selected and session.completed,"merchant after completion")
+   await shopping(main)
   await walk(player,Brisa.SHOP_SPAWN)
   await face(main,0)
   check(not main.selected and not main.get_node("HUD/Prompt").visible,"lost range")
