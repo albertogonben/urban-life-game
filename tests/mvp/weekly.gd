@@ -152,6 +152,9 @@ static func storage(check: Callable) -> void:
    and not session.advance_time(0.0),"exactly one result and autosave even on simultaneous expiry and shortfall")
   var expected_count: int = {Session.Outcome.SUCCESS:0,Session.Outcome.EXPIRED:3,Session.Outcome.FAILURE:1}[outcome]
   var expected_xp: int = {Session.Outcome.SUCCESS:54,Session.Outcome.EXPIRED:43,Session.Outcome.FAILURE:0}[outcome]
+  var deliveries := int(outcome == Session.Outcome.SUCCESS)
+  check.call(point.get("weekly_deliveries",0) == deliveries and session.jobs_completed() == 3+deliveries,
+   "profile counts one successful delivery and ignores expiry and failure")
   check.call(point.xp == expected_xp and point.inventory.items.size() == expected_count
    and session.inventory.units().all(func(unit): return not unit.protected and not unit.loaned),
    "penalty floor and retained unlocked products")
@@ -162,7 +165,8 @@ static func storage(check: Callable) -> void:
    and loaded.session.inventory.units().size() == expected_count and not loaded.session.mission_active,
    "manual wait and products reload")
   check.call(loaded.load_point(1,"auto") == Data.Status.VALID and loaded.session.weekly_wait == 180.0
-   and loaded.session.inventory.units().all(func(unit): return not unit.protected),"independent auto reload")
+   and loaded.session.jobs_completed() == 3+deliveries
+   and loaded.session.inventory.units().all(func(unit): return not unit.protected),"restore auto and completed jobs")
   loaded.session.advance_time(179.99)
   loaded.session.offer_weekly()
   check.call(not loaded.session.accept_weekly(),"restored wait blocks at 179.99")

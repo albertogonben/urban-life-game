@@ -57,7 +57,12 @@ static func rules(check: Callable) -> void:
    var bag: Dictionary = session.inventory.units().back()
    check.call(bag.item == "bag" and bag.loaned and bag.protected and not session.inventory.remove(bag.id,"discard"),"protected bag")
   check.call(session.deliver_urgent() and not session.deliver_urgent() and session.inventory.units() == personal
-   and session.balance == pay and session.xp == 45+xp and session.urgent_wait == 120.0,"one quoted payment across dawn")
+   and session.balance == pay and session.xp == 45+xp and session.urgent_wait == 120.0
+   and session.jobs_completed() == 4,"one quoted payment and completed job across dawn")
+  var snapshot := Data.Format.snapshot(Data.Format.new_game(1,"nico","Álex"),"auto",session,50)
+  var decoded := Data.Format.decode(Data.Format.encode(snapshot),1)
+  check.call(decoded.status == Data.Status.VALID and decoded.data.auto.urgent_deliveries == 1,
+   "urgent delivery count survives snapshot decoding")
   session.offer_urgent()
   check.call(session.urgent_offer.is_empty() and not session.accept_urgent() and session.accept_mail(),"mail available during urgent wait")
   session.advance_time(119.99)
@@ -99,7 +104,8 @@ static func storage(check: Callable) -> void:
   var point: Dictionary = saves.query(1).point
   check.call(store.trace.count("primary") == before+1 and point.id != old.id and point.urgent_wait_ms == 120000
    and session.inventory.units() == personal and point.inventory.items.size() == 2 and point.balance == 0
-   and point.xp == (0 if collected_all else 43),"one expiry autosave with personal goods and floored penalty")
+   and point.xp == (0 if collected_all else 43) and not point.has("urgent_deliveries")
+   and session.jobs_completed() == 3,"expiry autosave preserves personal goods and does not count as a completed job")
   session.advance_time(40.0)
   check.call(await saves.save("manual",40) == Data.Status.VALID,"save reduced urgent wait")
   var loaded := Data.service(store)

@@ -150,6 +150,12 @@ func _process(delta: float) -> void:
    stats.navigation.merge({"selected":map.view.selected,"zoom":map.view.zoom,
     "center_x":map.view.center.x,"center_z":map.view.center.y,"mark":map.mark.visible,
     "detail":map.detail.text})
+  if hud.phone.visible:
+   var phone = hud.phone
+   var focus := get_viewport().gui_get_focus_owner() as Button
+   stats.phone = {"page":phone.Page.keys()[phone.page],"status":phone.status.text,
+    "detail":phone.detail.text if phone.content.visible else "","map":phone.map_button.visible,
+    "focus":focus.text if focus else ""}
   if hud.stock.visible:
    var stock = hud.stock
    stats.stock = {"rows":stock.rows.item_count,"detail":stock.detail.text,

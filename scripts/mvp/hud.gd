@@ -5,6 +5,7 @@ const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
 const StockPanel = preload("res://scripts/mvp/stock_panel.gd")
 const BankPanel = preload("res://scripts/mvp/bank_panel.gd")
 const BrisaMap = preload("res://scripts/mvp/brisa_map.gd")
+const Phone = preload("res://scripts/mvp/phone.gd")
 const OBJECTIVES := {
  Session.Step.EXIT:"Sal del apartamento", Session.Step.MARKET:"Ve a Mercado Brisa",
  Session.Step.MERCHANT:"Habla con el comerciante", Session.Step.DELIVERY:"Entrega el paquete a la vecina"}
@@ -60,9 +61,11 @@ var speech: Label
 var actions: Label
 var pause: Label
 var warning: Label
+var phone_hint: Label
 var stock := StockPanel.new()
 var bank := BankPanel.new()
 var district_map := BrisaMap.new()
+var phone := Phone.new()
 var minimap := BrisaMap.View.new()
 var bank_open: bool:
  get: return dialog in [Dialog.BANK_GREETING,Dialog.BANK]
@@ -113,6 +116,7 @@ func _ready() -> void:
  details = card(18,Color.WHITE,MINT)
  pause = card(20)
  warning = card(17,Color.WHITE,GOLD)
+ phone_hint = card(17,MINT)
  add_child(stock)
  add_child(bank)
  minimap.mini = true
@@ -124,6 +128,7 @@ func _ready() -> void:
  minimap.offset_top = -198
  minimap.offset_bottom = -18
  add_child(district_map)
+ add_child(phone)
  move_child($Fade,-1)
 
 func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
@@ -134,7 +139,7 @@ func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
  label.show()
 
 func hide_exploration() -> void:
- for item in [objective,wallet,hint,marker,notice,pause,warning,minimap,$Prompt]:
+ for item in [objective,wallet,hint,marker,notice,pause,warning,phone_hint,minimap,$Prompt]:
   item.hide()
 
 func open_counter(session: Session, box_available: bool) -> void:
@@ -425,7 +430,9 @@ func storage_warning(autosave: Autosave, session: Session, width: float) -> void
    reason = tr("No se pudo verificar el guardado.")
  if OS.has_feature("web") and autosave.can_retry(session):
   reason += tr("\n[G] Reintentar al jugar")
- show_text(warning,tr("!   Solo esta sesión") + "\n" + reason,Vector2(width-24,90),1)
+ var phone_open := phone.visible or (stock.visible and stock.from_phone)
+ var edge := 24.0 if phone_open else width-24.0
+ show_text(warning,tr("!   Solo esta sesión") + "\n" + reason,Vector2(edge,90),0 if phone_open else 1)
 
 static func countdown(seconds: float) -> String:
  var left := ceili(seconds)
@@ -466,6 +473,9 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
   var time := tr("Barrio · %s") % session.time_label() if session.list_step == Session.ListStep.BUY else session.time_label()
   show_text(wallet,tr("%s     /     %d urbanitos") % [time,session.balance],Vector2(size.x-24,22),1)
  var exploring := dialog == Dialog.NONE and not switching
+ phone_hint.visible = exploring and session.controlled
+ if phone_hint.visible:
+  show_text(phone_hint,tr("T · Teléfono"),Vector2(24,size.y-64))
  minimap.visible = exploring
  var goal := objective_text(session)
  objective.visible = exploring and not goal.is_empty()
@@ -474,7 +484,8 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  hint.visible = exploring and (session.step == Session.Step.EXIT or at_limit)
  if hint.visible:
   show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar     ·     I    Mochila"),Vector2(size.x/2,size.y-82),.5)
- pause.visible = not session.controlled and not switching and not ((stock.visible or bank_open or mission_dialog) and OS.has_feature("web"))
+ pause.visible = not session.controlled and not switching and not (stock.visible and stock.from_phone) \
+  and not ((stock.visible or bank_open or mission_dialog) and OS.has_feature("web"))
  if pause.visible:
   show_text(pause,tr("Pausa   ·   Clic para jugar"),Vector2(size.x/2,90),.5)
  if exploring and session.controlled:

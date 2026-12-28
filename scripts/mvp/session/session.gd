@@ -62,10 +62,12 @@ var urgent_remaining := 0.0
 var urgent_reward := 0
 var urgent_xp := 0
 var urgent_wait := 0.0
+var urgent_deliveries := 0
 var weekly_offer: Dictionary = {}
 var weekly_order: Dictionary = {}
 var weekly_remaining := 0.0
 var weekly_wait := 0.0
+var weekly_deliveries := 0
 var _help_seconds := 0.0
 var _clock_seconds := 0.0
 var date := START_DATE
@@ -121,6 +123,9 @@ func completed_missions() -> Array:
   return [FIRST_MISSION,BOX_MISSION]
  return [FIRST_MISSION] if completed else []
 
+func jobs_completed() -> int:
+ return completed_missions().size()+mail_deliveries+urgent_deliveries+weekly_deliveries
+
 func restore(point: Dictionary) -> void:
  date = point.date
  minutes = point.minutes
@@ -144,8 +149,10 @@ func restore(point: Dictionary) -> void:
  last_mail_destination = mail.get("last","")
  _reset_urgent()
  urgent_wait = point.get("urgent_wait_ms",0) / 1000.0
+ urgent_deliveries = point.get("urgent_deliveries",0)
  _reset_weekly()
  weekly_wait = point.get("weekly_wait_ms",0) / 1000.0
+ weekly_deliveries = point.get("weekly_deliveries",0)
  _clock_seconds = 0.0
 
 func buy_item(item: String, quantity := 1) -> bool:
@@ -227,10 +234,14 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
   mail_offer = &""
   mail_reward = 0
  if urgent_total > 0:
+  if success:
+   urgent_deliveries += 1
   urgent_wait = Urgent.WAIT
   _reset_urgent()
  var was_weekly := weekly_active
  if was_weekly:
+  if success:
+   weekly_deliveries += 1
   weekly_wait = Weekly.WAIT
   _reset_weekly()
  if settle_deferred.is_valid():

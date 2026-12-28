@@ -18,6 +18,7 @@ param(
  [switch]$Urgent,
  [switch]$Weekly,
  [switch]$Map,
+ [switch]$Phone,
  [switch]$Nico,
  [switch]$Diego,
  [ValidateSet('All','Rules','Storage','Route')][string]$Scope = 'All',
@@ -34,7 +35,7 @@ if ($StorageProbe -and $Action -ne 'Export') { throw 'StorageProbe requires Expo
 if ($Nico -and $Diego) { throw 'Choose a single model' }
 $model = if ($Diego) { 'diego' } elseif ($Nico) { 'nico' }
 if ($model -and $Action -notin @('Run','Validate')) { throw 'Preview requires Run or Validate' }
-$menuTests = @($Selector,$Games,$Pause,$Menu,$Stock,$Boxes,$Bank,$ListMission,$Daylight,$District,$Mail,$Urgent,$Weekly,$Map | Where-Object { $_ })
+$menuTests = @($Selector,$Games,$Pause,$Menu,$Stock,$Boxes,$Bank,$ListMission,$Daylight,$District,$Mail,$Urgent,$Weekly,$Map,$Phone | Where-Object { $_ })
 if ($menuTests.Count -and ($model -or $Action -ne 'Run' -or $menuTests.Count -gt 1)) { throw 'Choose one menu test for Run without model flags' }
 if ($Action -eq 'Serve') {
  & "$PSScriptRoot/Serve-Web.ps1" -Mvp -Port $Port
@@ -103,10 +104,10 @@ try {
   if ($QuitAfter -gt 0) { $options += @('--quit-after',"$QuitAfter","--","--capture-mvp") }
   New-Item -ItemType Directory -Force -Path "$out/qa" | Out-Null
   if ($menuTests.Count) {
-   $trial = if ($Map) { 'map_route' } elseif ($Weekly) { 'weekly_route' } elseif ($Urgent) { 'urgent_route' } elseif ($Mail) { 'mail_route' } elseif ($District) { 'district' } elseif ($Daylight) { 'daylight' } elseif ($ListMission) { 'list_route' } elseif ($Bank) { 'bank' } elseif ($Boxes) { 'boxes' } elseif ($Stock) { 'stock' } elseif ($Menu) { 'menu' } elseif ($Pause) { 'pause' } elseif ($Games) { 'games' } else { 'selector' }
+   $trial = if ($Phone) { 'phone_route' } elseif ($Map) { 'map_route' } elseif ($Weekly) { 'weekly_route' } elseif ($Urgent) { 'urgent_route' } elseif ($Mail) { 'mail_route' } elseif ($District) { 'district' } elseif ($Daylight) { 'daylight' } elseif ($ListMission) { 'list_route' } elseif ($Bank) { 'bank' } elseif ($Boxes) { 'boxes' } elseif ($Stock) { 'stock' } elseif ($Menu) { 'menu' } elseif ($Pause) { 'pause' } elseif ($Games) { 'games' } else { 'selector' }
    Invoke-MvpGodot $exe @('--path',$ProjectRoot,'--fixed-fps','60','--quit-after','600','--script',"res://tests/mvp/$trial.gd") "$trial.log"
    if (!(Select-String -Quiet -Path "$($report.directory)/$trial.log" -Pattern "$trial complete")) { throw "Incomplete $trial trial" }
-   $prefix = if ($Map) { 'map' } elseif ($ListMission) { 'list' } elseif ($Mail) { 'mail' } elseif ($Urgent) { 'urgent' } elseif ($Weekly) { 'weekly' } else { $trial }
+   $prefix = if ($Phone) { 'phone' } elseif ($Map) { 'map' } elseif ($ListMission) { 'list' } elseif ($Mail) { 'mail' } elseif ($Urgent) { 'urgent' } elseif ($Weekly) { 'weekly' } else { $trial }
    Copy-Item "$ProjectRoot/builds/qa/$prefix-*.png" "$out/qa" -Force
    return
   }
@@ -141,7 +142,7 @@ try {
  Invoke-MvpGodot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
  $pack = Get-Content "$($report.directory)/export.log" -Raw
  if ($pack.Contains('scripts/mvp/save_probe.gdc') -ne [bool]$StorageProbe) { throw 'Unexpected storage probe configuration' }
- foreach ($script in @('hud','stock_panel','session/inventory','session/weekly','protagonists','selector','game_list','pause_menu','storage/game_autosave')) {
+ foreach ($script in @('hud','phone','stock_panel','session/inventory','session/weekly','protagonists','selector','game_list','pause_menu','storage/game_autosave')) {
   if (!$pack.Contains("scripts/mvp/$script.gdc")) { throw "Missing $script" }
  }
  foreach ($resource in @('daylight.gdc','brisa_sky.gdshader','window_lights.gdshader','brisa_routes.gdc','brisa_extension.gdc',

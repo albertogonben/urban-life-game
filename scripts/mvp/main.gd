@@ -32,6 +32,8 @@ var autosave: Autosave
 var requesting_lock := false
 var dialog_escape_ms := -1000
 var navigation := Hud.BrisaMap.Navigation.new()
+var map_from_phone := false
+var mission_from_inventory := false
 @onready var player = $Player
 @onready var hud: Hud = $HUD
 @onready var daylight = $Day
@@ -56,7 +58,7 @@ func _enter_tree() -> void:
  for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],
   ["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3],
   ["reset_camera",KEY_R],["interact",KEY_E],["pause",KEY_ESCAPE],
-  ["confirm",KEY_ENTER],["details",KEY_TAB],["retry_save",KEY_G],["open_map",KEY_M]]:
+  ["confirm",KEY_ENTER],["details",KEY_TAB],["retry_save",KEY_G],["open_map",KEY_M],["open_phone",KEY_T]]:
   if not InputMap.has_action(binding[0]):
    InputMap.add_action(binding[0])
    var key := InputEventKey.new()
@@ -68,6 +70,11 @@ func _ready() -> void:
  navigation.initialize(world.targets)
  hud.minimap.navigation = navigation
  hud.district_map.closed.connect(close_map)
+ hud.phone.back_requested.connect(phone_back)
+ hud.phone.map_requested.connect(open_map)
+ hud.phone.inventory_requested.connect(open_phone_inventory)
+ hud.stock.phone_back_requested.connect(dialog_back)
+ hud.stock.phone_mission_requested.connect(open_inventory_mission)
  if OS.has_feature("web"):
   JavaScriptBridge.eval("""
    window.mvpLost = false;
@@ -301,7 +308,7 @@ func set_control(enabled: bool) -> void:
  player.velocity = Vector3.ZERO
  player.visual.motion_speed = 0.0
  session.controlled = enabled
- var viewing := hud.dialog != Dialog.NONE or hud.district_map.visible
+ var viewing := hud.dialog != Dialog.NONE or hud.district_map.visible or hud.phone.visible
  var moving := enabled and not switching and not viewing
  player.set_physics_process(moving)
  player.rig.set_physics_process(not viewing)
@@ -409,7 +416,48 @@ func open_inventory() -> void:
  hud.stock.open_inventory(session,from_shop)
  pause_panel()
 
+func open_phone() -> void:
+ mission_from_inventory = false
+ hud.phone.open(session,player.visual.display_name,tr(Hud.objective_text(session)))
+ pause_game()
+ hud.hide_exploration()
+
+func open_phone_inventory() -> void:
+ hud.phone.hide()
+ hud.show_dialog(Dialog.INVENTORY)
+ hud.stock.open_inventory(session,false,true)
+
+func open_inventory_mission() -> void:
+ mission_from_inventory = true
+ hud.show_dialog(Dialog.NONE)
+ hud.phone.objective = tr(Hud.objective_text(session))
+ hud.phone.show_page(Hud.Phone.Page.MISSION)
+
+func phone_back() -> void:
+ if mission_from_inventory:
+  mission_from_inventory = false
+  hud.phone.hide()
+  hud.show_dialog(Dialog.INVENTORY)
+  hud.stock.show()
+ elif hud.phone.page == Hud.Phone.Page.HOME:
+  close_phone()
+ else:
+  hud.phone.show_page(Hud.Phone.Page.HOME)
+
+func close_phone() -> void:
+ if map_from_phone:
+  hud.district_map.hide()
+  map_from_phone = false
+ if hud.dialog == Dialog.INVENTORY:
+  hud.show_dialog(Dialog.NONE)
+ hud.phone.hide()
+ mission_from_inventory = false
+ dialog_escape_ms = Time.get_ticks_msec()
+ request_control()
+
 func open_map() -> void:
+ map_from_phone = hud.phone.visible
+ hud.phone.hide()
  update_navigation(destination())
  hud.district_map.open(navigation,Hud.DESTINATIONS,session.completed,session.market_open)
  pause_game()
@@ -417,6 +465,10 @@ func open_map() -> void:
 
 func close_map() -> void:
  hud.district_map.hide()
+ if map_from_phone:
+  map_from_phone = false
+  hud.phone.show_page(hud.phone.page)
+  return
  dialog_escape_ms = Time.get_ticks_msec()
  request_control()
 
@@ -453,6 +505,11 @@ func dialog_back() -> void:
  var bank_open := hud.bank_open
  var mission_open := hud.mission_dialog
  if stock_open and hud.stock.back():
+  return
+ if stock_open and hud.stock.from_phone:
+  hud.show_dialog(Dialog.NONE)
+  hud.phone.objective = tr(Hud.objective_text(session))
+  hud.phone.show_page(Hud.Phone.Page.HOME)
   return
  if hud.bank.visible and hud.bank.back():
   return
@@ -552,7 +609,20 @@ func _input(event: InputEvent) -> void:
   return
  if hud.district_map.visible:
   if event is InputEventKey:
-   hud.district_map.handle(event)
+   if map_from_phone and event.is_action_pressed("open_phone"):
+    close_phone()
+   else:
+    hud.district_map.handle(event)
+   get_viewport().set_input_as_handled()
+  return
+ if hud.phone.visible:
+  if event is InputEventKey and event.pressed:
+   if event.is_action_pressed("open_phone"):
+    close_phone()
+   elif event.is_action_pressed("pause"):
+    phone_back()
+   elif event.echo or not hud.phone.handle(event.physical_keycode):
+    return
    get_viewport().set_input_as_handled()
   return
  if event.is_action_pressed("retry_save") and session.controlled and not switching and not hud.stock.visible and not hud.bank_open and autosave.can_retry(session):
@@ -561,6 +631,15 @@ func _input(event: InputEvent) -> void:
   hud.retried(autosave.status)
   return
  var panel_keyboard := (hud.stock.visible or hud.bank_open or hud.mission_dialog) and OS.has_feature("web")
+ if hud.stock.visible and hud.stock.from_phone:
+  if event.is_action_pressed("open_phone") and hud.stock.action == Hud.StockPanel.Action.NONE:
+   close_phone()
+  elif event is InputEventKey:
+   dialog_input(event)
+  else:
+   return
+  get_viewport().set_input_as_handled()
+  return
  if hud.dialog != Dialog.NONE and (session.controlled or panel_keyboard or event.is_action_pressed("pause")):
   if not event.is_action_pressed("toggle_fps"):
    dialog_input(event)
@@ -601,6 +680,9 @@ func _input(event: InputEvent) -> void:
  elif event.is_action_pressed("open_map") and session.controlled and not switching:
   open_map()
   get_viewport().set_input_as_handled()
+ elif event.is_action_pressed("open_phone") and session.controlled and not switching:
+  open_phone()
+  get_viewport().set_input_as_handled()
  elif event.is_action_pressed("pause"):
   open_pause()
   get_viewport().set_input_as_handled()
@@ -612,7 +694,7 @@ func update_player_visibility() -> void:
  player.visual.visible = player.rig.camera.global_position.distance_to(player.rig.global_position) > .85
 
 func _process(_delta: float) -> void:
- if selector or pause_menu or hud.district_map.visible:
+ if selector or pause_menu or hud.district_map.visible or hud.phone.visible:
   return
  update_player_visibility()
  if not requesting_lock and not session.controlled:
@@ -771,6 +853,9 @@ func _physics_process(delta: float) -> void:
   return
  if hud.district_map.visible:
   update_navigation(destination())
+  return
+ if hud.phone.visible:
+  hud.storage_warning(autosave,session,get_viewport().get_visible_rect().size.x)
   return
  if autosave is GameAutosave and session.controlled and not hud.stock.visible and not hud.bank_open:
   played_seconds += delta

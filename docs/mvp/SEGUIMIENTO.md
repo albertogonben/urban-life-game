@@ -9,14 +9,14 @@ Rama activa `codex/d5-barrio-y-trabajos` desde `c7cdc7a`. F5 conserva la PoC.
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
-| D5 · Barrio y trabajos | D5-T01 a D5-T05 verificadas por DEV. |
+| D5 · Barrio y trabajos | D5-T01 a D5-T06 verificadas por DEV. Pendiente QA independiente. |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Integrar el teléfono cuando se autorice su alcance y pasar D5 a QA independiente.
+**Próximo paso.** QA independiente de D5.
 
 ## D1-T01 · Base ejecutable
 
@@ -636,4 +636,23 @@ Candidata con los cambios locales de D5-T05 sobre `32d9d14`. Windows 10.0.26300,
 - D · [`Mvp.ps1 Web -Suite Map -Port 8076 -Captures`](../../builds/mvp/qa/runs/20261228-154851-447-Web/summary.json) PASS. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720 con perfil aislado. [Ensayo desde partida nueva](../../tests/mvp/map.cjs) con teclado, clic, rueda y arrastre. Comprueba el foco, la captura y liberación del ratón, la cámara al cerrar, MIS-001 con autoguardado, el guardado manual, el rechazo de la escritura obsoleta y la reapertura real de Chrome. Revisadas la [ficha del mercado](../../builds/mvp/qa/web-games-map-estudio.png), el [destino del reparto](../../builds/mvp/qa/web-games-map-entrega.png) y el [minimapa en exploración libre](../../builds/mvp/qa/web-games-map-minimapa-libre.png). SHA-256 del PCK en Export y Web `B00754C8118AFD47C9EAB61F7C4C7A3E099743D60DFAE7A9AEA91BC1B0E2737A`.
 - Se reutilizaron los recorridos medidos de D5-T01 y las pruebas de interacción de D5-T02 a D5-T04. Se repitió la importación con un perfil escribible y una copia aislada tras fallar las escrituras temporales del sandbox. Se repitieron las pruebas afectadas al corregir la triangulación del recorte circular y al enfocar el destino libre al reabrir. Se omitieron E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
 
-**Pendientes.** Integración del acceso desde el teléfono y la ficha de misión cuando se autorice, y QA independiente de D5.
+Los accesos desde el teléfono y la ficha de misión se verifican en D5-T06. Queda pendiente QA independiente de D5.
+
+## D5-T06 · Teléfono
+
+T abre el teléfono a la derecha durante la exploración. El perfil muestra la identidad de la partida, el saldo, la salud, la XP y los trabajos completados. La ficha de misión muestra el paso de la guía o el objetivo, el plazo y la recompensa del encargo activo. Inventario abre la misma mochila que I, con sus reglas de consumo, descarte y protección. Desde una unidad protegida se puede consultar el encargo y regresar al mismo hueco.
+
+La app Mapa y el botón «Ver destino en el mapa» de la ficha abren el mapa completo. Esc vuelve a la pantalla de origen y M sigue abriendo el mapa durante la exploración. El reloj, los plazos, el personaje y la cámara permanecen en pausa durante la consulta. T cierra el teléfono fuera de una confirmación de inventario. Los diálogos tienen prioridad sobre el atajo.
+
+Los puntos v2 conservan el número de entregas urgentes y pedidos semanales completados mediante campos opcionales. En partidas anteriores, el perfil recupera los trabajos de la guía y las entregas de correo registradas. El recuento de recogidas urgentes y pedidos semanales empieza con las entregas hechas a partir de esta versión.
+
+### Pruebas de D5-T06
+
+Candidata con los cambios locales de D5-T06 sobre `9e445fc`. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-203942-351-Export/summary.json) PASS. Rules, Storage, Route y exportación web sin hilos. Las pruebas de MIS-005 y MIS-006 verifican que el recuento solo sube al entregar y se conserva en los puntos v2.
+- C · [`Mvp.ps1 Run -Phone`](../../builds/mvp/qa/runs/20261228-203935-787-Run/summary.json) PASS. [Ensayo nativo](../../tests/mvp/phone_route.gd) con Nico a 1280 × 720. Revisa las cuatro apps, la prioridad de la conversación, el acceso a la ficha desde el paquete protegido, ambos accesos al mapa y el regreso al origen con el juego pausado. Revisadas [la portada](../../builds/mvp/qa/phone-inicio.png), [la ficha](../../builds/mvp/qa/phone-mision.png) y [la mochila](../../builds/mvp/qa/phone-inventario.png).
+- D · [`Mvp.ps1 Web -Suite Map -Port 8077 -Captures`](../../builds/mvp/qa/runs/20261228-204135-798-Web/summary.json) PASS. [Ensayo Playwright](../../tests/mvp/map.cjs) con Node 22.15.0 y Google Chrome 159.0.8154.113 visible a 1280 × 720, con perfil aislado. Verifica las apps antes y después de aceptar el reparto, la pausa del reloj y la recuperación del foco y del puntero. Abre el mapa con un clic en la app y con Intro desde la ficha. Completa MIS-001, comprueba los guardados manual y automático, rechaza la escritura de una pestaña obsoleta y recupera la partida al reabrir Chrome. Revisadas [la portada](../../builds/mvp/qa/web-games-phone-inicio.png), [el candado del paquete](../../builds/mvp/qa/web-games-phone-inventario.png) y [la plaza desde la ficha](../../builds/mvp/qa/web-games-phone-mapa-entrega.png). SHA-256 del PCK en Export y Web `FC156EA9FDC2D2DEFEE369A071BDD0916265F49E4D1E89F1B648C63C379B634B`.
+- Se repitió la importación con un perfil y una copia aislados fuera del sandbox tras fallar las escrituras temporales. Se repitieron C, Export y D al sustituir el carácter de candado que Chrome no mostraba. Se reutilizan las verificaciones de destinos y rutas de D5-T01 y D5-T05. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** QA independiente de D5 y aceptación funcional del MVP en D6.
