@@ -2,6 +2,7 @@ extends RefCounted
 
 const Inventory = preload("res://scripts/mvp/session/inventory.gd")
 const Credit = preload("res://scripts/mvp/session/credit.gd")
+const Urgent = preload("res://scripts/mvp/session/urgent.gd")
 signal mission_resolved
 signal bank_settled_outside_mission
 signal bank_activity(report: Dictionary)
@@ -50,6 +51,14 @@ var mail_reward := 0
 var mail_wait := 0.0
 var mail_deliveries := 0
 var last_mail_destination: StringName
+var urgent_offer: Array = []
+var urgent_quote: Dictionary = {}
+var urgent_pending: Array = []
+var urgent_total := 0
+var urgent_remaining := 0.0
+var urgent_reward := 0
+var urgent_xp := 0
+var urgent_wait := 0.0
 var _help_seconds := 0.0
 var _clock_seconds := 0.0
 var date := START_DATE
@@ -120,6 +129,8 @@ func restore(point: Dictionary) -> void:
  mail_wait = mail.get("wait_ms",0) / 1000.0
  mail_deliveries = mail.get("deliveries",0)
  last_mail_destination = mail.get("last","")
+ _reset_urgent()
+ urgent_wait = point.get("urgent_wait_ms",0) / 1000.0
  _clock_seconds = 0.0
 
 func buy_item(item: String, quantity := 1) -> bool:
@@ -195,6 +206,9 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
   mail_destination = &""
   mail_offer = &""
   mail_reward = 0
+ if urgent_total > 0:
+  urgent_wait = Urgent.WAIT
+  _reset_urgent()
  if settle_deferred.is_valid():
   settle_deferred.call()
  if tutorial_complete:
@@ -320,8 +334,11 @@ func mail_base_pay() -> int:
  return 8 if metres < 75.0 else (12 if metres < 175.0 else 16)
 
 func mail_night_bonus() -> int:
+ return _night_bonus(mail_base_pay())
+
+func _night_bonus(pay: int) -> int:
  @warning_ignore("integer_division")
- return mail_base_pay() / 4 if minutes >= 22*60 or minutes < 6*60 else 0
+ return pay / 4 if minutes >= 22*60 or minutes < 6*60 else 0
 
 func accept_mail() -> bool:
  if not tutorial_complete or mail_wait > 0.0 or not MAIL_METRES.has(mail_offer) \
@@ -336,6 +353,49 @@ func deliver_mail(id: StringName) -> bool:
  return mail_destination != &"" and id == mail_destination \
   and finish_mission(Outcome.SUCCESS,mail_reward,MAIL_EXPERIENCE)
 
+func offer_urgent() -> void:
+ if not tutorial_complete or mission_active or urgent_wait > 0.0 or not urgent_offer.is_empty():
+  return
+ var points := Urgent.POINTS.duplicate()
+ points.shuffle()
+ urgent_offer = points.slice(0,randi_range(2,points.size()))
+ urgent_quote = Urgent.quote(urgent_offer)
+
+func urgent_night_bonus() -> int:
+ return _night_bonus(urgent_quote.pay)
+
+func accept_urgent() -> bool:
+ if not tutorial_complete or urgent_wait > 0.0 or urgent_offer.is_empty() \
+  or not begin_mission({"bag":urgent_offer.size()}):
+  return false
+ urgent_pending = urgent_offer
+ urgent_total = urgent_pending.size()
+ urgent_remaining = urgent_quote.seconds
+ urgent_reward = urgent_quote.pay+urgent_night_bonus()
+ urgent_xp = urgent_quote.xp
+ urgent_offer = []
+ urgent_quote = {}
+ return true
+
+func collect_urgent(id: StringName) -> bool:
+ if id not in urgent_pending or not inventory.receive("bag",1,true):
+  return false
+ urgent_pending.erase(id)
+ return true
+
+func deliver_urgent() -> bool:
+ return urgent_total > 0 and urgent_pending.is_empty() \
+  and finish_mission(Outcome.SUCCESS,urgent_reward,urgent_xp)
+
+func _reset_urgent() -> void:
+ urgent_offer.clear()
+ urgent_quote.clear()
+ urgent_pending.clear()
+ urgent_total = 0
+ urgent_remaining = 0.0
+ urgent_reward = 0
+ urgent_xp = 0
+
 func advance_time(delta: float) -> bool:
  if list_step == ListStep.BUY:
   list_remaining = maxf(0.0,list_remaining-delta)
@@ -347,6 +407,9 @@ func advance_time(delta: float) -> bool:
   mail_wait = maxf(0.0,mail_wait-delta)
   if mail_wait < 0.000001:
    mail_wait = 0.0
+  urgent_wait = maxf(0.0,urgent_wait-delta)
+  if urgent_wait < 0.000001:
+   urgent_wait = 0.0
   _clock_seconds += delta
   var elapsed := floori((_clock_seconds+0.000001)/ACTIVE_SECONDS_PER_MINUTE)
   if elapsed > 0:
@@ -359,6 +422,10 @@ func advance_time(delta: float) -> bool:
     minutes %= 1440
    if credit.total > 0 and _advance_credit(mission_active):
     bank_settled_outside_mission.emit()
+  if urgent_total > 0:
+   urgent_remaining = maxf(0.0,urgent_remaining-delta)
+   if urgent_remaining < 0.000001:
+    return finish_mission(Outcome.EXPIRED,0,-Urgent.PENALTY)
  return false
 
 func clock_minute() -> int:

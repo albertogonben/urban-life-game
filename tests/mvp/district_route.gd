@@ -2,11 +2,59 @@ extends RefCounted
 
 const Routes = preload("res://scripts/mvp/brisa_routes.gd")
 const Brisa = preload("res://scripts/mvp/brisa.gd")
+const Urgent = preload("res://scripts/mvp/session/urgent.gd")
 const Points = Routes.POINTS
 const MARKET_TURN := Vector3(64,0,2.5)
 const PROMENADE := Vector3(64,0,9)
 const LOADING_EXIT := Vector3(94.5,0,9)
 const ARCADES := Vector3(94.5,0,156)
+const ARCADE_TURN := Vector3(65,0,145)
+const WEST_CROSSING := Vector3(94.5,0,140)
+const CENTRAL_CROSSING := Vector3(152,0,140)
+const EAST_CROSSING := Vector3(192,0,135)
+const DOCK_CROSSING := Vector3(192,0,167)
+const WAREHOUSE_TURN := Vector3(233,0,167)
+const WEST_APPROACH := [ARCADES,Vector3(82,0,155),ARCADE_TURN]
+const EAST_APPROACH := [LOADING_EXIT,Vector3(105,0,9),Vector3(108,0,6.35),Vector3(115,0,6.35),
+ Vector3(119,0,9),Vector3(161,0,9),Vector3(161,0,34),Vector3(192,0,34)]
+
+func urgent_paths() -> Array[Array]:
+ var loading := &"loading_yard"
+ var arcade := &"arcade_collection"
+ var terrace := &"terrace_collection"
+ var boulevard := &"boulevard_collection"
+ var warehouse := &"warehouse_collection"
+ var west_back := WEST_APPROACH.duplicate()
+ west_back.reverse()
+ var east_from_terraces := west_back + [WEST_CROSSING,CENTRAL_CROSSING,EAST_CROSSING]
+ var docks := [DOCK_CROSSING,WAREHOUSE_TURN,warehouse]
+ return [
+  [loading,LOADING_EXIT] + WEST_APPROACH + [arcade],
+  [loading,LOADING_EXIT] + WEST_APPROACH + [terrace],
+  [loading] + EAST_APPROACH + [EAST_CROSSING,boulevard],
+  [loading] + EAST_APPROACH + docks,
+  [arcade,ARCADE_TURN,terrace],
+  [arcade] + east_from_terraces + [boulevard],
+  [arcade] + east_from_terraces + docks,
+  [terrace] + east_from_terraces + [boulevard],
+  [terrace] + east_from_terraces + docks,
+  [boulevard,EAST_CROSSING] + docks,
+ ]
+
+func urgent_routes() -> void:
+ for running in [false,true]:
+  player.test_running = running
+  for path: Array in urgent_paths():
+   await place(point(path.front()))
+   metres = 0.0
+   ticks = 0
+   for stop in path.slice(1):
+    await walk(point(stop))
+   if not running:
+    var reference := Urgent.leg(Urgent.POINTS.find(path.front())+1,Urgent.POINTS.find(path.back())+1)
+    check(absf(reference-metres) < .15,"urgent measured leg %s -> %s" % [path.front(),path.back()])
+   print("MIS-005 %s %s -> %s: %.2f m %.2f s" % ["run" if running else "walk",
+    path.front(),path.back(),metres,ticks/60.0])
 
 # A new leg starts at the destination of a door transition. Intermediate vectors
 # define the line actually walked, including bends around street furniture.
@@ -200,6 +248,7 @@ func run() -> void:
     main.session.minutes = 600
    await measure(id,running)
  await mail_routes()
+ await urgent_routes()
  await place(Points[&"olmos_mailbox"])
  await walk(Vector3(192,0,34))
  await walk(Vector3(192,0,167))

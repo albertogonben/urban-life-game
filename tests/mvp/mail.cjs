@@ -1,8 +1,10 @@
 const assert = require('node:assert/strict');
 
-module.exports = async function mail({page,state,press,read,put,key,reload,capture,reopen}) {
+function courierControls(page,state,{relativeTurns = false} = {}) {
  const wait = (predicate,arg = null) => page.waitForFunction(predicate,arg,{timeout:35000,polling:50});
+ const tolerance = relativeTurns ? .004 : .015;
  let mouseX = 640;
+ let cursorOffset = 1;
  const lock = async tab => {
   await tab.bringToFront();
   await tab.locator('canvas').focus();
@@ -12,16 +14,34 @@ module.exports = async function mail({page,state,press,read,put,key,reload,captu
   mouseX = 640;
  };
  const face = async yaw => {
-  let difference;
-  for (let i=0;i<5;i++) {
-   const offset = (await state()).yaw-yaw;
-   difference = Math.atan2(Math.sin(offset),Math.cos(offset));
-   if (Math.abs(difference)<.015) return;
-   mouseX += Math.round(difference/.0025);
-   await page.mouse.move(mouseX,350,{steps:10});
+  const differenceFrom = current => Math.atan2(Math.sin(current-yaw),Math.cos(current-yaw));
+  for (let i=0;i<(relativeTurns ? 10 : 5);i++) {
+   const before = (await state()).yaw;
+   const difference = differenceFrom(before);
+   if (Math.abs(difference)<tolerance) return;
+   const dx = Math.round(difference/.0025);
+   if (relativeTurns) {
+    // Keep long circuits independent of the desktop pointer reaching a screen edge.
+    cursorOffset *= -1;
+    await page.evaluate(([movementX,clientX])=>{
+     const canvas = document.querySelector('canvas');
+     if (document.pointerLockElement!==canvas) throw new Error('Courier route lost pointer lock');
+     const turn = new PointerEvent('pointermove',{bubbles:true,clientX,clientY:350,movementX});
+     canvas.dispatchEvent(turn);
+    },[dx,640+cursorOffset]);
+   } else {
+    mouseX += dx;
+    await page.mouse.move(mouseX,350,{steps:10});
+   }
    await page.waitForTimeout(330);
+   if (relativeTurns && Math.abs((await state()).yaw-before)<.0025) {
+    // Prime the browser's real pointer after re-entering from a panel.
+    await page.mouse.move(640+Math.sign(dx)*Math.min(Math.abs(dx),250),350,{steps:5});
+    await page.waitForTimeout(330);
+   }
   }
-  assert.ok(Math.abs(difference)<.02,`could not face ${yaw}`);
+  const actual = (await state()).yaw;
+  assert.ok(Math.abs(differenceFrom(actual))<.02,`could not face ${yaw} from ${actual}`);
  };
  const move = async (direction,predicate,arg = null,sprint = false) => {
   if (sprint) await page.keyboard.down('Shift');
@@ -33,23 +53,27 @@ module.exports = async function mail({page,state,press,read,put,key,reload,captu
   }
   await page.waitForTimeout(250);
  };
- const go = async (x,z) => {
+ const go = async (x,z,radius = .65) => {
   const start = await state();
   const distance = Math.hypot(start.x-x,start.z-z);
-  if (distance<.6) return;
+  if (distance<Math.min(.6,radius)) return;
   await face(Math.atan2(start.x-x,start.z-z));
   try {
-   await move('w',([x,z])=>Math.hypot(window.mvpQA.x-x,window.mvpQA.z-z)<.65,[x,z],distance>7);
+   await move('w',([x,z,radius])=>Math.hypot(window.mvpQA.x-x,window.mvpQA.z-z)<radius,[x,z,radius],distance>7);
   } catch (error) {
    const s = await state();
-   throw new Error(`mail route ${x},${z} from ${start.x},${start.z} stopped at ${s.x},${s.z}`,{cause:error});
+   throw new Error(`courier route ${x},${z} from ${start.x},${start.z} stopped at ${s.x},${s.z}`,{cause:error});
   }
  };
  const pause = async tab => {
   await tab.keyboard.press('Escape');
   await tab.waitForFunction(()=>window.mvpQA.pause==='PAUSE' && !document.pointerLockElement);
  };
+ return {wait,lock,face,move,go,pause};
+}
 
+module.exports = async function mail({page,state,press,read,put,key,reload,capture,reopen}) {
+ const {wait,lock,face,move,go,pause} = courierControls(page,state);
  await press('n','Enter','Enter','Enter');
  await wait(()=>window.mvpQA.inside);
  const fixture = await read(1);
@@ -150,3 +174,5 @@ module.exports = async function mail({page,state,press,read,put,key,reload,captu
  assert.deepEqual(await read(1),saved);
  console.log(`Mail Chrome OK: night route to ${offer.mail_offer}, frozen wait, stale tab and persisted manual and auto`);
 };
+
+module.exports.courierControls = courierControls;

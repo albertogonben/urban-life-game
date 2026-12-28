@@ -1,8 +1,10 @@
 extends Node3D
 
 const District = preload("res://assets/environment/brisa_d5.glb")
+const DispatchBag = preload("res://assets/environment/urgent_bag_d5.glb")
 const Solid = preload("res://scripts/rivermont_assets.gd")
 const Routes = preload("res://scripts/mvp/brisa_routes.gd")
+const Urgent = preload("res://scripts/mvp/session/urgent.gd")
 const EAST_GATE := Vector3(128.8,0,9)
 const SOUTH_GATE := Vector3(94.5,0,19.5)
 
@@ -26,10 +28,20 @@ func build(world: Node3D, street: Node, kit: Node) -> void:
   var at: Vector3 = Routes.POINTS[id]+Vector3(0,0,-1.15)
   world.add_prop(id,place(mailbox,id,at),Vector3(.65,1.34,.4),1.1)
  mailbox.free()
- for id in [&"arcade_collection",&"terrace_collection",&"boulevard_collection",&"warehouse_collection"]:
-  var at: Vector3 = Routes.POINTS[id]+(Vector3.RIGHT if id == &"terrace_collection" else Vector3.FORWARD)*1.25
-  place(service,id,at)
+ var bag := DispatchBag.instantiate()
+ var bag_mesh := bag.get_node("UrgentBag") as MeshInstance3D
+ for id: StringName in Urgent.POINTS:
+  var spot: Vector3 = Routes.POINTS[id]
+  var approach := Vector3.RIGHT if id == &"terrace_collection" else Vector3.FORWARD
+  var at := spot+approach*1.25
+  place(service,StringName("post_"+String(id)),at)
   Solid.collider(self,at+Vector3.UP*.6,Vector3(.68,1.2,.23))
+  var mesh := place(bag_mesh,id,spot+approach*.65)
+  # Targets and their colliders must share the same world-local coordinates.
+  mesh.reparent(world,false)
+  world.urgent_bags.append(world.add_prop(id,mesh,Vector3(.48,.51,.33),.4))
+ world.update_urgent_bags([])
+ bag.free()
  service.free()
 
  # Existing Brisa facades retain their authored width, depth and storey height.

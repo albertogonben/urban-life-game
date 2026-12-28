@@ -392,11 +392,11 @@ async function run() {
    await require('./district.cjs')({page,state,press,read,put,key,reload,capture});
    assert.deepEqual(errors,[]);
   }
-  else if (process.argv.includes('--daylight') || process.argv.includes('--mail')) {
+  else if (['--daylight','--mail','--urgent'].some(arg=>process.argv.includes(arg))) {
    await open();
    assert.deepEqual(errors,[]);
-   const suite = process.argv.includes('--mail') ? './mail.cjs' : './daylight.cjs';
-   await require(suite)({page,state,press,read,put,key,reload,capture,
+   const suite = ['daylight','mail','urgent'].find(name=>process.argv.includes('--'+name));
+   await require('./'+suite+'.cjs')({page,state,press,read,put,key,reload,capture,
     reopen:async () => { await context.close(); await open(); return page; }});
    assert.deepEqual(errors,[]);
   }

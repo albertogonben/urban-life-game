@@ -9,14 +9,14 @@ Rama activa `codex/d5-barrio-y-trabajos` desde `c7cdc7a`. F5 conserva la PoC.
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
-| D5 · Barrio y trabajos | D5-T01 y D5-T02 verificadas por DEV. |
+| D5 · Barrio y trabajos | D5-T01, D5-T02 y D5-T03 verificadas por DEV. |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Implementar MIS-005 cuando se autorice la siguiente tarea de D5.
+**Próximo paso.** Continuar con MIS-006 cuando se autorice la siguiente tarea de D5.
 
 ## D1-T01 · Base ejecutable
 
@@ -585,4 +585,21 @@ Candidata con los cambios locales de D5-T02 sobre `aa838c5`. Windows 10.0.26300,
 - D · [`Mvp.ps1 Web -Suite Mail -Port 8072 -Captures`](../../builds/mvp/qa/runs/20261228-142614-939-Web/summary.json) PASS. Playwright, Node 22.15.0 y Google Chrome 159.0.8154.113 con perfil aislado. Desde un punto v2 anterior al cambio, el [ensayo](../../tests/mvp/mail.cjs) sale del estudio, recoge el sobre con saldo cero y recorre la pasarela hasta el [buzón del estanque](../../builds/mvp/qa/web-games-mail-destino-noche.png). Comprueba puntero, foco, bloqueo de guardado y [pago nocturno de 20 urbanitos y 5 XP](../../builds/mvp/qa/web-games-mail-entrega-noche.png). Guarda la espera reducida, rechaza la escritura de una pestaña obsoleta y recupera ambos puntos al reabrir Chrome. Export y Web usaron el mismo PCK, SHA-256 `FC6AE320FB2D5055DC5DC333A9C3EBD0A230D8F362AB46A4C05B4361CD561949`.
 - Los ensayos iniciales se repitieron para redirigir el registro de Godot a un directorio escribible, corregir el orden de medición tras el desbloqueo del este y esperar al siguiente paso físico al reabrir la oferta en la prueba nativa. Se reutilizan las evidencias del tutorial de D5-T01. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
 
-**Pendientes.** MIS-005 cuando se autorice. La convivencia de sus ofertas con la espera de correo se revisará al integrar ese encargo. Quedan la QA independiente de D5 y la calibración económica durante la prueba del MVP.
+**Pendientes.** La convivencia con Recogida urgente se cubre en D5-T03. Quedan la QA independiente de D5 y la calibración económica durante la prueba del MVP.
+
+## D5-T03 · Recogida urgente
+
+Tras MIS-003, el repartidor de la zona de carga ofrece Correo del barrio y Recogida urgente. **E** abre Correo y **←/→** alterna las fichas. Se admite una sola misión activa y cada espera afecta a su propio trabajo. MIS-005 sortea de dos a cuatro bolsas entre soportales, terrazas, bulevar y muelles. Se puede aceptar con la mochila llena. Si una bolsa no cabe, permanece en su sitio. Los huecos se liberan desde la mochila con **I**. El HUD enumera los puntos pendientes, guía al más cercano y al repartidor al completar la recogida.
+
+La cotización toma el circuito más corto entre los [diez tramos medidos](../../scripts/mvp/session/urgent.gd). Aplica la fórmula de calibración del GDD y fija el plazo y la recompensa al aceptar. Las once combinaciones dan de 431,31 a 799,02 m y plazos de 219 a 382 s. Para soportales, terrazas y bulevar son 647,22 m, 313 s de plazo, unos 405 s a pie o 146 s corriendo antes de interacciones. Con la calibración actual conviene correr. Si caduca antes de entregar, se retiran solo las bolsas del intento y se pierden hasta 2 XP. Tras éxito o caducidad se autoguarda y comienza una espera de 120 s activos. La pausa y la recarga conservan la espera restante del punto guardado.
+
+### Pruebas de D5-T03
+
+Candidata con los cambios locales de D5-T03 sobre `a05ce71`. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-144510-393-Export/summary.json) PASS. Importación, Rules, Storage, Route y Web MVP sin hilos. Las [reglas y persistencia](../../tests/mvp/urgent.gd) cubren mochila llena, recogida en orden inverso, cotizaciones de tres circuitos, pago nocturno tras cruzar las 06:00, exclusión mutua, esperas independientes, caducidad parcial y completa, mínimo de 0 XP y recarga de los puntos manual y automático. El [registro](../../builds/mvp/qa/runs/20261228-144510-393-Export/runtime.log) conserva las diez mediciones a pie y corriendo junto al recorrido de MIS-004.
+- C · [`Mvp.ps1 Run -Urgent`](../../builds/mvp/qa/runs/20261228-144613-113-Run/summary.json) PASS. Nico a 1280 × 720. Revisadas la [oferta](../../builds/mvp/qa/urgent-oferta-llena.png), la [recogida bloqueada](../../builds/mvp/qa/urgent-mochila-llena.png), la [entrega](../../builds/mvp/qa/urgent-entrega.png) y la [caducidad](../../builds/mvp/qa/urgent-caducidad.png). El ensayo comprueba acceso a las cuatro bolsas, avance del HUD, pausa del plazo y de la espera, y retirada de bolsas al resolver.
+- D · [`Mvp.ps1 Web -Suite Urgent -Port 8074 -Captures`](../../builds/mvp/qa/runs/20261228-144855-406-Web/summary.json) PASS. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720, con perfil persistente aislado. Desde un punto v2 anterior al cambio, el [ensayo](../../tests/mvp/urgent.cjs) acepta la [oferta nocturna](../../builds/mvp/qa/web-games-urgent-oferta-llena.png) con la mochila llena, verifica el [bloqueo al recoger](../../builds/mvp/qa/web-games-urgent-bolsa-llena.png), libera espacio y recorre los cuatro puntos. Al [entregar](../../builds/mvp/qa/web-games-urgent-entrega.png) cobra 65 urbanitos y 19 XP, y correo sigue disponible. Comprueba foco, captura del ratón, pausa, bloqueo de guardado activo, rechazo de escritura desde la pestaña obsoleta y reapertura de la partida con la espera del punto manual y conservación del automático. Export y Web usaron el mismo PCK, SHA-256 `600582475CF34B396D2297560031F0B9EE2B4C28337BD4F10FE1DB7F041300E1`.
+- Se repitió la importación por el fallo de escritura temporal del entorno restringido y la exportación tras corregir el ensayo de autoguardado y el texto de la oferta. En Chrome se corrigieron el orden canónico del punto v2 de prueba y los giros automatizados al retomar el control. Se reutilizan las evidencias del tutorial y el reparto de D5-T01 y D5-T02. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** Incorporar los puntos al mapa cuando se autorice esa tarea. QA independiente de D5 y calibración de plazos y recompensas durante la prueba del MVP.

@@ -11,11 +11,14 @@ const DESTINATIONS := {
  &"leave_home":"Salida", &"market":"Mercado Brisa", &"merchant":"Comerciante",
  &"leave_market":"Salida", &"neighbor":"Vecina de la plaza",
  &"box":"Zona de carga", &"box_drop":"Recepción exterior", &"bank":"Ventanilla del banco",
- &"olmos_mailbox":"Buzón de Los Olmos", &"pond_mailbox":"Buzón del estanque"}
+ &"olmos_mailbox":"Buzón de Los Olmos", &"pond_mailbox":"Buzón del estanque",
+ &"arcade_collection":"Soportales", &"terrace_collection":"Terrazas",
+ &"boulevard_collection":"Bulevar", &"warehouse_collection":"Muelles",
+ &"courier":"Repartidor de la zona de carga"}
 const MINT := Color("71f1d2")
 const GOLD := Color("ffda81")
 const INK := Color("0d2032ed")
-enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK, LIST_OFFER, LIST_ADVANCE, MAIL_OFFER }
+enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK, LIST_OFFER, LIST_ADVANCE, MAIL_OFFER, URGENT_OFFER }
 enum Counter { PARCEL, BUY, BOX_OFFER, BOX_ROUTE, BOX_DELIVER }
 
 class Icon extends Node2D:
@@ -61,11 +64,12 @@ var bank := BankPanel.new()
 var bank_open: bool:
  get: return dialog in [Dialog.BANK_GREETING,Dialog.BANK]
 var mission_dialog: bool:
- get: return dialog in [Dialog.LIST_OFFER,Dialog.LIST_ADVANCE,Dialog.MAIL_OFFER]
+ get: return dialog in [Dialog.LIST_OFFER,Dialog.LIST_ADVANCE,Dialog.MAIL_OFFER,Dialog.URGENT_OFFER]
 var counter_options: Array[Counter] = []
 var counter_index := 0
 var box_reward := false
 var mail_reward := 0
+var urgent_result_text := ""
 var reward_notice := false
 
 func card(size: int, color := Color.WHITE, accent := Color.TRANSPARENT) -> Label:
@@ -201,9 +205,7 @@ func show_dialog(next: Dialog, session: Session = null) -> void:
    if session.mission_active:
     line = tr("Termina el encargo activo antes de recoger otro sobre.")
    elif session.mail_wait > 0.0:
-    var left := ceili(session.mail_wait)
-    @warning_ignore("integer_division")
-    line = tr("Próximo reparto en %d:%02d") % [left/60,left%60]
+    line = tr("Próximo reparto en %s") % countdown(session.mail_wait)
    else:
     var bonus := session.mail_night_bonus()
     line = tr("Lleva este sobre a %s.\n\nReparto repetible · Fácil · 24 horas · Coste 0 · Sin plazo\n1 hueco protegido · Penalizaciones: ninguna\nRecompensa: %d urbanitos y %d XP · Plus nocturno: +%d urbanitos") % [
@@ -212,6 +214,26 @@ func show_dialog(next: Dialog, session: Session = null) -> void:
      keys = tr("[Intro] Aceptar      [Esc] Posponer     ·     Guardado bloqueado durante el encargo")
     else:
      keys = tr("Mochila llena. Cierra la oferta y libera un hueco con [I].    [Esc] Cerrar")
+   keys += tr("      [Izq./Der.] Recogida urgente")
+  Dialog.URGENT_OFFER:
+   title = tr("Recogida urgente   /   Repartidor en la zona de carga")
+   keys = tr("[Esc] Cerrar")
+   if session.urgent_total > 0:
+    line = tr("Reúne todas las bolsas y tráelas aquí antes de que se agote el plazo.")
+   elif session.mission_active:
+    line = tr("Termina el encargo activo antes de aceptar la recogida.")
+   elif session.urgent_wait > 0.0:
+    line = tr("Próxima recogida en %s") % countdown(session.urgent_wait)
+   else:
+    var jobs := session.urgent_quote
+    var bonus := session.urgent_night_bonus()
+    var points := destination_names(session.urgent_offer)
+    line = tr("%d bolsas · %s\nRecoge las bolsas y vuelve al repartidor.\nPlazo: %s · Dificultad media · Coste 0\nHuecos libres: %d · 1 por bolsa · Penalización por caducidad: −2 XP\nRecompensa: %d urbanitos y %d XP · Plus nocturno: +%d urbanitos") % [
+     session.urgent_offer.size(),points,countdown(jobs.seconds),session.free_slots,jobs.pay+bonus,jobs.xp,bonus]
+    if session.free_slots < session.urgent_offer.size():
+     line += tr("\nPuedes aceptar. Libera espacio con [I] para recoger todas las bolsas.")
+    keys = tr("[Intro] Aceptar      [Esc] Posponer     ·     Guardado bloqueado durante el encargo")
+   keys += tr("      [Izq./Der.] Correo del barrio")
  show_text(actions,keys,base,.5)
  actions.position.y -= actions.size.y
  show_text(speech,line,Vector2(base.x,actions.position.y-6),.5)
@@ -238,7 +260,24 @@ func rewarded(status: Autosave.Status, for_box := false, for_mail := 0) -> void:
  reward_notice = true
  box_reward = for_box
  mail_reward = for_mail
+ urgent_result_text = ""
  badge.shape = Icon.Shape.CHECK
+ badge.queue_redraw()
+ reward_text(status)
+ notice_left = 7
+
+func urgent_pickup_notice(picked: bool) -> void:
+ reward_notice = false
+ badge.shape = Icon.Shape.PARCEL
+ badge.queue_redraw()
+ set_notice_text(tr("Bolsa protegida") if picked else tr("Mochila llena. Libera un hueco con [I] y vuelve a recoger la bolsa."))
+ notice_left = 4
+
+func urgent_result(status: Autosave.Status, success: bool, pay: int, experience: int) -> void:
+ reward_notice = true
+ urgent_result_text = tr("Recogida urgente completada\n+%d urbanitos     +%d XP") % [pay,experience] if success \
+  else tr("Se acabó el plazo de la recogida\nBolsas devueltas · −%d XP") % experience
+ badge.shape = Icon.Shape.CHECK if success else Icon.Shape.PARCEL
  badge.queue_redraw()
  reward_text(status)
  notice_left = 7
@@ -256,6 +295,8 @@ func reward_text(status: Autosave.Status) -> void:
   else tr("Reparto completado\n+%d urbanitos     +%d XP\nYa puedes explorar Barrio Brisa") % [Session.PAY,Session.EXPERIENCE]
  if mail_reward > 0:
   message = tr("Correo del barrio completado\n+%d urbanitos     +%d XP") % [mail_reward,Session.MAIL_EXPERIENCE]
+ if not urgent_result_text.is_empty():
+  message = urgent_result_text
  set_notice_text(message + "\n" + (tr("Partida guardada") if status == Autosave.Status.OK else tr("No se pudo guardar")))
 
 func set_notice_text(message: String) -> void:
@@ -329,9 +370,25 @@ func storage_warning(autosave: Autosave, session: Session, width: float) -> void
   reason += tr("\n[G] Reintentar al jugar")
  show_text(warning,tr("!   Solo esta sesión") + "\n" + reason,Vector2(width-24,90),1)
 
+static func countdown(seconds: float) -> String:
+ var left := ceili(seconds)
+ @warning_ignore("integer_division")
+ return "%d:%02d" % [left/60,left%60]
+
+static func destination_names(ids: Array) -> String:
+ var labels := PackedStringArray()
+ for id in ids:
+  labels.append(TranslationServer.translate(DESTINATIONS[id]))
+ return " · ".join(labels)
+
 static func objective_text(session: Session) -> String:
  if session.mail_destination != &"":
   return TranslationServer.translate("Entrega el sobre · %s") % TranslationServer.translate(DESTINATIONS[session.mail_destination])
+ if session.urgent_total > 0:
+  var remaining := session.urgent_pending.size()
+  var task: String = destination_names(session.urgent_pending) if remaining > 0 else TranslationServer.translate("Entrega al repartidor")
+  return TranslationServer.translate("Bolsas %d/%d · %s\n%s") % [
+   session.urgent_total-remaining,session.urgent_total,countdown(session.urgent_remaining),task]
  if session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
   return StockPanel.list_status(session)
  match session.box_step:

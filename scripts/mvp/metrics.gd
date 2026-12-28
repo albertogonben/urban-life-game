@@ -147,6 +147,13 @@ func _process(delta: float) -> void:
   if hud.dialog == main.Dialog.MENU:
    stats.counter = hud.speech.text
   stats.mail_wait = session.mail_wait
+  stats.urgent_wait = session.urgent_wait
+  stats.urgent_remaining = session.urgent_remaining
+  stats.urgent_pending = session.urgent_pending
+  if hud.dialog == main.Dialog.URGENT_OFFER:
+   stats.urgent_offer = session.urgent_offer
+   stats.urgent_quote = session.urgent_quote
+   stats.urgent_speech = hud.speech.text
   if hud.dialog == main.Dialog.MAIL_OFFER:
    stats.mail_offer = session.mail_offer
    stats.mail_speech = hud.speech.text

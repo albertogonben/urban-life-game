@@ -236,6 +236,7 @@ func enter_studio(saves: Saves) -> void:
  player.process_mode = PROCESS_MODE_INHERIT
  world.update_route(session.has_package,session.completed,session.tutorial_complete)
  world.update_box(false)
+ world.update_urgent_bags([])
  arrive(Brisa.START,0)
  pause_game()
  hud.show()
@@ -268,6 +269,7 @@ func leave_game() -> void:
  close_pause()
  session = Session.new()
  world.update_box(false)
+ world.update_urgent_bags([])
  autosave = null
  open_menu()
 
@@ -303,8 +305,7 @@ func set_control(enabled: bool) -> void:
 
 func start_dialog(id: StringName) -> void:
  if id == &"courier":
-  session.offer_mail()
-  hud.show_dialog(Dialog.MAIL_OFFER,session)
+  show_courier_offer(Dialog.MAIL_OFFER)
   pause_panel()
   return
  if id == &"bank":
@@ -333,6 +334,13 @@ func start_dialog(id: StringName) -> void:
   return
  set_control(true)
 
+func show_courier_offer(dialog: Dialog) -> void:
+ if dialog == Dialog.MAIL_OFFER:
+  session.offer_mail()
+ else:
+  session.offer_urgent()
+ hud.show_dialog(dialog,session)
+
 func accept_offer() -> void:
  if hud.dialog == Dialog.OFFER and session.accept():
   world.update_route(session.has_package,session.completed,session.tutorial_complete)
@@ -358,6 +366,20 @@ func deliver_mail(id: StringName) -> void:
  await store.save_result(session)
  if store == autosave:
   hud.rewarded(store.status,false,reward)
+
+func deliver_urgent() -> void:
+ var reward := session.urgent_reward
+ var experience := session.urgent_xp
+ if session.deliver_urgent():
+  finish_urgent(true,reward,experience)
+
+func finish_urgent(success: bool, reward: int, experience: int) -> void:
+ world.update_urgent_bags([])
+ update_prompt()
+ var store := autosave
+ await store.save_result(session)
+ if store == autosave:
+  hud.urgent_result(store.status,success,reward,experience)
 
 func open_inventory() -> void:
  var from_shop := hud.dialog == Dialog.SHOP
@@ -410,6 +432,9 @@ func dialog_input(event: InputEvent) -> void:
   return
  if event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
   hud.show_dialog(Dialog.DETAILS)
+ elif hud.dialog in [Dialog.MAIL_OFFER,Dialog.URGENT_OFFER] and event is InputEventKey \
+  and event.pressed and not event.echo and event.physical_keycode in [KEY_LEFT,KEY_RIGHT]:
+  show_courier_offer(Dialog.MAIL_OFFER if hud.dialog == Dialog.URGENT_OFFER else Dialog.URGENT_OFFER)
  elif hud.dialog == Dialog.MENU and event is InputEventKey and event.pressed and not event.echo \
    and event.physical_keycode in [KEY_UP,KEY_DOWN]:
   var direction := 1 if event.physical_keycode == KEY_DOWN else -1
@@ -451,6 +476,10 @@ func dialog_input(event: InputEvent) -> void:
    Dialog.MAIL_OFFER:
     if session.accept_mail():
      dialog_back()
+   Dialog.URGENT_OFFER:
+    if session.accept_urgent():
+     world.update_urgent_bags(session.urgent_pending)
+     dialog_back()
  if hud.dialog == Dialog.NONE:
   set_control(session.controlled)
 
@@ -480,6 +509,14 @@ func _input(event: InputEvent) -> void:
   if selected and selected == choose_target():
    if selected.id == session.mail_destination:
     deliver_mail(selected.id)
+   elif selected.id in session.urgent_pending:
+    var picked := session.collect_urgent(selected.id)
+    hud.urgent_pickup_notice(picked)
+    if picked:
+     world.update_urgent_bags(session.urgent_pending)
+     update_prompt()
+   elif selected.id == &"courier" and session.urgent_total > 0 and session.urgent_pending.is_empty():
+    deliver_urgent()
    else:
     match selected.id:
      &"box":
@@ -609,6 +646,21 @@ func destination() -> Brisa.Target:
  var id: StringName
  if session.mail_destination != &"":
   id = (&"leave_market" if in_shop else &"leave_home") if inside else session.mail_destination
+ elif session.urgent_total > 0:
+  if inside:
+   id = &"leave_market" if in_shop else &"leave_home"
+  elif session.urgent_pending.is_empty():
+   return world.courier
+  else:
+   var nearest: Brisa.Target
+   var distance := INF
+   for bag: Brisa.Target in world.urgent_bags:
+    if bag.id in session.urgent_pending:
+     var next_distance: float = player.position.distance_squared_to(bag.point)
+     if next_distance < distance:
+      nearest = bag
+      distance = next_distance
+   return nearest
  elif session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
   var list_target := &"market"
   if session.list_step == Session.ListStep.DELIVER or session.list_help() == Session.ListHelp.NEIGHBOR:
@@ -649,8 +701,14 @@ func _physics_process(delta: float) -> void:
   played_seconds += delta
   autosave.saves.played += int(played_seconds)
   played_seconds = fmod(played_seconds,1.0)
- if session.controlled and not switching and hud.dialog == Dialog.NONE and session.advance_time(delta):
-  hud.list_result(false)
+ if session.controlled and not switching and hud.dialog == Dialog.NONE:
+  var urgent := session.urgent_total > 0
+  var penalty := mini(session.xp,Session.Urgent.PENALTY)
+  if session.advance_time(delta):
+   if urgent:
+    finish_urgent(false,0,penalty)
+   else:
+    hud.list_result(false)
  daylight.update_time(session)
  update_prompt()
  var limit: bool = not inside and world.near_limit(player.position.x)
@@ -679,9 +737,11 @@ func update_prompt() -> void:
     action = tr("[E] Entregar") if session.has_package or session.list_step == Session.ListStep.DELIVER or session.mail_destination == &"neighbor" else tr("[E] Hablar")
    &"olmos_mailbox", &"pond_mailbox": action = tr("[E] Depositar")
    &"bank": action = tr("[E] Entregar") if session.mail_destination == &"bank" else tr("[E] Hablar")
-   &"merchant", &"courier": action = tr("[E] Hablar")
+   &"merchant": action = tr("[E] Hablar")
+   &"courier": action = tr("[E] Entregar bolsas") if session.urgent_total > 0 and session.urgent_pending.is_empty() else tr("[E] Hablar")
    &"market": action = tr("[E] Entrar") if session.market_open else tr("Cerrado · 08:00–20:00 · Abre a las 08:00")
-   _: action = tr("[E] Salir") if inside else tr("[E] Entrar")
+   _:
+    action = tr("[E] Recoger bolsa") if selected.id in session.urgent_pending else (tr("[E] Salir") if inside else tr("[E] Entrar"))
   if prompt.text != action:
    prompt.text = action
    prompt.reset_size()

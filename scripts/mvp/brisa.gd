@@ -51,6 +51,7 @@ const PLAZA_END := 114.0
 var west_limit: StaticBody3D
 var east_limit: StaticBody3D
 var carton: Target
+var urgent_bags: Array[Target] = []
 var courier: Target
 var extension := Extension.new()
 var lamps: Array[OmniLight3D] = []
@@ -269,6 +270,12 @@ func add_prop(id: StringName, mesh: MeshInstance3D, size: Vector3, anchor_height
 func update_box(collecting: bool) -> void:
  carton.mesh.visible = collecting
  carton.body.collision_layer = 1 if collecting else 0
+
+func update_urgent_bags(pending: Array) -> void:
+ for bag in urgent_bags:
+  var active := bag.id in pending
+  bag.mesh.visible = active
+  bag.body.collision_layer = 1 if active else 0
 
 func add_door(id: StringName, door: MeshInstance3D) -> void:
  var front := door.basis.z

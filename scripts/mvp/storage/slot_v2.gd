@@ -37,6 +37,8 @@ static func snapshot(game: Dictionary, kind: String, session: Session, played: i
  if session.mail_deliveries > 0:
   next[kind].mail = {"deliveries":session.mail_deliveries,"last":String(session.last_mail_destination),
    "wait_ms":ceili(session.mail_wait*1000.0)}
+ if session.urgent_wait > 0.0:
+  next[kind].urgent_wait_ms = ceili(session.urgent_wait*1000.0)
  return next if _valid(next,game.slot) else {}
 
 static func encode(game: Dictionary) -> String:
@@ -101,6 +103,8 @@ static func _numbers(point: Dictionary) -> bool:
   return false
  if point.has("mail") and (not point.mail is Dictionary or not _integer(point.mail,"deliveries")
   or not _integer(point.mail,"wait_ms")):
+  return false
+ if point.has("urgent_wait_ms") and not _integer(point,"urgent_wait_ms"):
   return false
  if not point.has("inventory"):
   return true
@@ -172,7 +176,9 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
  # T01 points have second resolution. New points also order same-second saves.
  if point.has("usec") and (not point.usec is int or point.usec < 0 or point.usec >= 1000000):
   return false
- if point.size() != 13 + int(point.has("usec")) + int(point.has("inventory")) + int(point.has("credit")) + int(point.has("mail")) or not point.has_all(["id","game","kind","written","played","district","home",
+ var optional := int(point.has("usec")) + int(point.has("inventory")) + int(point.has("credit")) \
+  + int(point.has("mail")) + int(point.has("urgent_wait_ms"))
+ if point.size() != 13 + optional or not point.has_all(["id","game","kind","written","played","district","home",
   "date","minutes","balance","xp","capacity","completed"]):
   return false
  if not _valid_id(point.id) or point.id == game or not point.game is String or point.game != game:
@@ -190,6 +196,10 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
  if Session.BOX_MISSION in point.completed and not point.has("inventory"):
   return false
  if point.has("mail") and not _valid_mail(point):
+  return false
+ if point.has("urgent_wait_ms") and (Session.LIST_MISSION not in point.completed
+  or not _bounded_int(point.urgent_wait_ms) or point.urgent_wait_ms == 0
+  or point.urgent_wait_ms > int(Session.Urgent.WAIT*1000)):
   return false
  if not point.has("inventory"):
   var done: bool = not point.completed.is_empty()

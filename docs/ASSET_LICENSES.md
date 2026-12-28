@@ -160,3 +160,7 @@ SHA-256 del GLB integrado `eb96261b5e9c909e164a96b02bc0f0bf5ea9bec7b76515f021453
 [courier.glb](../assets/characters/d5/courier.glb) adapta el modelo Man de Quaternius. El original local se verificó por SHA-256 `dad8fa3ca2bc7760892f9ff47f544941179e50acb2aa772cf9f035154a37fc58` contra la [ficha de casting](art/research/character-casting/licencias.md#man--quaternius). [CC0 1.0](art/research/character-casting/CC0.txt) permite usar, modificar y redistribuir el modelo. Se conservan malla, materiales, esqueleto y el clip de reposo. Web MVP incluye el crédito en `licenses/NPC.txt`. Coste adicional 0 €.
 
 SHA-256 del GLB integrado `7a2cf313f2296d770985cb065ffa21680e97b602f91079f745930df56d09cb79`. La [fuente](../tools/prepare_cast_d1.py) genera la copia en `builds/mvp/blender` con Blender 4.5.9 LTS y `-b --factory-startup --python-exit-code 1 -P tools/prepare_cast_d1.py -- --courier`.
+
+## D5-T03 · Bolsa del repartidor
+
+[urgent_bag_d5.glb](../assets/environment/urgent_bag_d5.glb) es modelado original de Urban Life Game en Blender 4.5.9 LTS. Usa geometría y materiales de color propios, editables y redistribuibles según los términos del proyecto. Coste adicional 0 €. La [fuente](../tools/build_urgent_bag_d5.py) genera la copia en `builds/mvp/blender` con `-b --python-exit-code 1 -P tools/build_urgent_bag_d5.py`. SHA-256 `f92ab0cc7d70a1935cc4afa165e429697a72135b8b16b07eb953ca4ae7a1533b`.
