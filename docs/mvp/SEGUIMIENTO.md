@@ -10,7 +10,7 @@ Rama activa `codex/d6-acabado-prueba-integral` desde `283818e`. F5 conserva la P
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
 | D5 · Barrio y trabajos | Integrada mediante PR #8 en `283818e`. |
-| D6 · Acabado y prueba integral | D6-T01 verificada por DEV. Pendiente el resto de D6. |
+| D6 · Acabado y prueba integral | D6-T01 y D6-T02 verificadas por DEV. Pendiente el resto de D6. |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
@@ -673,3 +673,51 @@ Windows 10.0.26300, PowerShell 5.1, Godot 4.8 estable `6b1d9928d`, Compatibility
 - D · [`Mvp.ps1 Web -Suite District -Port 8078 -Captures`](../../builds/mvp/qa/runs/20261228-210305-488-Web/summary.json) PASS en el mismo entorno. Con 10 se mantiene el límite de la guía. Con 20 se comprueban [muelles de día](../../builds/mvp/qa/web-games-district-muelles-dia.png), pasarela, [buzón de noche](../../builds/mvp/qa/web-games-district-buzon-noche.png), límite este, retorno y guardado. Se repitió District con los giros relativos ya usados en Map tras agotar el tiempo en el paseo nocturno con la cámara girada en sentido contrario. Export y ambas suites usaron el PCK SHA-256 `D7A33FB2CA0C62D173E54E499EED194F43A878D8725CAAC731565A9675718115`.
 
 **Pendientes.** Mantener 15 hasta comparar rendimiento de día y noche con las tres densidades en D6. Siguiente paso según autorización del propietario. QA independiente y aceptación sobre el MVP completo. Se omiten E por cobertura de Playwright y la PoC por cambios exclusivos del MVP, pendiente su validación al cierre de D6.
+
+## D6-T02 · Rendimiento web de la población de Barrio Brisa
+
+Versión del juego `125aaea`. Se reutilizó la exportación de [D6-T01](#pruebas-de-d6-t01) con SHA-256 `D7A33FB2CA0C62D173E54E499EED194F43A878D8725CAAC731565A9675718115`, verificado en `builds/mvp/web/index.pck`.
+
+### Reproducción
+
+Desde la raíz, configurar `PLAYWRIGHT_MODULE` según D1-T01 si Node no resuelve Playwright. Con el puerto 8078 libre y Chrome en primer plano, ejecutar lo siguiente. El ensayo levanta `Mvp.ps1 Serve -Port 8078` y crea su propio perfil de Chrome.
+
+~~~powershell
+Get-FileHash builds/mvp/web/index.pck -Algorithm SHA256
+node --check tests/mvp/performance.cjs
+node --check tests/mvp/games.cjs
+node tests/mvp/games.cjs --population-performance --port=8078
+~~~
+
+[Ensayo de población](../../tests/mvp/performance.cjs) con el guardado QA posterior al tutorial. Se comprueba la población real y el estado de las farolas al inicio, a las 10:00 y 22:00 del juego. En cada caso se calienta el mismo circuito exterior y se vuelve a recorrer con teclado y giros relativos bajo captura real del ratón. Sale del paseo junto a la plaza, cruza al sur por el eje oeste, llega a las terrazas pasando por los soportales y regresa a la plaza, donde se queda hasta completar la ventana. Se exige completar el circuito dentro de la ventana y superar 375 m de desplazamiento horizontal medido por la física.
+
+Se mide desde el primer `frame_post_draw` hasta el primero que alcanza 120 s. FPS por intervalos de dibujo divididos por tiempo, P95 y P99 por rango superior, máximo y recuento estricto de intervalos mayores de 100 ms. La cadencia corresponde a Godot en Chrome. El ensayo invalida pérdidas de foco, visibilidad, captura o contexto gráfico y cambios de fase o de exterior. Sin grabación ni capturas.
+
+Windows 10.0.26300, Windows PowerShell 5.1, Intel Core i5-13600K, 31,75 GiB de RAM y NVIDIA GeForce GTX 1650 mediante ANGLE D3D11 y WebGL 2. Godot 4.8 estable `6b1d9928d`, Compatibility, exportación sin hilos. Node 22.15.0, Playwright 1.58.2 y Google Chrome 159.0.8154.113 visible, con área CSS y búfer de 1280 × 720 y relación de píxeles 1. Mismo protagonista Nico, distancia de cámara 3,2 m, inclinación −0,08 rad y HUD de FPS oculto.
+
+### Resultados web
+
+Nivel D superado en los seis casos. Se ejecutaron en el orden de la tabla. El [registro](../../builds/mvp/qa/d6-t02-performance.log) y las [series de fotogramas](../../builds/mvp/qa/performance-population-D94Vqz/) conservan los tiempos, los metros acumulados y el estado inicial y final de cada caso. Se volvió a comprobar el SHA-256 del PCK al cerrar la tanda.
+
+| Decorativos | Fase | Duración (s) | Distancia (m) | FPS medios | P95 (ms) | P99 (ms) | Máximo (ms) | Intervalos > 33,33 ms | Pausas > 100 ms |
+|---:|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | Día | 120,00 | 413,22 | 60,00 | 17,3 | 18,3 | 23,3 | 0 | 0 |
+| 10 | Noche | 120,00 | 414,35 | 60,00 | 17,4 | 18,4 | 29,3 | 0 | 0 |
+| 15 | Día | 120,00 | 414,80 | 60,00 | 17,1 | 17,4 | 36,6 | 2 | 0 |
+| 15 | Noche | 120,01 | 413,67 | 59,16 | 18,0 | 19,0 | 484,4 | 5 | 3 |
+| 20 | Día | 120,00 | 414,72 | 60,00 | 17,5 | 18,1 | 25,7 | 0 | 0 |
+| 20 | Noche | 120,00 | 414,35 | 60,00 | 17,5 | 18,2 | 26,9 | 0 | 0 |
+
+Con 10 y 20 se alcanzó el objetivo de 60 FPS al redondear a dos decimales y todos los intervalos quedaron por debajo de los 33,33 ms de 30 FPS. Con 15, el tramo diurno también promedió 60 FPS, con dos intervalos aislados por encima de 33,33 ms. En la primera noche con 15 hubo tres pausas de 212,7, 484,4 y 106,0 ms durante el regreso desde las terrazas. El P99 de 19,0 ms describe la cadencia habitual de esa pasada, que registró tirones pese a promediar 59,16 FPS. Se verificaron los controles del ensayo en los seis casos, sin pérdidas de foco, captura o fase que invalidaran la comparación.
+
+Por el impacto de esas pausas en la recomendación, se repitió solo el caso nocturno de 15 con el mismo protocolo y un perfil aislado nuevo. La primera pasada se conserva íntegra.
+
+~~~powershell
+node tests/mvp/games.cjs --population-performance --port=8078 --case=15-night
+~~~
+
+La [repetición](../../builds/mvp/qa/performance-population-dhXy7y/15-night.json) completó 414,65 m en 120,02 s a 60,00 FPS medios, con P95 de 17,5 ms, P99 de 18,3 ms y máximo de 23,2 ms. Registró cero intervalos por encima de 33,33 ms y cero pausas. La causa de los tirones de la primera pasada queda indeterminada. Se recalcularon los indicadores a partir de las series de fotogramas de las dos ejecuciones.
+
+**Recomendación al propietario.** Mantener los 15 decorativos provisionales. La repetición nocturna recuperó la cadencia observada con 10 y 20, y las tres densidades se movieron en el entorno de 60 FPS en este equipo. Conviene conservar las tres pausas de la primera pasada como referencia para la prueba integral. La comparación cubre una máquina y un circuito exterior.
+
+**Pendientes.** Se reutilizan las evidencias de D6-T01 para exportación, recorrido funcional, persistencia, concurrencia y revisión gráfica. El cambio se limita al ensayo web y al seguimiento, por lo que corresponde solo nivel D. Quedan la revisión independiente, la validación obligatoria de la PoC sobre la candidata final de D6 y la aceptación del propietario sobre el MVP integrado.
