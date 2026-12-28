@@ -1,6 +1,6 @@
 # Seguimiento del MVP
 
-Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
+Rama activa `codex/d5-barrio-y-trabajos` desde `c7cdc7a`. F5 conserva la PoC.
 
 | Entrega | Estado |
 |---|---|
@@ -8,15 +8,15 @@ Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
-| D4 · Compra guiada y banco | D4-T01 a D4-T04 verificadas por DEV. |
-| D5 · Barrio y trabajos | Sin iniciar |
+| D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
+| D5 · Barrio y trabajos | D5-T01 verificada por DEV. |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** QA independiente de la entrega integrada de D4.
+**Próximo paso.** Implementar los encargos repetibles de D5 cuando se autorice la siguiente tarea.
 
 ## D1-T01 · Base ejecutable
 
@@ -527,3 +527,36 @@ Candidata con los cambios locales de D4-T04 sobre `5b57cd2`. Windows 10.0.26300,
 - Se repitió C tras corregir el ensayo de recarga, el moteado de las ventanas y la niebla que ocultaba el cielo. La primera pasada web detectó que faltaba el shader de ventanas en el PCK. Se añadió al preset Web MVP y se verificó la exportación corregida. Los ensayos de Godot usaron copias temporales aisladas. Reutilizadas las pruebas de D4-T02 y D4-T03 para el recorrido completo del tutorial y el cobro bancario. E se omitió por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
 
 **Pendientes.** QA independiente de D4 y medición comparativa de rendimiento diurno y nocturno en D6.
+
+## D5-T01 · Trazado, límites y rutas de Barrio Brisa
+
+Candidata con los cambios locales de D5-T01 sobre `c7cdc7a`. La superficie de 300 × 300 m va de `(-12,-50)` a `(288,250)` en el plano XZ. El núcleo, sus puertas, el banco y los destinos del tutorial mantienen sus posiciones y escala. Al entregar MIS-001 se libera la exploración del paseo. Las vallas de sus dos pasos al este y al sur se retiran tras MIS-003, también al cargar un punto que ya lo incluye.
+
+Los Olmos y Jardines del Este enlazan con el paseo por el este. Se desplazan dos fachadas de cierre para abrir ese paso. Al sur, el paso ocupa el lugar de una fachada residencial sin acceso jugable y conecta las terrazas con el bulevar y los muelles. Las aceras, los cruces y la pasarela están a cota transitable. BR-N termina en el túnel del talud, BR-E ante el puente y la barandilla del río, BR-S junto al vallado ferroviario y BR-O entre tapias. Todos se conservan cerrados y permiten volver por la calle de llegada.
+
+Los [identificadores y coordenadas](../../scripts/mvp/brisa_routes.gd) quedan disponibles para D5. Los buzones y postes son referencias físicas. `loading_yard` identifica la futura salida del repartidor y el acceso a la caja existente. El NPC repartidor y los objetos de MIS-004 a MIS-006 pertenecen a tareas posteriores.
+
+### Itinerarios de referencia
+
+El [ensayo](../../tests/mvp/district_route.gd) mide la distancia horizontal y los segundos de locomoción hasta cada parada a 60 pasos físicos por segundo. Usa marcha de 1,6 m/s y carrera de 4,5 m/s, con aceleraciones y giros. Las curvas recorridas explican la diferencia de distancia entre modos. Se miden 0,37 s de bloqueo por puerta desde **E** hasta recuperar el control. Los tiempos de lectura, decisión y pulsación dependen del jugador.
+
+| Misión | Itinerario | A pie | Corriendo | Interacción o espera por separado |
+|---|---|---:|---:|---|
+| MIS-001 | Estudio → salida de casa → mostrador → plaza | 108,2 m · 68 s | 109,6 m · 25 s | Tres puertas, 1,11 s. Oferta y recepción del paquete en el mostrador, entrega a la vecina. |
+| MIS-002 | Mostrador → zona de carga → mostrador | 74,0 m · 47 s | 77,0 m · 18 s | Dos puertas, 0,74 s. Aceptación, recogida y devolución de caja. La recepción exterior conserva `market_returns`. |
+| MIS-003 | Vecina → ventanilla → mostrador → vecina | 117,9 m · 74 s | 120,7 m · 28 s | Dos puertas, 0,74 s. La orientación al banco aparece a los 5 s activos de déficit y puede coincidir con la marcha. Se mantienen la aceptación, el préstamo, la compra y la entrega. |
+| MIS-004 | Zona de carga → paseo este → Los Olmos → pasarela → buzón del estanque | 189,5 m · 119 s | 190,7 m · 43 s | Trayecto exterior. Tiempo de oferta y depósito pendiente de implementar. |
+| MIS-005 | Zona de carga → soportales → terrazas → bulevar → zona de carga | 650,8 m · 407 s | 656,1 m · 147 s | Trayecto exterior de tres recogidas. Tiempo de recogidas y entrega pendiente de implementar. |
+| MIS-006 | Vecina → mostrador → vecina, con saldo propio | 117,9 m · 74 s | 120,7 m · 28 s | Dos puertas existentes, 0,74 s. La ida hasta el mostrador dura 37 s a pie o 14 s corriendo. Tiempo de aceptación, compra y entrega pendiente de calibración con el encargo. |
+
+### Pruebas de D5-T01
+
+Desde la raíz, configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Windows 10.0.26300, Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650 y Blender 4.5.9 LTS. Lu en física headless y Nico en las capturas a 1280 × 720.
+
+- A y B · [`Mvp.ps1 Validate -Scope Route`](../../builds/mvp/qa/runs/20261228-112411-231-Validate/summary.json) PASS. Comprueba el tutorial guiado, las puertas, el acceso a la vecina, las dos vallas del tutorial y su retirada al entregar MIS-003, los seis itinerarios, los destinos secundarios, los bordes, las esquinas y el retorno de los cuatro cierres a pie y corriendo.
+- C · [`Mvp.ps1 Run -District`](../../builds/mvp/qa/runs/20261228-141249-897-Run/summary.json) PASS. Revisados cruces, pasarela, destinos y cierres a las 10:00 y a las 23:00. Capturas del [cruce central](../../builds/mvp/qa/district-cruce-dia.png), el buzón [de día](../../builds/mvp/qa/district-buzon-dia.png) y [de noche](../../builds/mvp/qa/district-buzon-noche.png), las [terrazas](../../builds/mvp/qa/district-terrazas-noche.png), los [muelles](../../builds/mvp/qa/district-muelles-noche.png) y el [cierre del río](../../builds/mvp/qa/district-br-e-noche.png).
+- D · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-113114-838-Export/summary.json) y [`Mvp.ps1 Web -Suite District -Port 8073 -Captures`](../../builds/mvp/qa/runs/20261228-113153-897-Web/summary.json) PASS. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720 con perfil aislado. El PCK ordinario sin hilos incluye el GLB, las tres texturas, los scripts del trazado y los avisos. SHA-256 de Export y Web `BFBB14DF235DDC5666BA3680648B4A58BBE42F2523B4434824E6D586850B2BC2`. Desde puntos de control preparados, el ensayo toma el foco y el ratón, comprueba el cierre sur antes de MIS-003 y recorre las dos salidas después. Llega a los [muelles de día](../../builds/mvp/qa/web-games-district-muelles-dia.png) y al [buzón de noche](../../builds/mvp/qa/web-games-district-buzon-noche.png) sin oferta activa. En [BR-E](../../builds/mvp/qa/web-games-district-br-e-noche.png) comprueba contacto, recogida del brazo de la cámara y retorno. Termina con liberación del ratón y guardado manual real.
+- Se repitió Route para corregir giros que tocaban el depósito exterior y un banco del paseo, y para despejar el acceso al poste de las terrazas. C se repitió al ajustar las barandillas y mejorar el encuadre de los destinos. La primera exportación detectó dependencias ausentes en el preset. La final incluyó Rules, Storage y Route como pasos incorporados de Export. El [registro por parada](../../builds/mvp/qa/runs/20261228-113114-838-Export/runtime.log) conserva las distancias y tiempos sin el redondeo de la tabla. El importador restringido reintentaba escrituras temporales. Las pruebas válidas usaron las copias aisladas de Mvp.ps1 con permiso de escritura.
+- Reutilizadas las pruebas completas de D4-T02 para crédito y compra, de D4-T03 para calendario y concurrencia y de D4-T04 para reapertura de Chrome con hora persistida. Se omitió E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** D5 continúa con los encargos repetibles, el ajuste de importes y plazos, el mapa, el minimapa y el teléfono. QA independiente corresponde a la entrega integrada de D5. La prueba de juego y la medición comparativa de rendimiento quedan para D6.

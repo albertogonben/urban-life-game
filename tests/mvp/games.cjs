@@ -387,6 +387,11 @@ async function run() {
   const ready = await Promise.race([once(server.stdout,'data'),once(server.stderr,'data'),once(server,'exit')]);
   assert.ok(String(ready).includes(origin),String(ready));
   if (process.argv.includes('--bank-calendar')) await bankCalendar();
+  else if (process.argv.includes('--district')) {
+   await open();
+   await require('./district.cjs')({page,state,press,read,put,key,reload,capture});
+   assert.deepEqual(errors,[]);
+  }
   else if (process.argv.includes('--daylight')) {
    await open();
    assert.deepEqual(errors,[]);

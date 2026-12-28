@@ -88,7 +88,7 @@ func _ready() -> void:
   if not autosave:
    autosave = Autosave.new(Browser.new($Metrics.qa))
   autosave.start(session)
-  world.update_route(session.has_package,session.completed)
+  world.update_route(session.has_package,session.completed,session.tutorial_complete)
   arrive(Brisa.START,0)
   return
  migration = Migration.new($Metrics.qa)
@@ -234,7 +234,7 @@ func enter_studio(saves: Saves) -> void:
  player.rig.camera.make_current()
  player.show()
  player.process_mode = PROCESS_MODE_INHERIT
- world.update_route(session.has_package,session.completed)
+ world.update_route(session.has_package,session.completed,session.tutorial_complete)
  world.update_box(false)
  arrive(Brisa.START,0)
  pause_game()
@@ -312,6 +312,7 @@ func start_dialog(id: StringName) -> void:
   hud.open_counter(session,autosave is GameAutosave)
  elif session.list_step == Session.ListStep.DELIVER:
   if session.deliver_list():
+   world.update_route(session.has_package,session.completed,session.tutorial_complete)
    hud.list_result(true)
   return
  elif session.mis003_unlocked or session.can_approve_list_advance():
@@ -322,14 +323,14 @@ func start_dialog(id: StringName) -> void:
   hud.show_dialog(Dialog.THANKS)
   set_control(true)
   await autosave.save_result(session)
-  world.update_route(session.has_package,session.completed)
+  world.update_route(session.has_package,session.completed,session.tutorial_complete)
   hud.rewarded(autosave.status)
   return
  set_control(true)
 
 func accept_offer() -> void:
  if hud.dialog == Dialog.OFFER and session.accept():
-  world.update_route(session.has_package,session.completed)
+  world.update_route(session.has_package,session.completed,session.tutorial_complete)
   hud.collected(session)
   hud.show_dialog(Dialog.NONE)
 
