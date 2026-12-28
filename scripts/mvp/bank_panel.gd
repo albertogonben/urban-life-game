@@ -13,6 +13,7 @@ var detail: Label
 var keys: Label
 var receipt: Label
 var selected := 0
+var principal := Credit.TUTORIAL_PRINCIPAL
 var reviewing := false
 var confirmed := false
 var loans: Array[Dictionary] = []
@@ -73,6 +74,7 @@ func caption(parent: Control, size: int, color := Color.WHITE) -> Label:
 func open(current: Session) -> void:
  session = current
  selected = 0
+ principal = maxi(1,session.weekly_shortfall) if session.weekly_active else Credit.TUTORIAL_PRINCIPAL
  reviewing = false
  confirmed = false
  receipt.text = ""
@@ -99,6 +101,9 @@ func handle(key: Key) -> void:
   match key:
    KEY_UP: selected = maxi(0,selected-1)
    KEY_DOWN: selected = mini(loans.size(),selected+1)
+   KEY_LEFT, KEY_RIGHT:
+    if selected == 0 and session.weekly_active and session.can_request_credit:
+     principal += 1 if key == KEY_RIGHT else -1
    KEY_ENTER:
     if blocker().is_empty():
      reviewing = true
@@ -108,7 +113,7 @@ func handle(key: Key) -> void:
 
 func apply_operation() -> void:
  if selected == 0:
-  receipt.text = tr("Has recibido %d urbanitos.") % Credit.TUTORIAL_PRINCIPAL if session.request_credit() else blocker()
+  receipt.text = tr("Has recibido %d urbanitos.") % principal if session.request_credit(principal) else blocker()
  else:
   var loan := loans[selected-1]
   if session.repay_loan(loan.id):
@@ -146,7 +151,8 @@ func render() -> void:
   heading.text = tr("Solicitar préstamo")
   detail.text = limit_text
   if session.credit_enabled:
-   var principal := Credit.TUTORIAL_PRINCIPAL
+   if session.weekly_active:
+    principal = clampi(principal,1,maxi(1,session.credit.available_principal(session.xp)))
    var interest := Credit.interest(principal)
    var due := principal + interest
    detail.text += tr("\n\nRecibes  %d   ·   Interés  %d  ·   Devuelves  %d") % [principal,interest,due]
@@ -169,6 +175,8 @@ func render() -> void:
  else:
   keys.text = tr("Arriba / Abajo  Elegir     Esc  Cerrar") if not loans.is_empty() else tr("Esc  Cerrar")
   if unavailable.is_empty():
+   if selected == 0 and session.weekly_active:
+    keys.text += tr("     Izq. / Der.  Importe")
    keys.text += tr("     Intro  Revisar")
   else:
    detail.text += "\n\n" + unavailable

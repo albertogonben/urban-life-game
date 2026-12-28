@@ -3,6 +3,7 @@ extends Node3D
 const Street = preload("res://assets/environment/street.glb")
 const Kit = preload("res://assets/environment/brisa_d1.glb")
 const Solid = preload("res://scripts/rivermont_assets.gd")
+const Extension = preload("res://scripts/mvp/brisa_extension.gd")
 const DISTRICT := Rect2(-12,-50,300,300)
 const CORE := Rect2(DISTRICT.position,Vector2(150,150))
 const HOME := Vector3(13.5,0,.2)
@@ -16,6 +17,7 @@ const Shop = preload("res://assets/environment/market_d1.glb")
 const Loading = preload("res://assets/environment/loading_d3.glb")
 const Merchant = preload("res://assets/characters/d1/merchant.glb")
 const Neighbor = preload("res://assets/characters/d1/neighbor.glb")
+const Courier = preload("res://assets/characters/d5/courier.glb")
 const Bank = preload("res://assets/environment/bank_d4.glb")
 const Clerk = preload("res://assets/characters/d4/bank_clerk.glb")
 const WindowLights = preload("res://scripts/mvp/window_lights.gdshader")
@@ -49,6 +51,9 @@ const PLAZA_END := 114.0
 var west_limit: StaticBody3D
 var east_limit: StaticBody3D
 var carton: Target
+var urgent_bags: Array[Target] = []
+var courier: Target
+var extension := Extension.new()
 var lamps: Array[OmniLight3D] = []
 var lamp_glass: StandardMaterial3D
 var windows := ShaderMaterial.new()
@@ -70,10 +75,13 @@ func route_limit(x: float) -> StaticBody3D:
  add_child(body)
  return body
 
-func update_route(package: bool, completed: bool) -> void:
+func update_route(package: bool, completed: bool, tutorial_complete: bool) -> void:
  east_limit.position.x = PLAZA_END if package else MARKET_END
  for limit in [west_limit,east_limit]:
   limit.collision_layer = 0 if completed else 4
+ extension.set_open(tutorial_complete)
+ courier.body.visible = tutorial_complete
+ courier.body.set_deferred("collision_layer",1 if tutorial_complete else 0)
 
 func near_limit(x: float) -> bool:
  return west_limit.collision_layer != 0 and (x < WEST+1 or x > east_limit.position.x-1)
@@ -110,15 +118,15 @@ func _ready() -> void:
  Solid.collider(self,ROOM+Vector3(1.47,.52,1.6),Vector3(.54,1.04,.54))
  Solid.collider(self,ROOM+Vector3(-2.46,.58,4.82),Vector3(.98,1.16,1.65))
 
- Solid.collider(self,Vector3(63,-.1,9),Vector3(126,.2,18))
  for i in 14:
   var x := 9.0*i+4.5
   place(kit,"Paving",Vector3(x-4.5,0,0))
   facade(street,kit,x,0,0,i)
-  facade(street,kit,x,18,PI,i+2)
+  if x != Extension.SOUTH_GATE.x:
+   facade(street,kit,x,18,PI,i+2)
  for z in [4.5,13.5]:
   facade(street,kit,0,z,PI/2,0)
-  facade(street,kit,126,z,-PI/2,3)
+  facade(street,kit,126,z+signf(z-9)*2.6,-PI/2,3)
  build_bank()
  for sign_name in ["Address","MarketSign"]:
   var anchor := HOME if sign_name == "Address" else MARKET
@@ -176,9 +184,15 @@ func _ready() -> void:
  place(loading,"LoadingSign",sign_at,PI)
  Solid.collider(self,sign_at+Vector3.UP*.62,Vector3(1.34,1.24,.15))
  carton = add_prop(&"box",place(loading,"EmptyCarton",BOX,PI),Vector3(.63,.48,.66),.42)
+ courier = add_npc(&"courier",Courier,BOX+Vector3.RIGHT*1.1,PI,.39,.003)
+ courier.body.hide()
+ courier.body.collision_layer = 0
  add_prop(&"box_drop",place(loading,"Returns",RETURNS),Vector3(.74,.91,.49),.81)
  update_box(false)
  loading.free()
+ extension.name = "Extension"
+ add_child(extension)
+ extension.build(self,street,kit)
  street.free()
  kit.free()
 
@@ -257,13 +271,19 @@ func update_box(collecting: bool) -> void:
  carton.mesh.visible = collecting
  carton.body.collision_layer = 1 if collecting else 0
 
+func update_urgent_bags(pending: Array) -> void:
+ for bag in urgent_bags:
+  var active := bag.id in pending
+  bag.mesh.visible = active
+  bag.body.collision_layer = 1 if active else 0
+
 func add_door(id: StringName, door: MeshInstance3D) -> void:
  var front := door.basis.z
  var width := 2.5 if id in [&"market",&"leave_market"] else 1.42
  Solid.collider(self,door.position+Vector3.UP*1.2+front*.11,Vector3(width,2.4,.22))
  targets.append(Target.new(id,door,door.position+front*.26+Vector3.UP*1.5))
 
-func add_npc(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_factor: float, lift: float) -> void:
+func add_npc(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_factor: float, lift: float) -> Target:
  var body := StaticBody3D.new()
  body.name = id
  body.position = at
@@ -285,7 +305,9 @@ func add_npc(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_
   mesh.get_active_material(0).texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
  var animator = model.find_children("*","AnimationPlayer",true,false)[0]
  animator.play(animator.get_animation_list()[0])
- targets.append(Target.new(id,mesh,at+Vector3.UP*1.48,body))
+ var target := Target.new(id,mesh,at+Vector3.UP*1.48,body)
+ targets.append(target)
+ return target
 
 func build_bank() -> void:
  var bank := Bank.instantiate()
@@ -332,10 +354,7 @@ func facade(street,kit,x,z,yaw,index) -> void:
  if x == MARKET.x and z == 0:
   part = "Brisa"
  if part in ["House","Block"]:
-  var building := place(kit,part,at,yaw)
-  for surface in building.mesh.get_surface_count():
-   if building.mesh.surface_get_material(surface).resource_name == "405568":
-    building.set_surface_override_material(surface,windows)
+  light_residence(place(kit,part,at,yaw))
  else:
   var building := place(street,part,at,yaw)
   if part == "Brisa":
@@ -345,3 +364,8 @@ func facade(street,kit,x,z,yaw,index) -> void:
    Solid.collider(self,at+front*.78+Vector3.UP*2.34,awning)
  var size := Vector3(9,10,6.6) if yaw == 0 or yaw == PI else Vector3(6.6,10,9)
  Solid.collider(self,at-front*3+Vector3.UP*5,size)
+
+func light_residence(building: MeshInstance3D) -> void:
+ for surface in building.mesh.get_surface_count():
+  if building.mesh.surface_get_material(surface).resource_name == "405568":
+   building.set_surface_override_material(surface,windows)

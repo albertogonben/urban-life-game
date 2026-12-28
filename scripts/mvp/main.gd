@@ -31,6 +31,9 @@ var session := Session.new()
 var autosave: Autosave
 var requesting_lock := false
 var dialog_escape_ms := -1000
+var navigation := Hud.BrisaMap.Navigation.new()
+var map_from_phone := false
+var mission_from_inventory := false
 @onready var player = $Player
 @onready var hud: Hud = $HUD
 @onready var daylight = $Day
@@ -55,7 +58,7 @@ func _enter_tree() -> void:
  for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],
   ["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3],
   ["reset_camera",KEY_R],["interact",KEY_E],["pause",KEY_ESCAPE],
-  ["confirm",KEY_ENTER],["details",KEY_TAB],["retry_save",KEY_G]]:
+  ["confirm",KEY_ENTER],["details",KEY_TAB],["retry_save",KEY_G],["open_map",KEY_M],["open_phone",KEY_T]]:
   if not InputMap.has_action(binding[0]):
    InputMap.add_action(binding[0])
    var key := InputEventKey.new()
@@ -64,6 +67,14 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
  talk_requested.connect(start_dialog)
+ navigation.initialize(world.targets)
+ hud.minimap.navigation = navigation
+ hud.district_map.closed.connect(close_map)
+ hud.phone.back_requested.connect(phone_back)
+ hud.phone.map_requested.connect(open_map)
+ hud.phone.inventory_requested.connect(open_phone_inventory)
+ hud.stock.phone_back_requested.connect(dialog_back)
+ hud.stock.phone_mission_requested.connect(open_inventory_mission)
  if OS.has_feature("web"):
   JavaScriptBridge.eval("""
    window.mvpLost = false;
@@ -88,7 +99,7 @@ func _ready() -> void:
   if not autosave:
    autosave = Autosave.new(Browser.new($Metrics.qa))
   autosave.start(session)
-  world.update_route(session.has_package,session.completed)
+  world.update_route(session.has_package,session.completed,session.tutorial_complete)
   arrive(Brisa.START,0)
   return
  migration = Migration.new($Metrics.qa)
@@ -221,11 +232,13 @@ func enter_studio(saves: Saves) -> void:
  in_shop = false
  exterior_zoom = 3.2
  played_seconds = 0.0
+ navigation.waypoint = &""
  hud.notice_left = 0
  hud.bank_notice_left = 0
  session = saves.session
  daylight.update_time(session)
  session.bank_activity.connect(hud.show_bank_activity)
+ session.weekly_resolved.connect(finish_weekly)
  autosave = GameAutosave.new(saves)
  player.visual.free()
  player.visual = Cast.visual(saves.identity.model)
@@ -234,8 +247,9 @@ func enter_studio(saves: Saves) -> void:
  player.rig.camera.make_current()
  player.show()
  player.process_mode = PROCESS_MODE_INHERIT
- world.update_route(session.has_package,session.completed)
+ world.update_route(session.has_package,session.completed,session.tutorial_complete)
  world.update_box(false)
+ world.update_urgent_bags([])
  arrive(Brisa.START,0)
  pause_game()
  hud.show()
@@ -268,6 +282,7 @@ func leave_game() -> void:
  close_pause()
  session = Session.new()
  world.update_box(false)
+ world.update_urgent_bags([])
  autosave = null
  open_menu()
 
@@ -293,15 +308,20 @@ func set_control(enabled: bool) -> void:
  player.velocity = Vector3.ZERO
  player.visual.motion_speed = 0.0
  session.controlled = enabled
- var moving := enabled and not switching and hud.dialog == Dialog.NONE
+ var viewing := hud.dialog != Dialog.NONE or hud.district_map.visible or hud.phone.visible
+ var moving := enabled and not switching and not viewing
  player.set_physics_process(moving)
- player.rig.set_physics_process(hud.dialog == Dialog.NONE)
- player.rig.arm.process_mode = PROCESS_MODE_INHERIT if hud.dialog == Dialog.NONE else PROCESS_MODE_DISABLED
+ player.rig.set_physics_process(not viewing)
+ player.rig.arm.process_mode = PROCESS_MODE_DISABLED if viewing else PROCESS_MODE_INHERIT
  player.rig.set_process_unhandled_input(moving)
  if not moving:
   update_prompt()
 
 func start_dialog(id: StringName) -> void:
+ if id == &"courier":
+  show_courier_offer(Dialog.MAIL_OFFER)
+  pause_panel()
+  return
  if id == &"bank":
   hud.show_dialog(Dialog.BANK_GREETING)
   pause_panel()
@@ -312,24 +332,40 @@ func start_dialog(id: StringName) -> void:
   hud.open_counter(session,autosave is GameAutosave)
  elif session.list_step == Session.ListStep.DELIVER:
   if session.deliver_list():
+   world.update_route(session.has_package,session.completed,session.tutorial_complete)
    hud.list_result(true)
   return
  elif session.mis003_unlocked or session.can_approve_list_advance():
   hud.show_dialog(Dialog.LIST_OFFER if session.mis003_unlocked else Dialog.LIST_ADVANCE,session)
   pause_panel()
   return
+ elif session.tutorial_complete:
+  if session.weekly_delivery:
+   session.deliver_weekly()
+  else:
+   session.offer_weekly()
+   hud.show_dialog(Dialog.WEEKLY_OFFER,session)
+   pause_panel()
+  return
  elif session.deliver():
   hud.show_dialog(Dialog.THANKS)
   set_control(true)
   await autosave.save_result(session)
-  world.update_route(session.has_package,session.completed)
+  world.update_route(session.has_package,session.completed,session.tutorial_complete)
   hud.rewarded(autosave.status)
   return
  set_control(true)
 
+func show_courier_offer(dialog: Dialog) -> void:
+ if dialog == Dialog.MAIL_OFFER:
+  session.offer_mail()
+ else:
+  session.offer_urgent()
+ hud.show_dialog(dialog,session)
+
 func accept_offer() -> void:
  if hud.dialog == Dialog.OFFER and session.accept():
-  world.update_route(session.has_package,session.completed)
+  world.update_route(session.has_package,session.completed,session.tutorial_complete)
   hud.collected(session)
   hud.show_dialog(Dialog.NONE)
 
@@ -343,11 +379,118 @@ func deliver_box() -> void:
  if store == autosave:
   hud.rewarded(store.status,true)
 
+func deliver_mail(id: StringName) -> void:
+ var reward := session.mail_reward
+ if not session.deliver_mail(id):
+  return
+ update_prompt()
+ var store := autosave
+ await store.save_result(session)
+ if store == autosave:
+  hud.rewarded(store.status,false,reward)
+
+func deliver_urgent() -> void:
+ var reward := session.urgent_reward
+ var experience := session.urgent_xp
+ if session.deliver_urgent():
+  finish_urgent(true,reward,experience)
+
+func finish_urgent(success: bool, reward: int, experience: int) -> void:
+ world.update_urgent_bags([])
+ update_prompt()
+ var store := autosave
+ await store.save_result(session)
+ if store == autosave:
+  hud.urgent_result(store.status,success,reward,experience)
+
+func finish_weekly(outcome: Session.Outcome, reward: int, experience: int) -> void:
+ update_prompt()
+ var store := autosave
+ await store.save_result(session)
+ if store == autosave:
+  hud.weekly_result(store.status,outcome,reward,experience)
+
 func open_inventory() -> void:
  var from_shop := hud.dialog == Dialog.SHOP
  hud.show_dialog(Dialog.INVENTORY)
  hud.stock.open_inventory(session,from_shop)
  pause_panel()
+
+func open_phone() -> void:
+ mission_from_inventory = false
+ hud.phone.open(session,player.visual.display_name,tr(Hud.objective_text(session)))
+ pause_game()
+ hud.hide_exploration()
+
+func open_phone_inventory() -> void:
+ hud.phone.hide()
+ hud.show_dialog(Dialog.INVENTORY)
+ hud.stock.open_inventory(session,false,true)
+
+func open_inventory_mission() -> void:
+ mission_from_inventory = true
+ hud.show_dialog(Dialog.NONE)
+ hud.phone.objective = tr(Hud.objective_text(session))
+ hud.phone.show_page(Hud.Phone.Page.MISSION)
+
+func phone_back() -> void:
+ if mission_from_inventory:
+  mission_from_inventory = false
+  hud.phone.hide()
+  hud.show_dialog(Dialog.INVENTORY)
+  hud.stock.show()
+ elif hud.phone.page == Hud.Phone.Page.HOME:
+  close_phone()
+ else:
+  hud.phone.show_page(Hud.Phone.Page.HOME)
+
+func close_phone() -> void:
+ if map_from_phone:
+  hud.district_map.hide()
+  map_from_phone = false
+ if hud.dialog == Dialog.INVENTORY:
+  hud.show_dialog(Dialog.NONE)
+ hud.phone.hide()
+ mission_from_inventory = false
+ dialog_escape_ms = Time.get_ticks_msec()
+ request_control()
+
+func open_map() -> void:
+ map_from_phone = hud.phone.visible
+ hud.phone.hide()
+ update_navigation(destination())
+ hud.district_map.open(navigation,Hud.DESTINATIONS,session.completed,session.market_open)
+ pause_game()
+ hud.hide_exploration()
+
+func close_map() -> void:
+ hud.district_map.hide()
+ if map_from_phone:
+  map_from_phone = false
+  hud.phone.show_page(hud.phone.page)
+  return
+ dialog_escape_ms = Time.get_ticks_msec()
+ request_control()
+
+func update_navigation(target: Brisa.Target) -> void:
+ var objective := target.id if target else &""
+ var position_on_map := navigation.map_position(player.position,inside,in_shop)
+ var heading: float = player.visual.rotation.y+PI if inside and not in_shop else -player.visual.rotation.y
+ var changed := (navigation.position != position_on_map or navigation.heading != heading
+  or navigation.objective != objective or navigation.stops != session.urgent_pending)
+ navigation.objective = objective
+ if navigation.stops != session.urgent_pending:
+  navigation.stops.assign(session.urgent_pending)
+ navigation.position = position_on_map
+ navigation.heading = heading
+ changed = changed or navigation.last_destination != navigation.active_destination()
+ navigation.update_route(player.position,inside,in_shop,session.tutorial_complete,get_world_3d().direct_space_state)
+ if not changed:
+  return
+ if hud.district_map.visible:
+  hud.district_map.view.queue_redraw()
+ else:
+  hud.minimap.queue_redraw()
 
 func pause_panel() -> void:
  # Leave Escape available to the canvas while navigating the panels in Chrome.
@@ -360,8 +503,13 @@ func dialog_back() -> void:
  dialog_escape_ms = Time.get_ticks_msec()
  var stock_open := hud.stock.visible
  var bank_open := hud.bank_open
- var list_open := hud.list_dialog
+ var mission_open := hud.mission_dialog
  if stock_open and hud.stock.back():
+  return
+ if stock_open and hud.stock.from_phone:
+  hud.show_dialog(Dialog.NONE)
+  hud.phone.objective = tr(Hud.objective_text(session))
+  hud.phone.show_page(Hud.Phone.Page.HOME)
   return
  if hud.bank.visible and hud.bank.back():
   return
@@ -371,7 +519,7 @@ func dialog_back() -> void:
  else:
   hud.show_dialog(Dialog.OFFER if hud.dialog == Dialog.DETAILS else Dialog.NONE)
  if hud.dialog == Dialog.NONE:
-  if (stock_open or bank_open or list_open) and OS.has_feature("web"):
+  if (stock_open or bank_open or mission_open) and OS.has_feature("web"):
    request_control()
   else:
    set_control(session.controlled)
@@ -394,6 +542,9 @@ func dialog_input(event: InputEvent) -> void:
   return
  if event.is_action_pressed("details") and hud.dialog == Dialog.OFFER:
   hud.show_dialog(Dialog.DETAILS)
+ elif hud.dialog in [Dialog.MAIL_OFFER,Dialog.URGENT_OFFER] and event is InputEventKey \
+  and event.pressed and not event.echo and event.physical_keycode in [KEY_LEFT,KEY_RIGHT]:
+  show_courier_offer(Dialog.MAIL_OFFER if hud.dialog == Dialog.URGENT_OFFER else Dialog.URGENT_OFFER)
  elif hud.dialog == Dialog.MENU and event is InputEventKey and event.pressed and not event.echo \
    and event.physical_keycode in [KEY_UP,KEY_DOWN]:
   var direction := 1 if event.physical_keycode == KEY_DOWN else -1
@@ -432,6 +583,16 @@ func dialog_input(event: InputEvent) -> void:
    Dialog.LIST_ADVANCE:
     if session.approve_list_advance():
      dialog_back()
+   Dialog.MAIL_OFFER:
+    if session.accept_mail():
+     dialog_back()
+   Dialog.URGENT_OFFER:
+    if session.accept_urgent():
+     world.update_urgent_bags(session.urgent_pending)
+     dialog_back()
+   Dialog.WEEKLY_OFFER:
+    if session.accept_weekly():
+     dialog_back()
  if hud.dialog == Dialog.NONE:
   set_control(session.controlled)
 
@@ -446,12 +607,39 @@ func _input(event: InputEvent) -> void:
   get_viewport().set_input_as_handled()
   pause_menu.handle(event)
   return
+ if hud.district_map.visible:
+  if event is InputEventKey:
+   if map_from_phone and event.is_action_pressed("open_phone"):
+    close_phone()
+   else:
+    hud.district_map.handle(event)
+   get_viewport().set_input_as_handled()
+  return
+ if hud.phone.visible:
+  if event is InputEventKey and event.pressed:
+   if event.is_action_pressed("open_phone"):
+    close_phone()
+   elif event.is_action_pressed("pause"):
+    phone_back()
+   elif event.echo or not hud.phone.handle(event.physical_keycode):
+    return
+   get_viewport().set_input_as_handled()
+  return
  if event.is_action_pressed("retry_save") and session.controlled and not switching and not hud.stock.visible and not hud.bank_open and autosave.can_retry(session):
   get_viewport().set_input_as_handled()
   await autosave.retry(session)
   hud.retried(autosave.status)
   return
- var panel_keyboard := (hud.stock.visible or hud.bank_open or hud.list_dialog) and OS.has_feature("web")
+ var panel_keyboard := (hud.stock.visible or hud.bank_open or hud.mission_dialog) and OS.has_feature("web")
+ if hud.stock.visible and hud.stock.from_phone:
+  if event.is_action_pressed("open_phone") and hud.stock.action == Hud.StockPanel.Action.NONE:
+   close_phone()
+  elif event is InputEventKey:
+   dialog_input(event)
+  else:
+   return
+  get_viewport().set_input_as_handled()
+  return
  if hud.dialog != Dialog.NONE and (session.controlled or panel_keyboard or event.is_action_pressed("pause")):
   if not event.is_action_pressed("toggle_fps"):
    dialog_input(event)
@@ -459,24 +647,41 @@ func _input(event: InputEvent) -> void:
   return
  if event.is_action_pressed("interact"):
   if selected and selected == choose_target():
-   match selected.id:
-    &"box":
-     var picked := session.collect_box()
-     hud.box_pickup_notice(session,picked)
-     if picked:
-      world.update_box(false)
-      update_prompt()
-    &"box_drop":
-     deliver_box()
-    &"merchant", &"neighbor", &"bank":
-     talk_requested.emit(selected.id)
-    _:
-     if selected.id != &"market" or session.market_open:
-      cross_door(selected.id)
+   if selected.id == session.mail_destination:
+    deliver_mail(selected.id)
+   elif selected.id in session.urgent_pending:
+    var picked := session.collect_urgent(selected.id)
+    hud.urgent_pickup_notice(picked)
+    if picked:
+     world.update_urgent_bags(session.urgent_pending)
+     update_prompt()
+   elif selected.id == &"courier" and session.urgent_total > 0 and session.urgent_pending.is_empty():
+    deliver_urgent()
+   else:
+    match selected.id:
+     &"box":
+      var picked := session.collect_box()
+      hud.box_pickup_notice(session,picked)
+      if picked:
+       world.update_box(false)
+       update_prompt()
+     &"box_drop":
+      deliver_box()
+     &"merchant", &"neighbor", &"bank", &"courier":
+      talk_requested.emit(selected.id)
+     _:
+      if selected.id != &"market" or session.market_open:
+       cross_door(selected.id)
    get_viewport().set_input_as_handled()
  elif event is InputEventKey and event.physical_keycode == KEY_I and event.pressed and not event.echo \
    and session.controlled and not switching:
   open_inventory()
+  get_viewport().set_input_as_handled()
+ elif event.is_action_pressed("open_map") and session.controlled and not switching:
+  open_map()
+  get_viewport().set_input_as_handled()
+ elif event.is_action_pressed("open_phone") and session.controlled and not switching:
+  open_phone()
   get_viewport().set_input_as_handled()
  elif event.is_action_pressed("pause"):
   open_pause()
@@ -489,7 +694,7 @@ func update_player_visibility() -> void:
  player.visual.visible = player.rig.camera.global_position.distance_to(player.rig.global_position) > .85
 
 func _process(_delta: float) -> void:
- if selector or pause_menu:
+ if selector or pause_menu or hud.district_map.visible or hud.phone.visible:
   return
  update_player_visibility()
  if not requesting_lock and not session.controlled:
@@ -543,8 +748,11 @@ func choose_target() -> Brisa.Target:
  var best_alignment := -INF
  var nearest := INF
  for target in world.targets:
-  if target.id in [&"merchant",&"neighbor"] and not session.can_talk(target.id):
-   continue
+  if target.id != session.mail_destination:
+   if target.id in [&"merchant",&"neighbor"] and not session.can_talk(target.id):
+    continue
+   if target.id in [&"olmos_mailbox",&"pond_mailbox"]:
+    continue
   if target.id == &"box_drop" and (session.market_open or session.box_step != Session.BoxStep.RETURN):
    continue
   var offset: Vector3 = target.point-origin
@@ -582,7 +790,32 @@ func clear_path(space: PhysicsDirectSpaceState3D, origin: Vector3, target: Brisa
 
 func destination() -> Brisa.Target:
  var id: StringName
- if session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
+ if session.mail_destination != &"":
+  id = (&"leave_market" if in_shop else &"leave_home") if inside else session.mail_destination
+ elif session.urgent_total > 0:
+  if inside:
+   id = &"leave_market" if in_shop else &"leave_home"
+  elif session.urgent_pending.is_empty():
+   return world.courier
+  else:
+   var nearest: Brisa.Target
+   var distance := INF
+   for bag: Brisa.Target in world.urgent_bags:
+    if bag.id in session.urgent_pending:
+     var next_distance: float = player.position.distance_squared_to(bag.point)
+     if next_distance < distance:
+      nearest = bag
+      distance = next_distance
+   return nearest
+ elif session.weekly_active:
+  var weekly_target := &"neighbor" if session.weekly_delivery else &"market"
+  if not session.weekly_delivery and session.weekly_shortfall > 0:
+   weekly_target = &"bank"
+  if in_shop:
+   id = &"merchant" if weekly_target == &"market" else &"leave_market"
+  else:
+   id = &"leave_home" if inside else weekly_target
+ elif session.list_step in [Session.ListStep.BUY,Session.ListStep.DELIVER]:
   var list_target := &"market"
   if session.list_step == Session.ListStep.DELIVER or session.list_help() == Session.ListHelp.NEIGHBOR:
    list_target = &"neighbor"
@@ -618,17 +851,32 @@ func destination() -> Brisa.Target:
 func _physics_process(delta: float) -> void:
  if selector or pause_menu:
   return
+ if hud.district_map.visible:
+  update_navigation(destination())
+  return
+ if hud.phone.visible:
+  hud.storage_warning(autosave,session,get_viewport().get_visible_rect().size.x)
+  return
  if autosave is GameAutosave and session.controlled and not hud.stock.visible and not hud.bank_open:
   played_seconds += delta
   autosave.saves.played += int(played_seconds)
   played_seconds = fmod(played_seconds,1.0)
- if session.controlled and not switching and hud.dialog == Dialog.NONE and session.advance_time(delta):
-  hud.list_result(false)
+ if session.controlled and not switching and hud.dialog == Dialog.NONE:
+  var urgent := session.urgent_total > 0
+  var weekly := session.weekly_active
+  var penalty := mini(session.xp,Session.Urgent.PENALTY)
+  if session.advance_time(delta):
+   if urgent:
+    finish_urgent(false,0,penalty)
+   elif not weekly:
+    hud.list_result(false)
  daylight.update_time(session)
  update_prompt()
  var limit: bool = not inside and world.near_limit(player.position.x)
  hud.refresh(session,switching,limit,delta,autosave)
  var target := destination()
+ if hud.minimap.visible:
+  update_navigation(target)
  if switching or hud.dialog != Dialog.NONE or selected == target:
   target = null
  hud.guide(player.rig.camera,player.position,target,limit)
@@ -649,10 +897,16 @@ func update_prompt() -> void:
    &"box": action = tr("[E] Recoger")
    &"box_drop": action = tr("[E] Entregar caja")
    &"neighbor":
-    action = tr("[E] Entregar") if session.has_package or session.list_step == Session.ListStep.DELIVER else tr("[E] Hablar")
-   &"merchant", &"bank": action = tr("[E] Hablar")
+    var delivering := (session.has_package or session.list_step == Session.ListStep.DELIVER
+     or session.mail_destination == &"neighbor" or session.weekly_delivery)
+    action = tr("[E] Entregar") if delivering else tr("[E] Hablar")
+   &"olmos_mailbox", &"pond_mailbox": action = tr("[E] Depositar")
+   &"bank": action = tr("[E] Entregar") if session.mail_destination == &"bank" else tr("[E] Hablar")
+   &"merchant": action = tr("[E] Hablar")
+   &"courier": action = tr("[E] Entregar bolsas") if session.urgent_total > 0 and session.urgent_pending.is_empty() else tr("[E] Hablar")
    &"market": action = tr("[E] Entrar") if session.market_open else tr("Cerrado · 08:00–20:00 · Abre a las 08:00")
-   _: action = tr("[E] Salir") if inside else tr("[E] Entrar")
+   _:
+    action = tr("[E] Recoger bolsa") if selected.id in session.urgent_pending else (tr("[E] Salir") if inside else tr("[E] Entrar"))
   if prompt.text != action:
    prompt.text = action
    prompt.reset_size()
@@ -660,6 +914,7 @@ func update_prompt() -> void:
   var size := get_viewport().get_visible_rect().size
   var pos: Vector2 = player.rig.camera.unproject_position(point)
   prompt.position = (pos-prompt.size*.5).clamp(Vector2(16,154),size-prompt.size-Vector2(16,100))
+  hud.avoid_minimap(prompt)
 
 func cross_door(id: StringName) -> void:
  switching = true

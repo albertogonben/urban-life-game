@@ -162,11 +162,14 @@ func crossing(main, id: StringName, yaw := 0.0) -> void:
  press(main,true)
  check(not main.switching,"held E")
  var before = main.inside
+ var start_tick := Engine.get_physics_frames()
  press(main)
  press(main)
  check(main.switching and not main.player.is_physics_processing(),"lock")
- for i in 36:
+ while main.switching and Engine.get_physics_frames()-start_tick < 36:
   await physics_frame
+ print("door ",id," seconds=",snappedf((Engine.get_physics_frames()-start_tick)/60.0,.01))
+ await physics_frame
  check(main.inside != before and not main.switching and main.selected == null,"single crossing")
  check(main.player.is_on_floor(),"safe spawn")
 
@@ -387,6 +390,9 @@ func run() -> void:
   preload("res://tests/mvp/credit.gd").rules(check)
   preload("res://tests/mvp/credit.gd").calendar_rules(check)
   preload("res://tests/mvp/list_mission.gd").rules(check)
+  preload("res://tests/mvp/mail.gd").rules(check)
+  preload("res://tests/mvp/urgent.gd").rules(check)
+  preload("res://tests/mvp/weekly.gd").rules(check)
  if scope in ["all","storage"]:
   print("BEGIN Storage")
   persistence()
@@ -398,6 +404,9 @@ func run() -> void:
   await preload("res://tests/mvp/credit.gd").storage(check)
   await preload("res://tests/mvp/credit.gd").calendar_storage(check)
   await preload("res://tests/mvp/list_mission.gd").storage(check)
+  await preload("res://tests/mvp/mail.gd").storage(check)
+  await preload("res://tests/mvp/urgent.gd").storage(check)
+  await preload("res://tests/mvp/weekly.gd").storage(check)
  if scope in ["rules","storage"]:
   print("MVP OK ",scope)
   quit()
@@ -541,7 +550,7 @@ func run() -> void:
   check(is_equal_approx(player.rig.desired_distance,2.8),"interior zoom")
   check(main.player == player and session == main.session,"identity")
  var space = player.get_world_3d().direct_space_state
- for segment in [[Vector3(1,1,9),Vector3(-1,1,9)],[Vector3(125,1,9),Vector3(127,1,9)],
+ for segment in [[Vector3(1,1,9),Vector3(-1,1,9)],[Vector3(126,.25,9),Vector3(131,.25,9)],
   [Brisa.STREET_SPAWN,Brisa.HOME],[Brisa.MARKET,Vector3(58.5,0,-1)],
   [Vector3(63,1,17),Vector3(63,1,19)],[Brisa.PLAZA,Brisa.PLAZA+Vector3.RIGHT*3],
   [Brisa.SHOP_SPAWN,Brisa.MERCHANT],[Brisa.SHOP_SPAWN,Brisa.SHOP_SPAWN+Vector3.RIGHT*3.9],
@@ -553,5 +562,7 @@ func run() -> void:
  await physics_frame
  check(player.position.distance_to(Brisa.RETURN)<.1,"recovery")
  check(store.writes.count("primary") == 2,"no other autosaves")
+ var district_trial = load("res://tests/mvp/district_route.gd").new(self,main)
+ await district_trial.run()
  print("MVP OK")
  quit()

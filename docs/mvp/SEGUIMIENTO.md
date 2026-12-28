@@ -1,6 +1,6 @@
 # Seguimiento del MVP
 
-Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
+Rama activa `codex/d5-barrio-y-trabajos` desde `c7cdc7a`. F5 conserva la PoC.
 
 | Entrega | Estado |
 |---|---|
@@ -8,15 +8,15 @@ Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
-| D4 · Compra guiada y banco | D4-T01 a D4-T04 verificadas por DEV. |
-| D5 · Barrio y trabajos | Sin iniciar |
+| D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
+| D5 · Barrio y trabajos | D5-T01 a D5-T06 verificadas por DEV. Pendiente QA independiente. |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** QA independiente de la entrega integrada de D4.
+**Próximo paso.** QA independiente de D5.
 
 ## D1-T01 · Base ejecutable
 
@@ -527,3 +527,132 @@ Candidata con los cambios locales de D4-T04 sobre `5b57cd2`. Windows 10.0.26300,
 - Se repitió C tras corregir el ensayo de recarga, el moteado de las ventanas y la niebla que ocultaba el cielo. La primera pasada web detectó que faltaba el shader de ventanas en el PCK. Se añadió al preset Web MVP y se verificó la exportación corregida. Los ensayos de Godot usaron copias temporales aisladas. Reutilizadas las pruebas de D4-T02 y D4-T03 para el recorrido completo del tutorial y el cobro bancario. E se omitió por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
 
 **Pendientes.** QA independiente de D4 y medición comparativa de rendimiento diurno y nocturno en D6.
+
+## D5-T01 · Trazado, límites y rutas de Barrio Brisa
+
+Candidata con los cambios locales de D5-T01 sobre `c7cdc7a`. La superficie de 300 × 300 m va de `(-12,-50)` a `(288,250)` en el plano XZ. El núcleo, sus puertas, el banco y los destinos del tutorial mantienen sus posiciones y escala. Al entregar MIS-001 se libera la exploración del paseo. Las vallas de sus dos pasos al este y al sur se retiran tras MIS-003, también al cargar un punto que ya lo incluye.
+
+Los Olmos y Jardines del Este enlazan con el paseo por el este. Se desplazan dos fachadas de cierre para abrir ese paso. Al sur, el paso ocupa el lugar de una fachada residencial sin acceso jugable y conecta las terrazas con el bulevar y los muelles. Las aceras, los cruces y la pasarela están a cota transitable. BR-N termina en el túnel del talud, BR-E ante el puente y la barandilla del río, BR-S junto al vallado ferroviario y BR-O entre tapias. Todos se conservan cerrados y permiten volver por la calle de llegada.
+
+Los [identificadores y coordenadas](../../scripts/mvp/brisa_routes.gd) quedan disponibles para D5. Los buzones y postes son referencias físicas. `loading_yard` identifica la futura salida del repartidor y el acceso a la caja existente. El NPC repartidor y los objetos de MIS-004 a MIS-006 pertenecen a tareas posteriores.
+
+### Itinerarios de referencia
+
+El [ensayo](../../tests/mvp/district_route.gd) mide la distancia horizontal y los segundos de locomoción hasta cada parada a 60 pasos físicos por segundo. Usa marcha de 1,6 m/s y carrera de 4,5 m/s, con aceleraciones y giros. Las curvas recorridas explican la diferencia de distancia entre modos. Se miden 0,37 s de bloqueo por puerta desde **E** hasta recuperar el control. Los tiempos de lectura, decisión y pulsación dependen del jugador.
+
+| Misión | Itinerario | A pie | Corriendo | Interacción o espera por separado |
+|---|---|---:|---:|---|
+| MIS-001 | Estudio → salida de casa → mostrador → plaza | 108,2 m · 68 s | 109,6 m · 25 s | Tres puertas, 1,11 s. Oferta y recepción del paquete en el mostrador, entrega a la vecina. |
+| MIS-002 | Mostrador → zona de carga → mostrador | 74,0 m · 47 s | 77,0 m · 18 s | Dos puertas, 0,74 s. Aceptación, recogida y devolución de caja. La recepción exterior conserva `market_returns`. |
+| MIS-003 | Vecina → ventanilla → mostrador → vecina | 117,9 m · 74 s | 120,7 m · 28 s | Dos puertas, 0,74 s. La orientación al banco aparece a los 5 s activos de déficit y puede coincidir con la marcha. Se mantienen la aceptación, el préstamo, la compra y la entrega. |
+| MIS-004 | Zona de carga → paseo este → Los Olmos → pasarela → buzón del estanque | 189,5 m · 119 s | 190,7 m · 43 s | Trayecto exterior. Tiempo de oferta y depósito pendiente de implementar. |
+| MIS-005 | Zona de carga → soportales → terrazas → bulevar → zona de carga | 650,8 m · 407 s | 656,1 m · 147 s | Trayecto exterior de tres recogidas. Tiempo de recogidas y entrega pendiente de implementar. |
+| MIS-006 | Vecina → mostrador → vecina, con saldo propio | 117,9 m · 74 s | 120,7 m · 28 s | Dos puertas existentes, 0,74 s. La ida hasta el mostrador dura 37 s a pie o 14 s corriendo. Tiempo de aceptación, compra y entrega pendiente de calibración con el encargo. |
+
+### Pruebas de D5-T01
+
+Desde la raíz, configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01. Windows 10.0.26300, Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650 y Blender 4.5.9 LTS. Lu en física headless y Nico en las capturas a 1280 × 720.
+
+- A y B · [`Mvp.ps1 Validate -Scope Route`](../../builds/mvp/qa/runs/20261228-112411-231-Validate/summary.json) PASS. Comprueba el tutorial guiado, las puertas, el acceso a la vecina, las dos vallas del tutorial y su retirada al entregar MIS-003, los seis itinerarios, los destinos secundarios, los bordes, las esquinas y el retorno de los cuatro cierres a pie y corriendo.
+- C · [`Mvp.ps1 Run -District`](../../builds/mvp/qa/runs/20261228-141249-897-Run/summary.json) PASS. Revisados cruces, pasarela, destinos y cierres a las 10:00 y a las 23:00. Capturas del [cruce central](../../builds/mvp/qa/district-cruce-dia.png), el buzón [de día](../../builds/mvp/qa/district-buzon-dia.png) y [de noche](../../builds/mvp/qa/district-buzon-noche.png), las [terrazas](../../builds/mvp/qa/district-terrazas-noche.png), los [muelles](../../builds/mvp/qa/district-muelles-noche.png) y el [cierre del río](../../builds/mvp/qa/district-br-e-noche.png).
+- D · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-113114-838-Export/summary.json) y [`Mvp.ps1 Web -Suite District -Port 8073 -Captures`](../../builds/mvp/qa/runs/20261228-113153-897-Web/summary.json) PASS. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720 con perfil aislado. El PCK ordinario sin hilos incluye el GLB, las tres texturas, los scripts del trazado y los avisos. SHA-256 de Export y Web `BFBB14DF235DDC5666BA3680648B4A58BBE42F2523B4434824E6D586850B2BC2`. Desde puntos de control preparados, el ensayo toma el foco y el ratón, comprueba el cierre sur antes de MIS-003 y recorre las dos salidas después. Llega a los [muelles de día](../../builds/mvp/qa/web-games-district-muelles-dia.png) y al [buzón de noche](../../builds/mvp/qa/web-games-district-buzon-noche.png) sin oferta activa. En [BR-E](../../builds/mvp/qa/web-games-district-br-e-noche.png) comprueba contacto, recogida del brazo de la cámara y retorno. Termina con liberación del ratón y guardado manual real.
+- Se repitió Route para corregir giros que tocaban el depósito exterior y un banco del paseo, y para despejar el acceso al poste de las terrazas. C se repitió al ajustar las barandillas y mejorar el encuadre de los destinos. La primera exportación detectó dependencias ausentes en el preset. La final incluyó Rules, Storage y Route como pasos incorporados de Export. El [registro por parada](../../builds/mvp/qa/runs/20261228-113114-838-Export/runtime.log) conserva las distancias y tiempos sin el redondeo de la tabla. El importador restringido reintentaba escrituras temporales. Las pruebas válidas usaron las copias aisladas de Mvp.ps1 con permiso de escritura.
+- Reutilizadas las pruebas completas de D4-T02 para crédito y compra, de D4-T03 para calendario y concurrencia y de D4-T04 para reapertura de Chrome con hora persistida. Se omitió E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** D5 continúa con los encargos repetibles, el ajuste de importes y plazos, el mapa, el minimapa y el teléfono. QA independiente corresponde a la entrega integrada de D5. La prueba de juego y la medición comparativa de rendimiento quedan para D6.
+
+## D5-T02 · Correo del barrio
+
+El repartidor de la zona de carga ofrece MIS-004 a cualquier hora tras MIS-003. El sorteo incluye a la vecina, la ventanilla exterior y los dos buzones. El destino se mantiene al cerrar y reabrir la oferta y se excluye del siguiente sorteo tras una entrega. Aceptar es gratuito y requiere un hueco para el sobre protegido. El HUD guía al destinatario asignado. Al entregar, se libera el hueco, se pagan 5 XP y los urbanitos pactados y se autoguarda el resultado, incluidos los cobros bancarios aplazados.
+
+La calibración inicial usa rutas cortas de menos de 75 m, medias desde 75 m y largas desde 175 m. El plus del 25 % rige entre las 22:00 inclusive y las 06:00 exclusive. El importe queda fijado al aceptar.
+
+| Destino desde zona de carga | Medición a pie | Tramo | Día | Noche |
+|---|---:|---|---:|---:|
+| Ventanilla del banco | 15,59 m | Corto | 8 | 10 |
+| Vecina de la plaza | 22,05 m | Corto | 8 | 10 |
+| Buzón de Los Olmos | 139,00 m | Medio | 12 | 15 |
+| Buzón del estanque | 189,51 m | Largo | 16 | 20 |
+
+La espera de 90 segundos avanza con el control recuperado durante la exploración, incluido el regreso al repartidor. Cada punto conserva los milisegundos restantes, el último destino y el número de entregas de correo. Las partidas v2 anteriores arrancan con el correo disponible tras completar el tutorial. El bloqueo de guardado y la salida sin guardar durante el reparto siguen las reglas comunes de misión activa.
+
+### Pruebas de D5-T02
+
+Candidata con los cambios locales de D5-T02 sobre `aa838c5`. Windows 10.0.26300, Windows PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Godot nativo y Chrome visible a 1280 × 720. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-142504-533-Export/summary.json) PASS. Importación, Rules, Storage, Route y Web MVP sin hilos. Las [pruebas de correo](../../tests/mvp/mail.gd) cubren mochila llena, destino erróneo, cobro único, 90 segundos de espera, el cambio de tarifa a las 06:00 y las 22:00, guardado bloqueado durante el reparto y autoguardado único con un cobro bancario aplazado. La prueba [de rutas](../../tests/mvp/district_route.gd) valida las cuatro distancias y detecta regresiones de paso tras incorporar al repartidor.
+- C · [`Mvp.ps1 Run -Mail`](../../builds/mvp/qa/runs/20261228-142448-567-Run/summary.json) PASS. Revisadas la [oferta diurna](../../builds/mvp/qa/mail-oferta-dia.png), la [entrega a la vecina](../../builds/mvp/qa/mail-entrega-dia.png), el [depósito nocturno](../../builds/mvp/qa/mail-destino-noche.png) y la [consulta de espera](../../builds/mvp/qa/mail-espera.png). El ensayo comprueba que la espera se detiene mientras el diálogo está abierto.
+- D · [`Mvp.ps1 Web -Suite Mail -Port 8072 -Captures`](../../builds/mvp/qa/runs/20261228-142614-939-Web/summary.json) PASS. Playwright, Node 22.15.0 y Google Chrome 159.0.8154.113 con perfil aislado. Desde un punto v2 anterior al cambio, el [ensayo](../../tests/mvp/mail.cjs) sale del estudio, recoge el sobre con saldo cero y recorre la pasarela hasta el [buzón del estanque](../../builds/mvp/qa/web-games-mail-destino-noche.png). Comprueba puntero, foco, bloqueo de guardado y [pago nocturno de 20 urbanitos y 5 XP](../../builds/mvp/qa/web-games-mail-entrega-noche.png). Guarda la espera reducida, rechaza la escritura de una pestaña obsoleta y recupera ambos puntos al reabrir Chrome. Export y Web usaron el mismo PCK, SHA-256 `FC6AE320FB2D5055DC5DC333A9C3EBD0A230D8F362AB46A4C05B4361CD561949`.
+- Los ensayos iniciales se repitieron para redirigir el registro de Godot a un directorio escribible, corregir el orden de medición tras el desbloqueo del este y esperar al siguiente paso físico al reabrir la oferta en la prueba nativa. Se reutilizan las evidencias del tutorial de D5-T01. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** La convivencia con Recogida urgente se cubre en D5-T03. Quedan la QA independiente de D5 y la calibración económica durante la prueba del MVP.
+
+## D5-T03 · Recogida urgente
+
+Tras MIS-003, el repartidor de la zona de carga ofrece Correo del barrio y Recogida urgente. **E** abre Correo y **←/→** alterna las fichas. Se admite una sola misión activa y cada espera afecta a su propio trabajo. MIS-005 sortea de dos a cuatro bolsas entre soportales, terrazas, bulevar y muelles. Se puede aceptar con la mochila llena. Si una bolsa no cabe, permanece en su sitio. Los huecos se liberan desde la mochila con **I**. El HUD enumera los puntos pendientes, guía al más cercano y al repartidor al completar la recogida.
+
+La cotización toma el circuito más corto entre los [diez tramos medidos](../../scripts/mvp/session/urgent.gd). Aplica la fórmula de calibración del GDD y fija el plazo y la recompensa al aceptar. Las once combinaciones dan de 431,31 a 799,02 m y plazos de 219 a 382 s. Para soportales, terrazas y bulevar son 647,22 m, 313 s de plazo, unos 405 s a pie o 146 s corriendo antes de interacciones. Con la calibración actual conviene correr. Si caduca antes de entregar, se retiran solo las bolsas del intento y se pierden hasta 2 XP. Tras éxito o caducidad se autoguarda y comienza una espera de 120 s activos. La pausa y la recarga conservan la espera restante del punto guardado.
+
+### Pruebas de D5-T03
+
+Candidata con los cambios locales de D5-T03 sobre `a05ce71`. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-144510-393-Export/summary.json) PASS. Importación, Rules, Storage, Route y Web MVP sin hilos. Las [reglas y persistencia](../../tests/mvp/urgent.gd) cubren mochila llena, recogida en orden inverso, cotizaciones de tres circuitos, pago nocturno tras cruzar las 06:00, exclusión mutua, esperas independientes, caducidad parcial y completa, mínimo de 0 XP y recarga de los puntos manual y automático. El [registro](../../builds/mvp/qa/runs/20261228-144510-393-Export/runtime.log) conserva las diez mediciones a pie y corriendo junto al recorrido de MIS-004.
+- C · [`Mvp.ps1 Run -Urgent`](../../builds/mvp/qa/runs/20261228-144613-113-Run/summary.json) PASS. Nico a 1280 × 720. Revisadas la [oferta](../../builds/mvp/qa/urgent-oferta-llena.png), la [recogida bloqueada](../../builds/mvp/qa/urgent-mochila-llena.png), la [entrega](../../builds/mvp/qa/urgent-entrega.png) y la [caducidad](../../builds/mvp/qa/urgent-caducidad.png). El ensayo comprueba acceso a las cuatro bolsas, avance del HUD, pausa del plazo y de la espera, y retirada de bolsas al resolver.
+- D · [`Mvp.ps1 Web -Suite Urgent -Port 8074 -Captures`](../../builds/mvp/qa/runs/20261228-144855-406-Web/summary.json) PASS. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720, con perfil persistente aislado. Desde un punto v2 anterior al cambio, el [ensayo](../../tests/mvp/urgent.cjs) acepta la [oferta nocturna](../../builds/mvp/qa/web-games-urgent-oferta-llena.png) con la mochila llena, verifica el [bloqueo al recoger](../../builds/mvp/qa/web-games-urgent-bolsa-llena.png), libera espacio y recorre los cuatro puntos. Al [entregar](../../builds/mvp/qa/web-games-urgent-entrega.png) cobra 65 urbanitos y 19 XP, y correo sigue disponible. Comprueba foco, captura del ratón, pausa, bloqueo de guardado activo, rechazo de escritura desde la pestaña obsoleta y reapertura de la partida con la espera del punto manual y conservación del automático. Export y Web usaron el mismo PCK, SHA-256 `600582475CF34B396D2297560031F0B9EE2B4C28337BD4F10FE1DB7F041300E1`.
+- Se repitió la importación por el fallo de escritura temporal del entorno restringido y la exportación tras corregir el ensayo de autoguardado y el texto de la oferta. En Chrome se corrigieron el orden canónico del punto v2 de prueba y los giros automatizados al retomar el control. Se reutilizan las evidencias del tutorial y el reparto de D5-T01 y D5-T02. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** Incorporar los puntos al mapa cuando se autorice esa tarea. QA independiente de D5 y calibración de plazos y recompensas durante la prueba del MVP.
+
+## D5-T04 · Pedido de la semana
+
+Tras MIS-003, la vecina de la plaza ofrece una lista fija al presentarla, con 2, 3 o 4 tipos según la XP y de 1 a 3 unidades por tipo. La ficha muestra las unidades propias y las que faltan. Al aceptar se protegen las necesarias y se puede liberar espacio para las restantes. El préstamo requiere confirmación en ventanilla y permite elegir el importe. La compra se evalúa con el saldo y el crédito restante después de asignar las unidades adquiridas. Una lista completa se entrega a la vecina sin plazo.
+
+La comprobación de entrada usa 36 s a pie hasta la puerta según las mediciones de D5-T01. Se estiman 15 s para la ventanilla cuando hace falta crédito y 15 s para la compra dentro del mercado. La visita se mantiene si el cierre ocurre después de entrar. Tras entregar o fallar se autoguarda el resultado y comienza una espera de 180 s de juego activo para MIS-006. Las partidas v2 anteriores admiten el pedido sin espera inicial.
+
+### Pruebas de D5-T04
+
+Candidata con los cambios locales de D5-T04 sobre `0985aa8`. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-150549-659-Export/summary.json) PASS. Rules, Storage, Route y exportación web sin hilos. Las [pruebas](../../tests/mvp/weekly.gd) cubren compra parcial y sobrantes, cambios 99→100 y 199→200 XP, pedido de 12 unidades, entrada según horario, capital e intereses, caducidad y entrega fuera del plazo de compra. Verifican un solo resultado y autoguardado ante fondos insuficientes y caducidad simultánea, la espera inicial de 180 s y la conservación del tiempo restante en cada punto.
+- C · [`Mvp.ps1 Run -Weekly`](../../builds/mvp/qa/runs/20261228-150646-511-Run/summary.json) PASS. Nico a 1280 × 720. Revisadas la [oferta](../../builds/mvp/qa/weekly-oferta.png), la [confirmación del préstamo](../../builds/mvp/qa/weekly-credito.png), la [lista completa](../../builds/mvp/qa/weekly-lista-completa.png), la [entrega](../../builds/mvp/qa/weekly-entrega.png) y la [espera](../../builds/mvp/qa/weekly-espera.png). El ensayo elige el importe en la ventanilla y confirma un urbanito, compra las dos manzanas pendientes y entrega transcurrido el plazo original.
+- D · [`Mvp.ps1 Web -Suite Weekly -Port 8075 -Captures`](../../builds/mvp/qa/runs/20261228-150916-534-Web/summary.json) PASS. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720 con perfil aislado. Desde un punto v2 anterior, el [ensayo](../../tests/mvp/weekly.cjs) recorre estudio, plaza, mercado y plaza. En la [entrega](../../builds/mvp/qa/web-games-weekly-entrega.png) cobra 35 urbanitos y 10 XP por un pedido de cinco unidades con 12 urbanitos de compra pendiente. Comprueba foco, captura del ratón, pausa, bloqueo de guardado activo, rechazo de la pestaña obsoleta y reapertura de Chrome con la [espera](../../builds/mvp/qa/web-games-weekly-espera.png) del manual y el automático intacto. Export y Web usaron el mismo PCK, SHA-256 `38A5697839BFD9D4D44376E518E227A811A039BA14771528E995F71285ADAF12`.
+- Se repitió Export para dar a la importación un perfil escribible con las plantillas locales y validar el selector de importe del préstamo. Se repitió Web tras corregir la comprobación de reapertura, que apuntaba a la pestaña cerrada. Se reutilizan las mediciones de D5-T01 y las evidencias del tutorial, correo y recogida. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** QA independiente de D5 y calibración de importes, plazos y recorridos durante la prueba del MVP.
+
+## D5-T05 · Mapa y minimapa
+
+M abre el mapa durante la exploración, pausa el movimiento y el reloj y libera el puntero. Esc vuelve al juego. Las flechas seleccionan lugares y el clic permite elegirlos sobre el mapa. +, − y rueda ajustan el zoom. Con la vista ampliada, WASD y el arrastre desplazan el mapa y 0 recupera la vista completa.
+
+El mapa y el minimapa circular conservan el norte fijo y comparten la posición, la orientación y los destinos. La ruta dorada sigue el objetivo vigente del mundo por los accesos peatonales del barrio. MIS-005 muestra las recogidas pendientes, las retira al recoger cada bolsa y guía al repartidor al terminar. Después de MIS-001, Intro permite marcar o quitar un destino libre en turquesa. El destino libre dura durante la sesión y vuelve a aparecer tras resolver el encargo que tuvo prioridad.
+
+### Pruebas de D5-T05
+
+Candidata con los cambios locales de D5-T05 sobre `32d9d14`. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-154657-372-Export/summary.json) PASS. Rules, Storage, Route y exportación web sin hilos con los tres scripts de cartografía. Route recorre los itinerarios de los encargos y las salidas del barrio.
+- C · [`Mvp.ps1 Run -Map`](../../builds/mvp/qa/runs/20261228-154646-191-Run/summary.json) PASS. [Ensayo](../../tests/mvp/map_route.gd) a 1280 × 720 con Nico. Contrasta los marcadores y los puntos de llegada de MIS-001 a MIS-006, incluidos la recepción exterior con el mercado cerrado, los cuatro destinos de correo y los cuatro puntos de recogida. Revisa la ruta al repartidor tras retirar las bolsas, la prioridad de los encargos, el foco al reabrir, el zoom y el plazo detenido. Revisados el [minimapa nocturno](../../builds/mvp/qa/map-minimapa-noche.png), el [objetivo de cuatro bolsas](../../builds/mvp/qa/map-minimapa-recogidas.png), la [ruta del estanque](../../builds/mvp/qa/map-correo-noche.png) y el [destino libre](../../builds/mvp/qa/map-libre-dia.png).
+- D · [`Mvp.ps1 Web -Suite Map -Port 8076 -Captures`](../../builds/mvp/qa/runs/20261228-154851-447-Web/summary.json) PASS. Node 22.15.0, Playwright y Google Chrome 159.0.8154.113 visible a 1280 × 720 con perfil aislado. [Ensayo desde partida nueva](../../tests/mvp/map.cjs) con teclado, clic, rueda y arrastre. Comprueba el foco, la captura y liberación del ratón, la cámara al cerrar, MIS-001 con autoguardado, el guardado manual, el rechazo de la escritura obsoleta y la reapertura real de Chrome. Revisadas la [ficha del mercado](../../builds/mvp/qa/web-games-map-estudio.png), el [destino del reparto](../../builds/mvp/qa/web-games-map-entrega.png) y el [minimapa en exploración libre](../../builds/mvp/qa/web-games-map-minimapa-libre.png). SHA-256 del PCK en Export y Web `B00754C8118AFD47C9EAB61F7C4C7A3E099743D60DFAE7A9AEA91BC1B0E2737A`.
+- Se reutilizaron los recorridos medidos de D5-T01 y las pruebas de interacción de D5-T02 a D5-T04. Se repitió la importación con un perfil escribible y una copia aislada tras fallar las escrituras temporales del sandbox. Se repitieron las pruebas afectadas al corregir la triangulación del recorte circular y al enfocar el destino libre al reabrir. Se omitieron E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+Los accesos desde el teléfono y la ficha de misión se verifican en D5-T06. Queda pendiente QA independiente de D5.
+
+## D5-T06 · Teléfono
+
+T abre el teléfono a la derecha durante la exploración. El perfil muestra la identidad de la partida, el saldo, la salud, la XP y los trabajos completados. La ficha de misión muestra el paso de la guía o el objetivo, el plazo y la recompensa del encargo activo. Inventario abre la misma mochila que I, con sus reglas de consumo, descarte y protección. Desde una unidad protegida se puede consultar el encargo y regresar al mismo hueco.
+
+La app Mapa y el botón «Ver destino en el mapa» de la ficha abren el mapa completo. Esc vuelve a la pantalla de origen y M sigue abriendo el mapa durante la exploración. El reloj, los plazos, el personaje y la cámara permanecen en pausa durante la consulta. T cierra el teléfono fuera de una confirmación de inventario. Los diálogos tienen prioridad sobre el atajo.
+
+Los puntos v2 conservan el número de entregas urgentes y pedidos semanales completados mediante campos opcionales. En partidas anteriores, el perfil recupera los trabajos de la guía y las entregas de correo registradas. El recuento de recogidas urgentes y pedidos semanales empieza con las entregas hechas a partir de esta versión.
+
+### Pruebas de D5-T06
+
+Candidata con los cambios locales de D5-T06 sobre `9e445fc`. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-203942-351-Export/summary.json) PASS. Rules, Storage, Route y exportación web sin hilos. Las pruebas de MIS-005 y MIS-006 verifican que el recuento solo sube al entregar y se conserva en los puntos v2.
+- C · [`Mvp.ps1 Run -Phone`](../../builds/mvp/qa/runs/20261228-203935-787-Run/summary.json) PASS. [Ensayo nativo](../../tests/mvp/phone_route.gd) con Nico a 1280 × 720. Revisa las cuatro apps, la prioridad de la conversación, el acceso a la ficha desde el paquete protegido, ambos accesos al mapa y el regreso al origen con el juego pausado. Revisadas [la portada](../../builds/mvp/qa/phone-inicio.png), [la ficha](../../builds/mvp/qa/phone-mision.png) y [la mochila](../../builds/mvp/qa/phone-inventario.png).
+- D · [`Mvp.ps1 Web -Suite Map -Port 8077 -Captures`](../../builds/mvp/qa/runs/20261228-204135-798-Web/summary.json) PASS. [Ensayo Playwright](../../tests/mvp/map.cjs) con Node 22.15.0 y Google Chrome 159.0.8154.113 visible a 1280 × 720, con perfil aislado. Verifica las apps antes y después de aceptar el reparto, la pausa del reloj y la recuperación del foco y del puntero. Abre el mapa con un clic en la app y con Intro desde la ficha. Completa MIS-001, comprueba los guardados manual y automático, rechaza la escritura de una pestaña obsoleta y recupera la partida al reabrir Chrome. Revisadas [la portada](../../builds/mvp/qa/web-games-phone-inicio.png), [el candado del paquete](../../builds/mvp/qa/web-games-phone-inventario.png) y [la plaza desde la ficha](../../builds/mvp/qa/web-games-phone-mapa-entrega.png). SHA-256 del PCK en Export y Web `FC156EA9FDC2D2DEFEE369A071BDD0916265F49E4D1E89F1B648C63C379B634B`.
+- Se repitió la importación con un perfil y una copia aislados fuera del sandbox tras fallar las escrituras temporales. Se repitieron C, Export y D al sustituir el carácter de candado que Chrome no mostraba. Se reutilizan las verificaciones de destinos y rutas de D5-T01 y D5-T05. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** QA independiente de D5 y aceptación funcional del MVP en D6.

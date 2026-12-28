@@ -140,12 +140,45 @@ func _process(delta: float) -> void:
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
   stats.daylight = {"minute":main.daylight.minute,
    "lamps":main.world.lamps[0].visible,"showcase":main.world.market_glass.emission_energy_multiplier}
+  var map = hud.district_map
+  var navigation = main.navigation
+  stats.navigation = {"open":map.visible,"mini":hud.minimap.visible and hud.visible,
+   "objective":navigation.objective,"waypoint":navigation.waypoint,"stops":navigation.stops,
+   "path":navigation.path.size(),"heading":navigation.heading,
+   "x":navigation.position.x,"z":navigation.position.y}
+  if map.visible:
+   stats.navigation.merge({"selected":map.view.selected,"zoom":map.view.zoom,
+    "center_x":map.view.center.x,"center_z":map.view.center.y,"mark":map.mark.visible,
+    "detail":map.detail.text})
+  if hud.phone.visible:
+   var phone = hud.phone
+   var focus := get_viewport().gui_get_focus_owner() as Button
+   stats.phone = {"page":phone.Page.keys()[phone.page],"status":phone.status.text,
+    "detail":phone.detail.text if phone.content.visible else "","map":phone.map_button.visible,
+    "focus":focus.text if focus else ""}
   if hud.stock.visible:
    var stock = hud.stock
    stats.stock = {"rows":stock.rows.item_count,"detail":stock.detail.text,
     "message":stock.message.text,"action":stock.Action.keys()[stock.action],"confirm":stock.confirm}
   if hud.dialog == main.Dialog.MENU:
    stats.counter = hud.speech.text
+  stats.mail_wait = session.mail_wait
+  stats.urgent_wait = session.urgent_wait
+  stats.urgent_remaining = session.urgent_remaining
+  stats.urgent_pending = session.urgent_pending
+  stats.weekly_wait = session.weekly_wait
+  stats.weekly_remaining = session.weekly_remaining
+  stats.weekly_missing = session.weekly_missing() if session.weekly_active else {}
+  if hud.dialog == main.Dialog.WEEKLY_OFFER:
+   stats.weekly_offer = session.weekly_offer
+   stats.weekly_speech = hud.speech.text
+  if hud.dialog == main.Dialog.URGENT_OFFER:
+   stats.urgent_offer = session.urgent_offer
+   stats.urgent_quote = session.urgent_quote
+   stats.urgent_speech = hud.speech.text
+  if hud.dialog == main.Dialog.MAIL_OFFER:
+   stats.mail_offer = session.mail_offer
+   stats.mail_speech = hud.speech.text
   if main.autosave is GameAutosave:
    stats.pause = main.pause_menu.Page.keys()[main.pause_menu.page] if main.pause_menu else ""
    if main.pause_menu:
