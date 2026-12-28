@@ -31,6 +31,7 @@ var session := Session.new()
 var autosave: Autosave
 var requesting_lock := false
 var dialog_escape_ms := -1000
+var navigation := Hud.BrisaMap.Navigation.new()
 @onready var player = $Player
 @onready var hud: Hud = $HUD
 @onready var daylight = $Day
@@ -55,7 +56,7 @@ func _enter_tree() -> void:
  for binding in [["move_forward",KEY_W],["move_back",KEY_S],["move_left",KEY_A],
   ["move_right",KEY_D],["sprint",KEY_SHIFT],["toggle_fps",KEY_F3],
   ["reset_camera",KEY_R],["interact",KEY_E],["pause",KEY_ESCAPE],
-  ["confirm",KEY_ENTER],["details",KEY_TAB],["retry_save",KEY_G]]:
+  ["confirm",KEY_ENTER],["details",KEY_TAB],["retry_save",KEY_G],["open_map",KEY_M]]:
   if not InputMap.has_action(binding[0]):
    InputMap.add_action(binding[0])
    var key := InputEventKey.new()
@@ -64,6 +65,9 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
  talk_requested.connect(start_dialog)
+ navigation.initialize(world.targets)
+ hud.minimap.navigation = navigation
+ hud.district_map.closed.connect(close_map)
  if OS.has_feature("web"):
   JavaScriptBridge.eval("""
    window.mvpLost = false;
@@ -221,6 +225,7 @@ func enter_studio(saves: Saves) -> void:
  in_shop = false
  exterior_zoom = 3.2
  played_seconds = 0.0
+ navigation.waypoint = &""
  hud.notice_left = 0
  hud.bank_notice_left = 0
  session = saves.session
@@ -296,10 +301,11 @@ func set_control(enabled: bool) -> void:
  player.velocity = Vector3.ZERO
  player.visual.motion_speed = 0.0
  session.controlled = enabled
- var moving := enabled and not switching and hud.dialog == Dialog.NONE
+ var viewing := hud.dialog != Dialog.NONE or hud.district_map.visible
+ var moving := enabled and not switching and not viewing
  player.set_physics_process(moving)
- player.rig.set_physics_process(hud.dialog == Dialog.NONE)
- player.rig.arm.process_mode = PROCESS_MODE_INHERIT if hud.dialog == Dialog.NONE else PROCESS_MODE_DISABLED
+ player.rig.set_physics_process(not viewing)
+ player.rig.arm.process_mode = PROCESS_MODE_DISABLED if viewing else PROCESS_MODE_INHERIT
  player.rig.set_process_unhandled_input(moving)
  if not moving:
   update_prompt()
@@ -402,6 +408,37 @@ func open_inventory() -> void:
  hud.show_dialog(Dialog.INVENTORY)
  hud.stock.open_inventory(session,from_shop)
  pause_panel()
+
+func open_map() -> void:
+ update_navigation(destination())
+ hud.district_map.open(navigation,Hud.DESTINATIONS,session.completed,session.market_open)
+ pause_game()
+ hud.hide_exploration()
+
+func close_map() -> void:
+ hud.district_map.hide()
+ dialog_escape_ms = Time.get_ticks_msec()
+ request_control()
+
+func update_navigation(target: Brisa.Target) -> void:
+ var objective := target.id if target else &""
+ var position_on_map := navigation.map_position(player.position,inside,in_shop)
+ var heading: float = player.visual.rotation.y+PI if inside and not in_shop else -player.visual.rotation.y
+ var changed := (navigation.position != position_on_map or navigation.heading != heading
+  or navigation.objective != objective or navigation.stops != session.urgent_pending)
+ navigation.objective = objective
+ if navigation.stops != session.urgent_pending:
+  navigation.stops.assign(session.urgent_pending)
+ navigation.position = position_on_map
+ navigation.heading = heading
+ changed = changed or navigation.last_destination != navigation.active_destination()
+ navigation.update_route(player.position,inside,in_shop,session.tutorial_complete,get_world_3d().direct_space_state)
+ if not changed:
+  return
+ if hud.district_map.visible:
+  hud.district_map.view.queue_redraw()
+ else:
+  hud.minimap.queue_redraw()
 
 func pause_panel() -> void:
  # Leave Escape available to the canvas while navigating the panels in Chrome.
@@ -513,6 +550,11 @@ func _input(event: InputEvent) -> void:
   get_viewport().set_input_as_handled()
   pause_menu.handle(event)
   return
+ if hud.district_map.visible:
+  if event is InputEventKey:
+   hud.district_map.handle(event)
+   get_viewport().set_input_as_handled()
+  return
  if event.is_action_pressed("retry_save") and session.controlled and not switching and not hud.stock.visible and not hud.bank_open and autosave.can_retry(session):
   get_viewport().set_input_as_handled()
   await autosave.retry(session)
@@ -556,6 +598,9 @@ func _input(event: InputEvent) -> void:
    and session.controlled and not switching:
   open_inventory()
   get_viewport().set_input_as_handled()
+ elif event.is_action_pressed("open_map") and session.controlled and not switching:
+  open_map()
+  get_viewport().set_input_as_handled()
  elif event.is_action_pressed("pause"):
   open_pause()
   get_viewport().set_input_as_handled()
@@ -567,7 +612,7 @@ func update_player_visibility() -> void:
  player.visual.visible = player.rig.camera.global_position.distance_to(player.rig.global_position) > .85
 
 func _process(_delta: float) -> void:
- if selector or pause_menu:
+ if selector or pause_menu or hud.district_map.visible:
   return
  update_player_visibility()
  if not requesting_lock and not session.controlled:
@@ -724,6 +769,9 @@ func destination() -> Brisa.Target:
 func _physics_process(delta: float) -> void:
  if selector or pause_menu:
   return
+ if hud.district_map.visible:
+  update_navigation(destination())
+  return
  if autosave is GameAutosave and session.controlled and not hud.stock.visible and not hud.bank_open:
   played_seconds += delta
   autosave.saves.played += int(played_seconds)
@@ -742,6 +790,8 @@ func _physics_process(delta: float) -> void:
  var limit: bool = not inside and world.near_limit(player.position.x)
  hud.refresh(session,switching,limit,delta,autosave)
  var target := destination()
+ if hud.minimap.visible:
+  update_navigation(target)
  if switching or hud.dialog != Dialog.NONE or selected == target:
   target = null
  hud.guide(player.rig.camera,player.position,target,limit)
@@ -779,6 +829,7 @@ func update_prompt() -> void:
   var size := get_viewport().get_visible_rect().size
   var pos: Vector2 = player.rig.camera.unproject_position(point)
   prompt.position = (pos-prompt.size*.5).clamp(Vector2(16,154),size-prompt.size-Vector2(16,100))
+  hud.avoid_minimap(prompt)
 
 func cross_door(id: StringName) -> void:
  switching = true

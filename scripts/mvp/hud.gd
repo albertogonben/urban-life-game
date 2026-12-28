@@ -4,6 +4,7 @@ const Session = preload("res://scripts/mvp/session/session.gd")
 const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
 const StockPanel = preload("res://scripts/mvp/stock_panel.gd")
 const BankPanel = preload("res://scripts/mvp/bank_panel.gd")
+const BrisaMap = preload("res://scripts/mvp/brisa_map.gd")
 const OBJECTIVES := {
  Session.Step.EXIT:"Sal del apartamento", Session.Step.MARKET:"Ve a Mercado Brisa",
  Session.Step.MERCHANT:"Habla con el comerciante", Session.Step.DELIVERY:"Entrega el paquete a la vecina"}
@@ -61,6 +62,8 @@ var pause: Label
 var warning: Label
 var stock := StockPanel.new()
 var bank := BankPanel.new()
+var district_map := BrisaMap.new()
+var minimap := BrisaMap.View.new()
 var bank_open: bool:
  get: return dialog in [Dialog.BANK_GREETING,Dialog.BANK]
 var mission_dialog: bool:
@@ -112,6 +115,15 @@ func _ready() -> void:
  warning = card(17,Color.WHITE,GOLD)
  add_child(stock)
  add_child(bank)
+ minimap.mini = true
+ minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ add_child(minimap)
+ minimap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+ minimap.offset_left = -172
+ minimap.offset_right = -24
+ minimap.offset_top = -198
+ minimap.offset_bottom = -18
+ add_child(district_map)
  move_child($Fade,-1)
 
 func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
@@ -120,6 +132,10 @@ func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
   label.reset_size()
  label.position = (at - Vector2(label.size.x*align,0)).round()
  label.show()
+
+func hide_exploration() -> void:
+ for item in [objective,wallet,hint,marker,notice,pause,warning,minimap,$Prompt]:
+  item.hide()
 
 func open_counter(session: Session, box_available: bool) -> void:
  counter_options.clear()
@@ -450,6 +466,7 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
   var time := tr("Barrio · %s") % session.time_label() if session.list_step == Session.ListStep.BUY else session.time_label()
   show_text(wallet,tr("%s     /     %d urbanitos") % [time,session.balance],Vector2(size.x-24,22),1)
  var exploring := dialog == Dialog.NONE and not switching
+ minimap.visible = exploring
  var goal := objective_text(session)
  objective.visible = exploring and not goal.is_empty()
  if objective.visible:
@@ -505,3 +522,8 @@ func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:
   marker.position.y = warning.position.y + warning.size.y + 8
  if $Prompt.visible and marker.get_rect().intersects($Prompt.get_rect()):
   marker.position.y = $Prompt.position.y + $Prompt.size.y + 8
+ avoid_minimap(marker)
+
+func avoid_minimap(label: Label) -> void:
+ if minimap.visible and label.get_rect().intersects(minimap.get_rect()):
+  label.position.x = minimap.position.x-label.size.x-12
