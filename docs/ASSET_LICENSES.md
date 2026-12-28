@@ -136,3 +136,15 @@ Para reexportar con Blender 4.5.9, usar el comando de T04 con el editable de Die
 La caja abierta, el rótulo de la zona de carga y el depósito exterior son modelado original de Urban Life Game en Blender 4.5.9. La [fuente](../tools/build_loading_d3.py) reutiliza las funciones de modelado de Street y emplea materiales de color sin texturas externas. El recurso es editable y redistribuible con el proyecto según sus términos. Coste adicional 0 €.
 
 [loading_d3.glb](../assets/environment/loading_d3.glb) · SHA-256 `1d717cd70eb62a4517e4a9b0166947a6b2e8e6df96089d07e510ae0e06fe92f1`. El script genera la copia en `builds/mvp/blender`.
+
+## D4-T01 · Ventanilla y empleado del banco
+
+Fachada, rótulos y mostrador de autoría local, editables en [la fuente Blender](../tools/build_bank_d4.py). Reutilizan las funciones de modelado de Street y se distribuyen según los términos del proyecto. El empleado adapta el espectador con chaqueta verde de Kayque Rotondo, revisión `06fb177e`. Se cotejó el SHA-256 original `8ed4bf49fd90b177bc637bfcc193d3af6ac863633979811bc1b65c3df4d5336f` contra [la ficha de casting](art/research/character-casting/licencias.md#spectator-man-in-a-green-jacket-and-jeans--kayque-rotondo). Se conservan malla, material, esqueleto y animación de pie. [CC0 1.0](art/research/character-casting/CC0.txt) permite usar, modificar y redistribuir el modelo. El crédito se incluye en `licenses/NPC.txt` de Web MVP. Coste adicional 0 €.
+
+| Recurso | SHA-256 |
+|---|---|
+| [bank_d4.glb](../assets/environment/bank_d4.glb) | `82498bb6b152a5ac50366bcfe05e4afac16512f4d98538e5eb29c082349c93a6` |
+| [bank_clerk.glb](../assets/characters/d4/bank_clerk.glb) | `846b9dcd29861c8677f7aa83dc74d0f923f5ff7f5ab4ecfa0ac64051306a2202` |
+| Textura del empleado extraída por Godot | `d0971676531100887ec08b75c4ead09fa7a9800a128c45551dcd49d061f1e474` |
+
+Con Blender 4.5.9 LTS, ejecutar `-b --factory-startup --python-exit-code 1 -P tools/build_bank_d4.py`. El script escribe las copias en `builds/mvp/blender`.

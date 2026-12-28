@@ -100,6 +100,9 @@ func save(kind: String, seconds: int, confirmed := false, seen := {}) -> int:
  return await _queue_save(kind,seconds,confirmed,seen)
 
 func save_mission_result() -> int:
+ return await save_automatic()
+
+func save_automatic() -> int:
  return await _queue_save("auto",played,false,{})
 
 func _queue_save(kind: String, seconds: int, confirmed: bool, seen: Dictionary) -> int:
@@ -125,8 +128,7 @@ func _queue_save(kind: String, seconds: int, confirmed: bool, seen: Dictionary) 
   if same:
    return await retry(seen)
  _pending.append(next)
- # A mission can finish while a previous promotion waits for a browser lock.
- # Queue its immutable result for the writer already draining these snapshots.
+ # Queue immutable results while a previous promotion waits for a browser lock.
  return Status.BUSY if _busy else await retry(seen)
 
 func retry(seen := {}) -> int:

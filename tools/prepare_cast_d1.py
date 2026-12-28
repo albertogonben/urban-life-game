@@ -59,6 +59,7 @@ def prepare(source, name, scale, clips):
                               export_format='GLB', export_animation_mode='NLA_TRACKS')
 
 
-prepare('driver_academy_head_rafa', 'merchant', 1.0, {'parado': 'idle_loop'})
-prepare('casual', 'neighbor', .39, {'Female_Idle': 'idle_loop'})
-prepare('man', 'rig_trial', .39, {'Man_Idle': 'rest', 'Man_Walk': 'step', 'Man_Run': 'dash'})
+if __name__ == '__main__':
+    prepare('driver_academy_head_rafa', 'merchant', 1.0, {'parado': 'idle_loop'})
+    prepare('casual', 'neighbor', .39, {'Female_Idle': 'idle_loop'})
+    prepare('man', 'rig_trial', .39, {'Man_Idle': 'rest', 'Man_Walk': 'step', 'Man_Run': 'dash'})

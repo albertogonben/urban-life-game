@@ -3,6 +3,7 @@ extends CanvasLayer
 const Session = preload("res://scripts/mvp/session/session.gd")
 const Autosave = preload("res://scripts/mvp/storage/autosave.gd")
 const StockPanel = preload("res://scripts/mvp/stock_panel.gd")
+const BankPanel = preload("res://scripts/mvp/bank_panel.gd")
 const OBJECTIVES := {
  Session.Step.EXIT:"Sal del apartamento", Session.Step.MARKET:"Ve a Mercado Brisa",
  Session.Step.MERCHANT:"Habla con el comerciante", Session.Step.DELIVERY:"Entrega el paquete a la vecina"}
@@ -13,7 +14,7 @@ const DESTINATIONS := {
 const MINT := Color("71f1d2")
 const GOLD := Color("ffda81")
 const INK := Color("0d2032ed")
-enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER }
+enum Dialog { NONE, MENU, OFFER, DETAILS, THANKS, SHOP, INVENTORY, BOX_OFFER, BANK_GREETING, BANK }
 enum Counter { PARCEL, BUY, BOX_OFFER, BOX_ROUTE, BOX_DELIVER }
 
 class Icon extends Node2D:
@@ -52,6 +53,9 @@ var actions: Label
 var pause: Label
 var warning: Label
 var stock := StockPanel.new()
+var bank := BankPanel.new()
+var bank_open: bool:
+ get: return dialog in [Dialog.BANK_GREETING,Dialog.BANK]
 var counter_options: Array[Counter] = []
 var counter_index := 0
 var box_reward := false
@@ -95,6 +99,7 @@ func _ready() -> void:
  pause = card(20)
  warning = card(17,Color.WHITE,GOLD)
  add_child(stock)
+ add_child(bank)
  move_child($Fade,-1)
 
 func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
@@ -120,6 +125,11 @@ func show_dialog(next: Dialog) -> void:
  dialog = next
  for item in [banner,speech,actions,details]:
   item.hide()
+ if next != Dialog.BANK:
+  bank.hide()
+ else:
+  stock.hide()
+  return
  if next in [Dialog.SHOP,Dialog.INVENTORY]:
   return
  stock.hide()
@@ -161,6 +171,10 @@ func show_dialog(next: Dialog) -> void:
    title = tr("Cajas de vuelta   /   Comerciante de Mercado Brisa")
    line = tr("El transportista se ha dejado una caja en la zona de carga.\nRecógela y tráela al mercado. Si está cerrado, déjala en la recepción exterior.\n\nRecogida única · Fácil · Coste 0 · Sin plazo · Sin penalizaciones\n1 hueco protegido · Recompensa de 25 urbanitos y 15 XP")
    keys = tr("[Intro] Aceptar      [Esc] Posponer     ·     Guardado bloqueado hasta la entrega")
+  Dialog.BANK_GREETING:
+   title = tr("Ventanilla   /   Banco de Barrio Brisa")
+   line = tr("Hola. Aquí puedes consultar el crédito y devolver tus préstamos.")
+   keys = tr("[Intro] Operaciones      [Esc] Cerrar")
  show_text(actions,keys,base,.5)
  actions.position.y -= actions.size.y
  show_text(speech,line,Vector2(base.x,actions.position.y-6),.5)
@@ -241,7 +255,7 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  storage_warning(autosave,session,size.x)
  if dialog == Dialog.DETAILS:
   details.position.y = warning.position.y + warning.size.y + 8 if warning.visible else 112.0
- if stock.visible:
+ if stock.visible or bank.visible:
   wallet.hide()
  else:
   show_text(wallet,tr("%s     /     %d urbanitos") % [session.time_label(),session.balance],Vector2(size.x-24,22),1)
@@ -253,7 +267,7 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  hint.visible = exploring and (session.step == Session.Step.EXIT or at_limit)
  if hint.visible:
   show_text(hint,tr("Sigue el marcador para continuar") if at_limit else tr("W A S D    Moverte     ·     Ratón    Mirar     ·     I    Mochila"),Vector2(size.x/2,size.y-82),.5)
- pause.visible = not session.controlled and not switching and not (stock.visible and OS.has_feature("web"))
+ pause.visible = not session.controlled and not switching and not ((stock.visible or bank_open) and OS.has_feature("web"))
  if pause.visible:
   show_text(pause,tr("Pausa   ·   Clic para jugar"),Vector2(size.x/2,90),.5)
  if exploring and session.controlled:

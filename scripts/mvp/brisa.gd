@@ -16,12 +16,16 @@ const Shop = preload("res://assets/environment/market_d1.glb")
 const Loading = preload("res://assets/environment/loading_d3.glb")
 const Merchant = preload("res://assets/characters/d1/merchant.glb")
 const Neighbor = preload("res://assets/characters/d1/neighbor.glb")
+const Bank = preload("res://assets/environment/bank_d4.glb")
+const Clerk = preload("res://assets/characters/d4/bank_clerk.glb")
 const SHOP := Vector3(20,-20,0)
 const SHOP_SPAWN := SHOP + Vector3(0,0,4.25)
 const MERCHANT := SHOP + Vector3(.55,0,1.02)
 const NEIGHBOR := PLAZA + Vector3(.4,0,-.85)
 const BOX := Vector3(86,0,11.55)
 const RETURNS := Vector3(60.35,0,1.08)
+const BANK := Vector3(76.5,0,0)
+const CLERK := BANK + Vector3(.56,0,.91)
 
 class Target:
  var id: StringName
@@ -107,6 +111,7 @@ func _ready() -> void:
  for z in [4.5,13.5]:
   facade(street,kit,0,z,PI/2,0)
   facade(street,kit,126,z,-PI/2,3)
+ build_bank()
  for sign_name in ["Address","MarketSign"]:
   var anchor := HOME if sign_name == "Address" else MARKET
   var sign_at := Vector3(anchor.x+(1.6 if sign_name == "Address" else 3.9),0,1.1)
@@ -211,11 +216,22 @@ func add_npc(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_
  model.position.y = lift
  body.add_child(model)
  var mesh = model.find_children("*","MeshInstance3D",true,false)[0]
- if id == &"merchant":
+ if id in [&"merchant",&"bank"]:
   mesh.get_active_material(0).texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
  var animator = model.find_children("*","AnimationPlayer",true,false)[0]
  animator.play(animator.get_animation_list()[0])
  targets.append(Target.new(id,mesh,at+Vector3.UP*1.48,body))
+
+func build_bank() -> void:
+ var bank := Bank.instantiate()
+ place(bank,"BankFacade",BANK)
+ place(bank,"BankCounter",BANK)
+ Solid.collider(self,BANK+Vector3(0,5,-3),Vector3(9,10,6.7))
+ Solid.collider(self,BANK+Vector3(0,.57,1.41),Vector3(2.44,1.14,.68))
+ Solid.collider(self,BANK+Vector3(0,2.63,.91),Vector3(2.85,.24,1.54))
+ Solid.collider(self,BANK+Vector3(0,3.62,.37),Vector3(5.26,.65,.14))
+ add_npc(&"bank",Clerk,CLERK,0,1.0,.003)
+ bank.free()
 
 func build_shop() -> void:
  var kit = Shop.instantiate()
@@ -242,6 +258,8 @@ func build_shop() -> void:
 
 func facade(street,kit,x,z,yaw,index) -> void:
  var at := Vector3(x,0,z)
+ if at == BANK:
+  return
  var front := Vector3.BACK.rotated(Vector3.UP,yaw)
  var part = ["Block","Block","FLORISTERÍA","Café  Rivermont"][index%4]
  if x == HOME.x and z == 0:

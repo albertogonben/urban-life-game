@@ -384,6 +384,7 @@ func run() -> void:
   print("BEGIN Rules")
   rules()
   preload("res://tests/mvp/inventory.gd").rules(check)
+  preload("res://tests/mvp/credit.gd").rules(check)
  if scope in ["all","storage"]:
   print("BEGIN Storage")
   persistence()
@@ -392,6 +393,7 @@ func run() -> void:
   await preload("res://tests/mvp/migration.gd").run(check)
   await preload("res://tests/mvp/inventory.gd").storage(check)
   await preload("res://tests/mvp/inventory.gd").box_storage(check)
+  await preload("res://tests/mvp/credit.gd").storage(check)
  if scope in ["rules","storage"]:
   print("MVP OK ",scope)
   quit()
@@ -539,7 +541,8 @@ func run() -> void:
   [Brisa.STREET_SPAWN,Brisa.HOME],[Brisa.MARKET,Vector3(58.5,0,-1)],
   [Vector3(63,1,17),Vector3(63,1,19)],[Brisa.PLAZA,Brisa.PLAZA+Vector3.RIGHT*3],
   [Brisa.SHOP_SPAWN,Brisa.MERCHANT],[Brisa.SHOP_SPAWN,Brisa.SHOP_SPAWN+Vector3.RIGHT*3.9],
-  [Brisa.PLAZA,Brisa.NEIGHBOR],[Brisa.START,Brisa.ROOM],[Brisa.START,Brisa.START+Vector3.LEFT*4]]:
+  [Brisa.PLAZA,Brisa.NEIGHBOR],[Brisa.START,Brisa.ROOM],[Brisa.START,Brisa.START+Vector3.LEFT*4],
+  [Brisa.BANK+Vector3.BACK*3,Brisa.CLERK],[Brisa.BANK+Vector3(3,0,3),Brisa.BANK+Vector3.RIGHT*3]]:
   var lift := Vector3.UP*.5
   check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(segment[0]+lift,segment[1]+lift,1)).is_empty(),"boundary "+str(segment))
  player.position.y -= 15

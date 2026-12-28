@@ -9,7 +9,8 @@ var writing := false
 func _init(service: Saves) -> void:
  super(null)
  saves = service
- saves.session.mission_resolved.connect(_save_resolved)
+ saves.session.mission_resolved.connect(_save_auto)
+ saves.session.loan_repaid_outside_mission.connect(_save_auto)
  sync_status()
 
 func sync_status() -> void:
@@ -24,12 +25,12 @@ func save_result(_session: Session) -> void:
  if writing:
   await write_finished
 
-func _save_resolved() -> void:
+func _save_auto() -> void:
  if writing:
-  await saves.save_mission_result()
+  await saves.save_automatic()
   return
  writing = true
- await saves.save_mission_result()
+ await saves.save_automatic()
  sync_status()
  writing = false
  write_finished.emit()

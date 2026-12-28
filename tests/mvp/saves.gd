@@ -49,6 +49,7 @@ static func run(check: Callable) -> void:
  for kind in Format.POINTS:
   legacy[kind].erase("usec")
   legacy[kind].erase("inventory")
+  legacy[kind].erase("credit")
  legacy.manual.written = legacy.auto.written
  store.data.primary = Format.encode(legacy)
  check.call(saves.query(1).point == legacy.auto,"T01 compatibility and exact tie")

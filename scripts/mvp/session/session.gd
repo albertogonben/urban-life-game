@@ -1,7 +1,9 @@
 extends RefCounted
 
 const Inventory = preload("res://scripts/mvp/session/inventory.gd")
+const Credit = preload("res://scripts/mvp/session/credit.gd")
 signal mission_resolved
+signal loan_repaid_outside_mission
 
 enum Step { EXIT, MARKET, MERCHANT, DELIVERY, COMPLETE }
 enum BoxStep { INACTIVE, COLLECT, RETURN, COMPLETE }
@@ -24,12 +26,19 @@ var box_step := BoxStep.INACTIVE
 var date := START_DATE
 var minutes := MINUTES
 var inventory := Inventory.new()
+var credit := Credit.new()
 var balance := 0
 var xp := 0:
  set(value):
   xp = maxi(value,0)
   inventory.award_xp_slots(xp)
 var _settling := false
+var _mission_credit := false
+
+var credit_enabled: bool:
+ get: return inventory.mission_active and _mission_credit and not _settling
+var can_request_credit: bool:
+ get: return credit_enabled and credit.available_principal(xp) >= Credit.TUTORIAL_PRINCIPAL
 
 var has_package: bool:
  get: return step == Step.DELIVERY
@@ -62,6 +71,8 @@ func restore(point: Dictionary) -> void:
  inventory = Inventory.new()
  if point.has("inventory"):
   inventory.restore(point.inventory)
+ credit.restore(point.get("credit",{}))
+ _mission_credit = false
  xp = point.xp
  step = Step.EXIT if point.completed.is_empty() else Step.COMPLETE
  box_step = BoxStep.COMPLETE if BOX_MISSION in point.completed else BoxStep.INACTIVE
@@ -84,8 +95,29 @@ func buy_slot() -> bool:
  inventory.add_bought_slot()
  return true
 
-func begin_mission(requirements := {}, initial_loans := {}) -> bool:
- return not _settling and inventory.begin(requirements,initial_loans)
+func begin_mission(requirements := {}, initial_loans := {}, enables_credit := false) -> bool:
+ if _settling or not inventory.begin(requirements,initial_loans):
+  return false
+ _mission_credit = enables_credit
+ return true
+
+func request_credit() -> bool:
+ if not can_request_credit:
+  return false
+ var principal := Credit.TUTORIAL_PRINCIPAL
+ if not credit.open_loan(principal,xp,Credit.minute_at(date,minutes),true):
+  return false
+ balance += principal
+ return true
+
+func repay_loan(id: int) -> bool:
+ var paid := credit.repay(id,balance)
+ if paid == 0:
+  return false
+ balance -= paid
+ if not mission_active:
+  loan_repaid_outside_mission.emit()
+ return true
 
 func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
   settle_deferred := Callable()) -> bool:
@@ -96,6 +128,7 @@ func finish_mission(outcome: Outcome, money_delta := 0, xp_delta := 0,
  balance = maxi(balance + money_delta,0)
  xp += xp_delta
  inventory.close(success)
+ _mission_credit = false
  if has_package:
   step = Step.COMPLETE if success else Step.MERCHANT
  if box_step in [BoxStep.COLLECT,BoxStep.RETURN]:

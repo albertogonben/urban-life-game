@@ -31,6 +31,7 @@ static func snapshot(game: Dictionary, kind: String, session: Session, played: i
   "written":int(now), "usec":int((now-int(now))*1000000), "played":played,
   "district":"brisa", "home":"studio", "date":session.date, "minutes":session.minutes,
   "balance":session.balance, "xp":session.xp, "capacity":session.capacity, "inventory":session.inventory.snapshot(),
+  "credit":session.credit.snapshot(),
   "completed":session.completed_missions()
  }
  return next if _valid(next,game.slot) else {}
@@ -93,6 +94,8 @@ static func _numbers(point: Dictionary) -> bool:
    return false
  if point.has("usec") and not _integer(point,"usec"):
   return false
+ if point.has("credit") and not _credit_numbers(point.credit):
+  return false
  if not point.has("inventory"):
   return true
  var bag = point.inventory
@@ -100,6 +103,19 @@ static func _numbers(point: Dictionary) -> bool:
   return false
  for unit in bag.items:
   if not unit is Dictionary or not _integer(unit,"id"):
+   return false
+ return true
+
+static func _credit_numbers(credit: Variant) -> bool:
+ if not credit is Dictionary or not _integer(credit,"last_id") or not credit.get("loans") is Array:
+  return false
+ for loan in credit.loans:
+  if not loan is Dictionary:
+   return false
+  for field in Session.Credit.LOAN_NUMBERS:
+   if not _integer(loan,field):
+    return false
+  if loan.get("ages_from") != null and not _integer(loan,"ages_from"):
    return false
  return true
 
@@ -150,7 +166,7 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
  # T01 points have second resolution. New points also order same-second saves.
  if point.has("usec") and (not point.usec is int or point.usec < 0 or point.usec >= 1000000):
   return false
- if point.size() != 13 + int(point.has("usec")) + int(point.has("inventory")) or not point.has_all(["id","game","kind","written","played","district","home",
+ if point.size() != 13 + int(point.has("usec")) + int(point.has("inventory")) + int(point.has("credit")) or not point.has_all(["id","game","kind","written","played","district","home",
   "date","minutes","balance","xp","capacity","completed"]):
   return false
  if not _valid_id(point.id) or point.id == game or not point.game is String or point.game != game:
@@ -169,14 +185,40 @@ static func _valid_point(point: Dictionary, game: String, kind: String) -> bool:
   return false
  if not point.has("inventory"):
   var done: bool = not point.completed.is_empty()
-  return (point.date == Session.START_DATE and point.minutes is int and point.minutes == Session.MINUTES
+  return (not point.has("credit") and point.date == Session.START_DATE and point.minutes is int and point.minutes == Session.MINUTES
    and point.balance == (Session.PAY if done else 0) and point.xp == (Session.EXPERIENCE if done else 0)
    and point.capacity == Session.CAPACITY)
  return (_valid_date(point.date) and point.minutes is int and point.minutes >= 0 and point.minutes < 1440
-  and _valid_inventory(point))
+  and _valid_inventory(point) and (not point.has("credit") or _valid_credit(point)))
 
 static func _bounded_int(value: Variant) -> bool:
  return value is int and value >= 0 and value <= MAX_TIME
+
+static func _valid_credit(point: Dictionary) -> bool:
+ var credit = point.credit
+ if not credit is Dictionary or credit.size() != 2 or not _bounded_int(credit.get("last_id")) or not credit.get("loans") is Array:
+  return false
+ var saved_at := Session.Credit.minute_at(point.date,point.minutes)
+ var previous := 0
+ for loan in credit.loans:
+  if not loan is Dictionary or loan.size() != 7:
+   return false
+  for field in Session.Credit.LOAN_NUMBERS:
+   if not _bounded_int(loan.get(field)):
+    return false
+  if loan.id <= previous or loan.id > credit.last_id or loan.principal == 0:
+   return false
+  if loan.interest != Session.Credit.interest(loan.principal) or loan.issued_at > saved_at:
+   return false
+  if not loan.get("collection_pending") is bool or not loan.has("ages_from"):
+   return false
+  if loan.ages_from == null:
+   if loan.notices != 0 or loan.collection_pending:
+    return false
+  elif not _bounded_int(loan.ages_from) or loan.ages_from < loan.issued_at or loan.ages_from > saved_at:
+   return false
+  previous = loan.id
+ return true
 
 static func _valid_inventory(point: Dictionary) -> bool:
  var bag = point.inventory
