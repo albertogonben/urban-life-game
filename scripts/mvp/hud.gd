@@ -528,6 +528,11 @@ func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:
   marker.add_theme_color_override("font_color",tint)
  pos.y -= 64
  show_text(marker,caption,pos,.5)
+ if target.id == &"merchant" and shape == Icon.Shape.PIN:
+  # Leave the shop sign above the counter clear.
+  var chest := camera.unproject_position(target.point)
+  marker.position.y = chest.y - marker.size.y*.5
+  marker.position.x = chest.x + 64 if chest.x < size.x*.7 else chest.x - marker.size.x - 64
  marker.position = marker.position.clamp(Vector2(24,160),size-marker.size-Vector2(24,100))
  if warning.visible and marker.get_rect().intersects(warning.get_rect()):
   marker.position.y = warning.position.y + warning.size.y + 8

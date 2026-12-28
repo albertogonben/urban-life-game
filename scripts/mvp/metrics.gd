@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
   var hud = main.hud
   var session = main.session
   var destination = main.destination()
-  var stats := {"scene":main.scene_file_path,"players":get_tree().get_nodes_in_group("player").size(),
+  var stats := {"population":main.world.residents.size(),"scene":main.scene_file_path,"players":get_tree().get_nodes_in_group("player").size(),
    "objective":hud.objective.text if hud.objective.visible else "",
    "destination":destination.id if destination else "","marker":hud.marker.visible,
    "hint":hud.hint.text if hud.hint.visible else "","dialog":main.Dialog.keys()[hud.dialog],

@@ -1,6 +1,6 @@
 # Seguimiento del MVP
 
-Rama activa `codex/d5-barrio-y-trabajos` desde `c7cdc7a`. F5 conserva la PoC.
+Rama activa `codex/d6-acabado-prueba-integral` desde `283818e`. F5 conserva la PoC.
 
 | Entrega | Estado |
 |---|---|
@@ -9,8 +9,8 @@ Rama activa `codex/d5-barrio-y-trabajos` desde `c7cdc7a`. F5 conserva la PoC.
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
-| D5 · Barrio y trabajos | D5-T01 a D5-T06 verificadas por DEV. Pendiente QA independiente. |
-| D6 · Acabado y prueba integral | Sin iniciar |
+| D5 · Barrio y trabajos | Integrada mediante PR #8 en `283818e`. |
+| D6 · Acabado y prueba integral | D6-T01 verificada por DEV. Pendiente el resto de D6. |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
@@ -656,3 +656,20 @@ Candidata con los cambios locales de D5-T06 sobre `9e445fc`. Windows 10.0.26300,
 - Se repitió la importación con un perfil y una copia aislados fuera del sandbox tras fallar las escrituras temporales. Se repitieron C, Export y D al sustituir el carácter de candado que Chrome no mostraba. Se reutilizan las verificaciones de destinos y rutas de D5-T01 y D5-T05. Se omiten E por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
 
 **Pendientes.** QA independiente de D5 y aceptación funcional del MVP en D6.
+
+## D6-T01 · Habitantes de Barrio Brisa y marcador del comerciante
+
+Cambios locales sobre `283818e`. Se mantienen los cuatro NPC funcionales con sus condiciones de acceso. Los 15 decorativos provisionales se distribuyen en 4 al noroeste, 4 al noreste, 5 al suroeste y 2 al sureste. Las muestras de 10 y 20 usan las primeras posiciones de la misma lista. Ver [configuración en Chrome](../CODEX.md) y [ubicaciones](../../scripts/mvp/brisa.gd).
+
+Se reutilizan Woman Casual y Man de [Quaternius](../ASSET_LICENSES.md) con variaciones de camiseta, orientación y fase del reposo. Los cuerpos fijos tienen colisión y quedan fuera del registro de objetivos. Sin cambios en los GLB, licencias, guardados ni horarios. El [marcador del comerciante](../../scripts/mvp/hud.gd) pasa a un lado del personaje para despejar el [rótulo antes tapado](../../builds/mvp/qa/diego-chrome-market.png).
+
+### Pruebas de D6-T01
+
+Windows 10.0.26300, PowerShell 5.1, Godot 4.8 estable `6b1d9928d`, Compatibility. Variables de entorno según D1-T01.
+
+- B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-205530-917-Export/summary.json) PASS. Rules, Storage, Route, exportación sin hilos y avisos. El [ensayo](../../tests/mvp/district_route.gd) pasa de 15 a 20 para recorrer con todas las colisiones MIS-001 a MIS-006 andando y corriendo. Comprueba los cuatro servicios, reposo, separación de obstáculos y objetivos, ausencia de interacción en las terrazas y exclusión del catálogo de correo. El [registro](../../builds/mvp/qa/runs/20261228-205530-917-Export/runtime.log) incluye los cuatro destinos de MIS-004, los tramos de MIS-005 y los retornos del perímetro. Se repitió Export porque un habitante al norte de la fuente alargaba la ruta del estanque a 189,73 m. Al moverlo al sur recuperó 189,51 m sin modificar la tolerancia de 0,15 m.
+- C · [`Mvp.ps1 Run -District`](../../builds/mvp/qa/runs/20261228-205600-056-Run/summary.json) PASS a 1280 × 720 con Nico. Revisados [entrada](../../builds/mvp/qa/district-mercado.png), [mostrador](../../builds/mvp/qa/district-mostrador.png) y las vistas de las 10 y las 23 h de [plaza](../../builds/mvp/qa/district-plaza-dia.png), [jardines](../../builds/mvp/qa/district-jardines-noche.png), [terrazas](../../builds/mvp/qa/district-terrazas-noche.png) y [muelles](../../builds/mvp/qa/district-muelles-dia.png). Se ajustó el encuadre de los muelles porque el jugador ocultaba al habitante. Repetición final tras mover el habitante de la plaza y sincronizar el objetivo de la guía en el ensayo.
+- D · [`Mvp.ps1 Web -Suite Map -Port 8077 -Captures`](../../builds/mvp/qa/runs/20261228-205736-381-Web/summary.json) PASS. Playwright con Node 22.15.0 y Google Chrome 159.0.8154.113 visible, 1280 × 720 y perfil aislado. Con 15 decorativos, MIS-001 completa. Rótulo legible al [entrar](../../builds/mvp/qa/web-games-merchant-entry.png) y al [hablar](../../builds/mvp/qa/web-games-merchant-counter.png). Solo [la vecina](../../builds/mvp/qa/web-games-neighbor-group.png) ofrece la entrega junto a la fuente. Foco, captura del ratón, guardados manual y automático, rechazo de pestaña obsoleta y reapertura correctos.
+- D · [`Mvp.ps1 Web -Suite District -Port 8078 -Captures`](../../builds/mvp/qa/runs/20261228-210305-488-Web/summary.json) PASS en el mismo entorno. Con 10 se mantiene el límite de la guía. Con 20 se comprueban [muelles de día](../../builds/mvp/qa/web-games-district-muelles-dia.png), pasarela, [buzón de noche](../../builds/mvp/qa/web-games-district-buzon-noche.png), límite este, retorno y guardado. Se repitió District con los giros relativos ya usados en Map tras agotar el tiempo en el paseo nocturno con la cámara girada en sentido contrario. Export y ambas suites usaron el PCK SHA-256 `D7A33FB2CA0C62D173E54E499EED194F43A878D8725CAAC731565A9675718115`.
+
+**Pendientes.** Mantener 15 hasta comparar rendimiento de día y noche con las tres densidades en D6. Siguiente paso según autorización del propietario. QA independiente y aceptación sobre el MVP completo. Se omiten E por cobertura de Playwright y la PoC por cambios exclusivos del MVP, pendiente su validación al cierre de D6.

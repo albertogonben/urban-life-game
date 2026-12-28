@@ -223,7 +223,37 @@ func perimeter() -> void:
    await barrier(edge,outward)
  print("District perimeter and four returns OK")
 
+func population() -> void:
+ var world: Brisa = main.world
+ check(world.residents.size() == 15,"default population")
+ var services := []
+ for target in world.targets:
+  if target.body and target.id in [&"neighbor",&"courier",&"merchant",&"bank"]:
+   services.append(target.id)
+ check(services.size() == 4,"four services")
+ # Test the union of all three layouts on every measured route.
+ world.populate(20)
+ await tree.physics_frame
+ check(world.residents.size() == 20,"maximum population")
+ var space := world.get_world_3d().direct_space_state
+ var query := PhysicsShapeQueryParameters3D.new()
+ query.collision_mask = 1
+ for body in world.residents:
+  var collider := body.get_child(0) as CollisionShape3D
+  query.shape = collider.shape
+  query.transform = collider.global_transform.translated(Vector3.UP*.04)
+  query.exclude = [body.get_rid()]
+  check(space.intersect_shape(query).is_empty(),"resident clearance "+body.name)
+  for target in world.targets:
+   check(target.body != body and body.position.distance_to(target.point-Vector3.UP) > 1.2,"target clearance "+body.name)
+  var animator := body.find_children("*","AnimationPlayer",true,false)[0] as AnimationPlayer
+  check(animator.is_playing() and not main.Session.MAIL_METRES.has(body.name),"idle outside MIS-004 "+body.name)
+ await place(Vector3(61,0,155.2))
+ check(not main.selected and not main.hud.marker.visible,"no interaction in terrace group")
+ print("Population OK: 15 default, 20 clear, four services, no decorative mail or interaction")
+
 func run() -> void:
+ await population()
  await tutorial_gates()
  for id in ["MIS-001","MIS-002","MIS-003"]:
   for running in [false,true]:

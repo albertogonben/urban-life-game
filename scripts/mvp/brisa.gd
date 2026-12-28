@@ -4,6 +4,22 @@ const Street = preload("res://assets/environment/street.glb")
 const Kit = preload("res://assets/environment/brisa_d1.glb")
 const Solid = preload("res://scripts/rivermont_assets.gd")
 const Extension = preload("res://scripts/mvp/brisa_extension.gd")
+# Nested samples keep smaller layouts intact. X, Z and heading in degrees.
+const RESIDENTS := [
+ Vector3(108.5,10.5,-170), Vector3(113.8,11,125), Vector3(73,3.8,165),
+ Vector3(216,17,85), Vector3(217.4,17.4,-105), Vector3(247,21.8,115),
+ Vector3(61,154,70), Vector3(62.5,154.5,-115), Vector3(69,162,105),
+ Vector3(235,163,15),
+ # 15: NW 4, NE 4, SW 5, SE 2.
+ Vector3(115,10.2,-55), Vector3(248,21.3,-60), Vector3(59,142,-25),
+ Vector3(70.2,161.6,-70), Vector3(202,132.5,-20),
+ # 20
+ Vector3(70,3.6,155), Vector3(187,38.5,100), Vector3(250,22,-100),
+ Vector3(56,157,150), Vector3(236.2,164,-115),
+]
+const SHIRTS := [Color("#da784c"),Color("#41848c"),Color("#ae6485"),Color("#5764a3"),Color("#dbab47")]
+var residents: Array[StaticBody3D] = []
+
 const DISTRICT := Rect2(-12,-50,300,300)
 const CORE := Rect2(DISTRICT.position,Vector2(150,150))
 const HOME := Vector3(13.5,0,.2)
@@ -193,6 +209,15 @@ func _ready() -> void:
  extension.name = "Extension"
  add_child(extension)
  extension.build(self,street,kit)
+ var count := 15
+ if OS.has_feature("web"):
+  var requested := str(JavaScriptBridge.eval("""(() => {
+   const query = new URLSearchParams(location.search);
+   return query.get('qa') === '1' ? query.get('population') : '';
+  })()"""))
+  if requested in ["10","20"]:
+   count = int(requested)
+ populate(count)
  street.free()
  kit.free()
 
@@ -283,7 +308,7 @@ func add_door(id: StringName, door: MeshInstance3D) -> void:
  Solid.collider(self,door.position+Vector3.UP*1.2+front*.11,Vector3(width,2.4,.22))
  targets.append(Target.new(id,door,door.position+front*.26+Vector3.UP*1.5))
 
-func add_npc(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_factor: float, lift: float) -> Target:
+func spawn_person(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_factor: float, lift: float) -> StaticBody3D:
  var body := StaticBody3D.new()
  body.name = id
  body.position = at
@@ -305,6 +330,25 @@ func add_npc(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_
   mesh.get_active_material(0).texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
  var animator = model.find_children("*","AnimationPlayer",true,false)[0]
  animator.play(animator.get_animation_list()[0])
+ return body
+
+func populate(count: int) -> void:
+ for i in range(residents.size(),count):
+  var spot: Vector3 = RESIDENTS[i]
+  var woman := i % 2 == 1
+  var body := spawn_person("Resident%d" % i,Neighbor if woman else Courier,
+   Vector3(spot.x,0,spot.y),deg_to_rad(spot.z),.39,.01 if woman else .003)
+  var mesh := body.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+  var shirt := mesh.get_active_material(0).duplicate() as StandardMaterial3D
+  shirt.albedo_color = SHIRTS[i % SHIRTS.size()]
+  mesh.set_surface_override_material(0,shirt)
+  var animator := body.find_children("*","AnimationPlayer",true,false)[0] as AnimationPlayer
+  animator.seek(animator.current_animation_length * fposmod(.37*i,1.0),true)
+  residents.append(body)
+
+func add_npc(id: StringName, scene: PackedScene, at: Vector3, yaw: float, scale_factor: float, lift: float) -> Target:
+ var body := spawn_person(id,scene,at,yaw,scale_factor,lift)
+ var mesh := body.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
  var target := Target.new(id,mesh,at+Vector3.UP*1.48,body)
  targets.append(target)
  return target
