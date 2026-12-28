@@ -33,6 +33,7 @@ var requesting_lock := false
 var dialog_escape_ms := -1000
 @onready var player = $Player
 @onready var hud: Hud = $HUD
+@onready var daylight = $Day
 
 func _enter_tree() -> void:
  # Preserve the isolated D1 and locomotion fixtures.
@@ -94,6 +95,7 @@ func _ready() -> void:
  open_menu()
 
 func open_menu() -> void:
+ daylight.update_time(session)
  hud.hide()
  player.hide()
  player.process_mode = PROCESS_MODE_DISABLED
@@ -222,6 +224,7 @@ func enter_studio(saves: Saves) -> void:
  hud.notice_left = 0
  hud.bank_notice_left = 0
  session = saves.session
+ daylight.update_time(session)
  session.bank_activity.connect(hud.show_bank_activity)
  autosave = GameAutosave.new(saves)
  player.visual.free()
@@ -516,6 +519,7 @@ func arrive(at: Vector3, yaw: float) -> void:
  player.position = at + Vector3.UP*.03
  player.recovery_point = player.position
  var rig = player.rig
+ rig.camera.environment = daylight.indoor if inside else null
  rig.yaw = yaw
  rig.rotation.y = yaw
  rig.pitch = -.25 if inside else -.08
@@ -620,6 +624,7 @@ func _physics_process(delta: float) -> void:
   played_seconds = fmod(played_seconds,1.0)
  if session.controlled and not switching and hud.dialog == Dialog.NONE and session.advance_time(delta):
   hud.list_result(false)
+ daylight.update_time(session)
  update_prompt()
  var limit: bool = not inside and world.near_limit(player.position.x)
  hud.refresh(session,switching,limit,delta,autosave)

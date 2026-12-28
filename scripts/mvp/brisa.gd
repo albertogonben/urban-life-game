@@ -18,6 +18,7 @@ const Merchant = preload("res://assets/characters/d1/merchant.glb")
 const Neighbor = preload("res://assets/characters/d1/neighbor.glb")
 const Bank = preload("res://assets/environment/bank_d4.glb")
 const Clerk = preload("res://assets/characters/d4/bank_clerk.glb")
+const WindowLights = preload("res://scripts/mvp/window_lights.gdshader")
 const SHOP := Vector3(20,-20,0)
 const SHOP_SPAWN := SHOP + Vector3(0,0,4.25)
 const MERCHANT := SHOP + Vector3(.55,0,1.02)
@@ -48,6 +49,12 @@ const PLAZA_END := 114.0
 var west_limit: StaticBody3D
 var east_limit: StaticBody3D
 var carton: Target
+var lamps: Array[OmniLight3D] = []
+var lamp_glass: StandardMaterial3D
+var windows := ShaderMaterial.new()
+var market_glass: StandardMaterial3D
+var market_front: OmniLight3D
+var market_windows: Array[OmniLight3D] = []
 
 # Only the player sees these temporary limits. The camera still sweeps layer 1.
 func route_limit(x: float) -> StaticBody3D:
@@ -83,6 +90,7 @@ func _ready() -> void:
  east_limit = route_limit(MARKET_END)
  var street = Street.instantiate()
  var kit = Kit.instantiate()
+ windows.shader = WindowLights
  glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
  glow.albedo_color = Color(1,.7,.15,.4)
  glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -129,6 +137,8 @@ func _ready() -> void:
     petals.cull_mode = BaseMaterial3D.CULL_DISABLED
    place(street,"tree",bed+Vector3.UP*.32,x)
    Solid.collider(self,bed+Vector3.UP*2.84,Vector3(.84,5,.84))
+  for x in [101.5,118.5]:
+   add_lamp(street,Vector3(x,0,z))
   place(street,"bench",Vector3(111,0,z),PI if z<9 else 0.0)
   Solid.collider(self,Vector3(111,.51,z),Vector3(2.06,1.02,.68))
  for i in 10:
@@ -148,8 +158,7 @@ func _ready() -> void:
     place(street,"bench",at+Vector3(2,0,0),PI if z<9 else 0.0)
     Solid.collider(self,at+Vector3(2,.51,0),Vector3(2.06,1.02,.68))
    else:
-    place(street,"lamp",at+Vector3(3,0,0))
-    Solid.collider(self,at+Vector3(3,2.14,0),Vector3(.4,4.28,.4))
+    add_lamp(street,at+Vector3(3,0,0))
  var center := PLAZA+Vector3.RIGHT*3
  place(kit,"Fountain",center)
  var basin := StaticBody3D.new()
@@ -172,6 +181,62 @@ func _ready() -> void:
  loading.free()
  street.free()
  kit.free()
+
+func add_lamp(street: Node, at: Vector3) -> void:
+ var post := place(street,"lamp",at)
+ if lamps.is_empty():
+  lamp_glass = glass_material(post,"Marfil.001",Color("#ffce93"))
+ else:
+  post.set_surface_override_material(1,lamp_glass)
+ Solid.collider(self,at+Vector3.UP*2.14,Vector3(.4,4.28,.4))
+ var light := OmniLight3D.new()
+ light.position.y = 3.92
+ light.light_color = Color("#ffdbac")
+ light.omni_range = 10.0
+ light.omni_attenuation = .8
+ post.add_child(light)
+ lamps.append(light)
+
+func glass_material(mesh: MeshInstance3D, surface_name: String, tint: Color) -> StandardMaterial3D:
+ for index in mesh.mesh.get_surface_count():
+  var source := mesh.mesh.surface_get_material(index) as StandardMaterial3D
+  if source.resource_name == surface_name:
+   var copy := source.duplicate() as StandardMaterial3D
+   copy.emission_enabled = true
+   copy.emission = tint
+   mesh.set_surface_override_material(index,copy)
+   return copy
+ push_error("Missing glass material: " + surface_name)
+ return StandardMaterial3D.new()
+
+func light_street(level: float, window_seed: float, market_open: bool) -> void:
+ for lamp in lamps:
+  lamp.visible = level > .001
+  lamp.light_energy = 2.8*level
+ lamp_glass.emission_energy_multiplier = 1.15*level
+ windows.set_shader_parameter("light_level",level)
+ windows.set_shader_parameter("interval_seed",window_seed)
+ market_glass.emission_energy_multiplier = .55 if market_open else .035
+ market_front.light_energy = .72*level
+ market_front.visible = level > .001
+ for light in market_windows:
+  light.visible = market_open
+  light.light_energy = lerpf(.38,1.25,level)
+
+func light_market_facade(building: MeshInstance3D) -> void:
+ market_glass = glass_material(building,"Vidrio_escaparate",Color("#ffc488"))
+ market_front = OmniLight3D.new()
+ market_front.position = Vector3(0,3.2,2.0)
+ market_front.light_color = Color("#ffe4bb")
+ market_front.omni_range = 6.5
+ building.add_child(market_front)
+ for x in [-2.85,2.85]:
+  var light := OmniLight3D.new()
+  light.position = Vector3(x,1.9,.55)
+  light.light_color = Color("#ffce99")
+  light.omni_range = 3.2
+  building.add_child(light)
+  market_windows.append(light)
 
 func add_prop(id: StringName, mesh: MeshInstance3D, size: Vector3, anchor_height: float) -> Target:
  var at := mesh.position
@@ -267,10 +332,15 @@ func facade(street,kit,x,z,yaw,index) -> void:
  if x == MARKET.x and z == 0:
   part = "Brisa"
  if part in ["House","Block"]:
-  place(kit,part,at,yaw)
+  var building := place(kit,part,at,yaw)
+  for surface in building.mesh.get_surface_count():
+   if building.mesh.surface_get_material(surface).resource_name == "405568":
+    building.set_surface_override_material(surface,windows)
  else:
-  place(street,part,at,yaw)
-  if part != "Brisa":
+  var building := place(street,part,at,yaw)
+  if part == "Brisa":
+   light_market_facade(building)
+  else:
    var awning := Vector3(8.7,.45,1.0) if z == 0 or z == 18 else Vector3(1,.45,8.7)
    Solid.collider(self,at+front*.78+Vector3.UP*2.34,awning)
  var size := Vector3(9,10,6.6) if yaw == 0 or yaw == PI else Vector3(6.6,10,9)

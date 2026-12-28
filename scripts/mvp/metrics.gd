@@ -138,6 +138,8 @@ func _process(delta: float) -> void:
    "target":main.selected.id if main.selected else "",
    "door":main.selected != null and not main.selected.body,"switching":main.switching,
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
+  stats.daylight = {"minute":main.daylight.minute,
+   "lamps":main.world.lamps[0].visible,"showcase":main.world.market_glass.emission_energy_multiplier}
   if hud.stock.visible:
    var stock = hud.stock
    stats.stock = {"rows":stock.rows.item_count,"detail":stock.detail.text,

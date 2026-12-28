@@ -36,7 +36,7 @@ func open(service: Adapter) -> void:
   var portrait := TextureRect.new()
   portrait.position = Vector2(560,220)
   sheet.add_child(portrait)
-  var view := UI.Cast.view(adapter.saves.identity.model,main.get_node("Day").environment,main.get_node("Sun"),true)
+  var view := UI.Cast.view(adapter.saves.identity.model,main.daylight.indoor,true)
   portrait.add_child(view)
   portrait.texture = view.get_texture()
  var right := UI.panel(sheet,Rect2(878,96,370,454),HUD.INK)

@@ -8,7 +8,7 @@ Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
 | D1 · Primer reparto | QA independiente APTO sobre `af2589d`. Integrada por el propietario mediante PR #4 en `8563e28`. |
 | D2 · Partidas y protagonistas | Integrada por el propietario mediante PR #5 en `3e54c7f`. |
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
-| D4 · Compra guiada y banco | D4-T01 a D4-T03 verificadas por DEV. |
+| D4 · Compra guiada y banco | D4-T01 a D4-T04 verificadas por DEV. |
 | D5 · Barrio y trabajos | Sin iniciar |
 | D6 · Acabado y prueba integral | Sin iniciar |
 
@@ -16,7 +16,7 @@ Rama activa `codex/d4-compra-guiada-banco` desde `18d5c12`. F5 conserva la PoC.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Continuar con la ambientación de día y noche cuando se autorice la tarea correspondiente. QA independiente queda pendiente para la entrega integrada de D4.
+**Próximo paso.** QA independiente de la entrega integrada de D4.
 
 ## D1-T01 · Base ejecutable
 
@@ -510,3 +510,20 @@ Candidata con los cambios locales de D4-T03 sobre `ae1cb1e`. Windows 10.0.26300,
 - El primer Validate quedó invalidado por la escritura bloqueada del registro de Godot. Export y Run completaron en copia aislada con acceso de escritura. Se usó el puerto 8071 porque el 8070 estaba ocupado. El ensayo de Chrome se repitió sobre el mismo PCK tras corregir el foco del lienzo al reabrir el perfil. Se reutiliza el recorrido completo de D4-T02 y se omiten E y la PoC por cobertura automatizada y alcance exclusivo del MVP, respectivamente.
 
 **Pendientes.** Ambientación de día y noche y QA independiente de D4. El aplazamiento se verificó con un encargo de ensayo. La comprobación con las ofertas repetibles jugables queda para D5.
+
+## D4-T04 · Día y noche en Barrio Brisa
+
+La [ambientación](../../scripts/mvp/daylight.gd) lee el reloj de la sesión. Durante el tutorial mantiene la mañana de las 10:00 y al cargar toma la hora guardada desde el primer fotograma. Las transiciones se centran en las 06:00 y las 18:00. El cielo muestra sol y nubes de día, y luna y estrellas de noche. Las sombras siguen el sol. Las farolas de la calle y de la plaza ganan intensidad al anochecer. Las ventanas de vivienda conservan un patrón por edificio y franja de tres horas, reproducible al cargar.
+
+A las 20:00 se atenúa el escaparate de Mercado Brisa y la fachada conserva luz para leer el rótulo y el horario. La población y el acceso al mercado siguen las reglas de la sesión.
+
+### Pruebas de D4-T04
+
+Candidata con los cambios locales de D4-T04 sobre `5b57cd2`. Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650. Godot nativo y Chrome visible a 1280 × 720. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D1-T01.
+
+- A y B · [`Mvp.ps1 Export`](../../builds/mvp/qa/runs/20261228-104958-571-Export/summary.json) PASS. Importación, Rules, Storage, Route y Web MVP sin hilos con avisos. El exportador comprueba que el paquete contiene el controlador y los dos shaders.
+- C · [`Mvp.ps1 Run -Daylight`](../../builds/mvp/qa/runs/20261228-104951-414-Run/summary.json) PASS. [Ensayo nativo](../../tests/mvp/daylight.gd) con reloj del tutorial, sombras, farolas, población, ventanas al cruzar medianoche, cierre y carga nocturna. Revisadas la plaza al [amanecer](../../builds/mvp/qa/daylight-dawn.png), [mediodía](../../builds/mvp/qa/daylight-noon.png), [atardecer](../../builds/mvp/qa/daylight-dusk.png) y [de noche](../../builds/mvp/qa/daylight-night.png), el cielo [diurno](../../builds/mvp/qa/daylight-sky-noon.png) y [nocturno](../../builds/mvp/qa/daylight-sky-night.png) y el mercado a las [19:59](../../builds/mvp/qa/daylight-market-open.png) y [20:00](../../builds/mvp/qa/daylight-market-closed.png).
+- D · [`Mvp.ps1 Web -Suite Daylight -Port 8071 -Captures`](../../builds/mvp/qa/runs/20261228-105020-049-Web/summary.json) PASS. Playwright, Node 22.15.0 y Google Chrome 159.0.8154.113 con perfil aislado. [Ensayo web](../../tests/mvp/daylight.cjs) desde el menú real con salida del estudio, cierre a las 20:00 y recorrido a la plaza. Verifica foco, captura y liberación del puntero, reloj detenido al perder foco, guardado manual, rechazo de una escritura obsoleta y reapertura de Chrome con la hora y la luz guardadas. Revisadas la calle [de día](../../builds/mvp/qa/web-games-daylight-street-day.png) y [de noche](../../builds/mvp/qa/web-games-daylight-street-night.png), el [mercado cerrado](../../builds/mvp/qa/web-games-daylight-market-night.png) y la [plaza](../../builds/mvp/qa/web-games-daylight-plaza-night.png). SHA-256 del PCK en Export y Web `D5A4672D5F35BDCEA6B493B6EE4BAE62A40CDEC5A6C93BF6440FF81154183767`.
+- Se repitió C tras corregir el ensayo de recarga, el moteado de las ventanas y la niebla que ocultaba el cielo. La primera pasada web detectó que faltaba el shader de ventanas en el PCK. Se añadió al preset Web MVP y se verificó la exportación corregida. Los ensayos de Godot usaron copias temporales aisladas. Reutilizadas las pruebas de D4-T02 y D4-T03 para el recorrido completo del tutorial y el cobro bancario. E se omitió por cobertura de Playwright y la PoC por alcance exclusivo del MVP.
+
+**Pendientes.** QA independiente de D4 y medición comparativa de rendimiento diurno y nocturno en D6.

@@ -94,7 +94,7 @@ func _ready() -> void:
   image.position = Vector2(6,6)
   image.scale = Vector2(.5,.5)
   box.add_child(image)
-  var portrait := Cast.view(id,get_parent().get_node("Day").environment,get_parent().get_node("Sun"),true)
+  var portrait := Cast.view(id,get_parent().daylight.indoor,true)
   image.add_child(portrait)
   image.texture = portrait.get_texture()
  age = label(sheet,835,193,23,MUTED)
@@ -184,7 +184,7 @@ func select_model(next: int) -> void:
  if stage.get_child_count():
   stage.get_child(0).free()
  var id: String = Cast.IDS[index]
- var view := Cast.view(id,get_parent().get_node("Day").environment,get_parent().get_node("Sun"))
+ var view := Cast.view(id,get_parent().daylight.indoor)
  stage.add_child(view)
  model = view.get_node("Visual")
  confirmed = model.display_name

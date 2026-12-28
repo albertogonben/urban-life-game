@@ -387,6 +387,13 @@ async function run() {
   const ready = await Promise.race([once(server.stdout,'data'),once(server.stderr,'data'),once(server,'exit')]);
   assert.ok(String(ready).includes(origin),String(ready));
   if (process.argv.includes('--bank-calendar')) await bankCalendar();
+  else if (process.argv.includes('--daylight')) {
+   await open();
+   assert.deepEqual(errors,[]);
+   await require('./daylight.cjs')({page,state,press,read,put,key,reload,capture,
+    reopen:async () => { await context.close(); await open(); return page; }});
+   assert.deepEqual(errors,[]);
+  }
   else if (process.argv.includes('--focus')) await focus();
   else if (process.argv.includes('--menu')) {
    await open();
