@@ -15,11 +15,11 @@ func press(code: Key, echo := false) -> void:
   event.echo = down and echo
   root.push_input(event)
 
-func capture(label: String, prefix := "selector") -> void:
+func capture(label: String, prefix := "selector", fullscreen := false) -> void:
  for i in 6:
   await RenderingServer.frame_post_draw
  var image := root.get_texture().get_image()
- if image.get_size() != Vector2i(1280,720) or image.save_png("res://builds/qa/"+prefix+"-"+label+".png") != OK:
+ if (not fullscreen and image.get_size() != Vector2i(1280,720)) or image.save_png("res://builds/qa/"+prefix+"-"+label+".png") != OK:
   push_error("Capture failed")
 
 func run() -> void:
@@ -57,7 +57,12 @@ func run() -> void:
     push_error("Control leak")
    press(KEY_ENTER)
    press(KEY_ENTER)
-   await process_frame
+   for frame in 4:
+    if main.selector == null:
+     break
+    await process_frame
+   if main.selector != null:
+    push_error("Preparation did not finish")
    var player = main.player.visual
    if player.character_id != StringName(id) or not is_equal_approx(player.model_scale,expected) or player.model_scene != glb:
     push_error("Player mismatch")

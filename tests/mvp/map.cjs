@@ -109,7 +109,10 @@ module.exports = async function map({page,state,press,read,capture,reopen}) {
  await move('w',()=>window.mvpQA.target==='market');
  await press('e');
  await wait(()=>window.mvpQA.shop && !window.mvpQA.switching);
+ assert.equal((await state()).population,15);
+ await capture('merchant-entry');
  await move('w',()=>window.mvpQA.target==='merchant');
+ await capture('merchant-counter');
  await press('e','Enter');
  await wait(()=>window.mvpQA.dialog==='OFFER');
  await press('t','m');
@@ -159,6 +162,7 @@ module.exports = async function map({page,state,press,read,capture,reopen}) {
  await wait(controlled);
  await face(-Math.PI/2);
  await move('w',()=>window.mvpQA.target==='neighbor');
+ await capture('neighbor-group');
  await press('e');
  await wait(()=>window.mvpQA.dialog==='THANKS');
  await press('Enter');

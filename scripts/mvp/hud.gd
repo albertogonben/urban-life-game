@@ -46,6 +46,9 @@ class Icon extends Node2D:
 var pin := Icon.new()
 var badge := Icon.new()
 var dialog := Dialog.NONE
+signal cue_requested(cue: String)
+var pending_cue := ""
+var bank_cue := false
 var notice_left := 0.0
 var notice_text := ""
 var bank_notice_left := 0.0
@@ -62,6 +65,7 @@ var actions: Label
 var pause: Label
 var warning: Label
 var phone_hint: Label
+var health: Label
 var stock := StockPanel.new()
 var bank := BankPanel.new()
 var district_map := BrisaMap.new()
@@ -117,6 +121,7 @@ func _ready() -> void:
  pause = card(20)
  warning = card(17,Color.WHITE,GOLD)
  phone_hint = card(17,MINT)
+ health = card(17,Color.WHITE,MINT)
  add_child(stock)
  add_child(bank)
  minimap.mini = true
@@ -139,7 +144,7 @@ func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
  label.show()
 
 func hide_exploration() -> void:
- for item in [objective,wallet,hint,marker,notice,pause,warning,phone_hint,minimap,$Prompt]:
+ for item in [objective,wallet,hint,marker,notice,pause,warning,phone_hint,health,minimap,$Prompt]:
   item.hide()
 
 func open_counter(session: Session, box_available: bool) -> void:
@@ -291,6 +296,7 @@ func show_dialog(next: Dialog, session: Session = null) -> void:
  banner.position.y -= banner.size.y
 
 func collected(session: Session) -> void:
+ pending_cue = "info"
  reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -298,6 +304,7 @@ func collected(session: Session) -> void:
  notice_left = 4
 
 func box_pickup_notice(session: Session, collected_box: bool) -> void:
+ pending_cue = "info" if collected_box else "warning"
  reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -306,6 +313,7 @@ func box_pickup_notice(session: Session, collected_box: bool) -> void:
  notice_left = 4
 
 func rewarded(status: Autosave.Status, for_box := false, for_mail := 0) -> void:
+ pending_cue = "success"
  reward_notice = true
  box_reward = for_box
  mail_reward = for_mail
@@ -316,6 +324,7 @@ func rewarded(status: Autosave.Status, for_box := false, for_mail := 0) -> void:
  notice_left = 7
 
 func urgent_pickup_notice(picked: bool) -> void:
+ pending_cue = "info" if picked else "warning"
  reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -338,6 +347,7 @@ func weekly_result(status: Autosave.Status, outcome: Session.Outcome, pay: int, 
  show_job_result(status,outcome == Session.Outcome.SUCCESS)
 
 func show_job_result(status: Autosave.Status, success: bool) -> void:
+ pending_cue = "success" if success else "failure"
  reward_notice = true
  badge.shape = Icon.Shape.CHECK if success else Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -345,6 +355,7 @@ func show_job_result(status: Autosave.Status, success: bool) -> void:
  notice_left = 7
 
 func list_result(success: bool) -> void:
+ pending_cue = "tutorial" if success else "failure"
  reward_notice = false
  badge.shape = Icon.Shape.CHECK if success else Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -368,6 +379,7 @@ func set_notice_text(message: String) -> void:
 
 func show_bank_activity(report: Dictionary) -> void:
  bank_report = report
+ bank_cue = true
  bank_notice_left = 4
 
 func bank_notice_text(session: Session) -> String:
@@ -409,6 +421,7 @@ func retried(status: Autosave.Status) -> void:
   badge.queue_redraw()
   set_notice_text(tr("Partida guardada"))
   notice_left = 3
+  pending_cue = "info"
 
 func storage_warning(autosave: Autosave, session: Session, width: float) -> void:
  if autosave.status == Autosave.Status.OK:
@@ -474,8 +487,10 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
   show_text(wallet,tr("%s     /     %d urbanitos") % [time,session.balance],Vector2(size.x-24,22),1)
  var exploring := dialog == Dialog.NONE and not switching
  phone_hint.visible = exploring and session.controlled
+ health.visible = phone_hint.visible
  if phone_hint.visible:
   show_text(phone_hint,tr("T · Teléfono"),Vector2(24,size.y-64))
+  show_text(health,tr("Salud 100 %"),phone_hint.position+Vector2(phone_hint.size.x+8,0))
  minimap.visible = exploring
  var goal := objective_text(session)
  objective.visible = exploring and not goal.is_empty()
@@ -495,10 +510,16 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  if exploring and bank_notice_left > 0:
   var bank_text := bank_notice_text(session)
   if not bank_text.is_empty():
+   if bank_cue:
+    cue_requested.emit("warning")
+    bank_cue = false
    message = "\n".join([message,bank_text]) if not message.is_empty() else bank_text
  badge.visible = notice_left > 0
  notice.visible = exploring and not message.is_empty()
  if notice.visible:
+  if notice_left > 0 and not pending_cue.is_empty():
+   cue_requested.emit(pending_cue)
+   pending_cue = ""
   show_text(notice,message,Vector2(24,objective.position.y+objective.size.y+16 if objective.visible else 22))
 
 func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:
@@ -528,6 +549,11 @@ func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:
   marker.add_theme_color_override("font_color",tint)
  pos.y -= 64
  show_text(marker,caption,pos,.5)
+ if target.id == &"merchant" and shape == Icon.Shape.PIN:
+  # Leave the shop sign above the counter clear.
+  var chest := camera.unproject_position(target.point)
+  marker.position.y = chest.y - marker.size.y*.5
+  marker.position.x = chest.x + 64 if chest.x < size.x*.7 else chest.x - marker.size.x - 64
  marker.position = marker.position.clamp(Vector2(24,160),size-marker.size-Vector2(24,100))
  if warning.visible and marker.get_rect().intersects(warning.get_rect()):
   marker.position.y = warning.position.y + warning.size.y + 8

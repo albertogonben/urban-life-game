@@ -99,12 +99,25 @@ func _process(delta: float) -> void:
   var main = get_parent()
   var p = main.player
   var camera := get_viewport().get_camera_3d()
+  var settings = main.settings
+  var config := {}
+  if settings.visible:
+   config = {"choice":settings.choice,"sensitivity":settings.sensitivity_percent,
+    "fullscreen":settings.fullscreen,"text":settings.rows[settings.Row.FULLSCREEN].text}
+  var reference = main.reference
+  var reading := {}
+  if reference.visible:
+   var text: Array[String] = []
+   for block in reference.body.get_children():
+    for label in block.get_children():
+     text.append(label.text)
+   reading = {"title":reference.heading.text,"text":"\n".join(text),"scroll":reference.scroll.scroll_vertical}
   if main.selector:
    var ui = main.selector
-   var state := {"step":ui.Step.keys()[ui.step],"name":ui.field.text,
+   var state := {"audio":main.audio.snapshot(),"step":ui.Step.keys()[ui.step],"name":ui.field.text,
     "model":ui.Cast.IDS[ui.index],"active":main.session.controlled,
     "turn":ui.model.rotation.y if ui.model else 0,"moving":p.is_physics_processing(),
-    "warning":ui.warning.text,"error":ui.error.text,"focus":OS.get_keycode_string(ui.focus),
+    "warning":ui.warning.text,"error":ui.error.text,"focus":OS.get_keycode_string(ui.focus) if ui.focus >= 0 else ui.options[ui.focus],
     "checkpoint":ui.checkpoint.text,"camera":str(camera.name),"view":str(camera.global_transform)}
    if ui.games.visible:
     var games = ui.games
@@ -112,12 +125,16 @@ func _process(delta: float) -> void:
      "heading":games.heading.text,"info":games.info.text,"choice":games.tabs.text,
      "title":games.cards[games.number].title.text,"edit":games.editor.text,
      "person":games.cards[games.number].person.text,"message":games.notice.text})
+   if not config.is_empty():
+    state.settings = config
+   if not reading.is_empty():
+    state.reference = reading
    JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(state))
    return
   var hud = main.hud
   var session = main.session
   var destination = main.destination()
-  var stats := {"scene":main.scene_file_path,"players":get_tree().get_nodes_in_group("player").size(),
+  var stats := {"population":main.world.residents.size(),"scene":main.scene_file_path,"players":get_tree().get_nodes_in_group("player").size(),
    "objective":hud.objective.text if hud.objective.visible else "",
    "destination":destination.id if destination else "","marker":hud.marker.visible,
    "hint":hud.hint.text if hud.hint.visible else "","dialog":main.Dialog.keys()[hud.dialog],
@@ -138,6 +155,11 @@ func _process(delta: float) -> void:
    "target":main.selected.id if main.selected else "",
    "door":main.selected != null and not main.selected.body,"switching":main.switching,
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
+  stats.audio = main.audio.snapshot()
+  if not config.is_empty():
+   stats.settings = config
+  if not reading.is_empty():
+   stats.reference = reading
   stats.daylight = {"minute":main.daylight.minute,
    "lamps":main.world.lamps[0].visible,"showcase":main.world.market_glass.emission_energy_multiplier}
   var map = hud.district_map

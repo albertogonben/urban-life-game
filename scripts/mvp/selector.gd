@@ -2,12 +2,17 @@ extends CanvasLayer
 
 const Cast = preload("res://scripts/mvp/protagonists.gd")
 const GameList = preload("res://scripts/mvp/game_list.gd")
+const BRAND = preload("res://assets/ui/icon.svg")
+const BRISA_IMAGE = preload("res://assets/ui/barrio-brisa.png")
 const INK := Color("102538")
 const MINT := Color("76ead2")
 const MUTED := Color("bed1df")
 enum Step { HOME, GAMES, BROWSE, EDIT, READY, BUSY }
+enum Entry { HELP = -1, CREDITS = -2 }
+const HOME_ROW_TOP := 200
+const HOME_ROW_PITCH := 43
 signal chosen(model: String, protagonist: String, migrate: bool)
-signal command(key: Key)
+signal command(option: int)
 signal back
 
 var step := Step.HOME
@@ -37,6 +42,7 @@ var heading: Label
 var warning: Label
 var error: Label
 var arrows: Label
+var preparation: TextureRect
 
 static func panel(parent: Control, rect: Rect2, color: Color) -> Panel:
  var box := Panel.new()
@@ -64,21 +70,27 @@ func _ready() -> void:
  background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  add_child(background)
  subtitle = label(background,86,40,19,MINT,"URBAN LIFE    /    BARRIO BRISA")
- home = panel(background,Rect2(64,78,492,564),Color(0.048,0.10,0.15,0.97))
+ home = panel(background,Rect2(64,68,492,635),Color(0.048,0.10,0.15,0.97))
  home.hide()
  label(home,34,28,21,MINT,"Rivermont  /  Barrio Brisa")
- label(home,31,53,60,Color.WHITE,"Urban Life")
+ var symbol := TextureRect.new()
+ symbol.texture = BRAND
+ symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ symbol.position = Vector2(34,63)
+ symbol.size = Vector2(62,62)
+ home.add_child(symbol)
+ label(home,111,53,60,Color.WHITE,"Urban Life")
  checkpoint = label(home,34,137,19,MUTED)
  checkpoint.size.x = 424
  checkpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- for i in 4:
-  var row := panel(home,Rect2(34,215+i*51,424,45),INK)
+ for i in 7:
+  var row := panel(home,Rect2(34,HOME_ROW_TOP+i*HOME_ROW_PITCH,424,38),INK)
   row.get_theme_stylebox("panel").set_corner_radius_all(8)
-  rows.append(label(row,14,7,23))
- warning = label(home,34,427,19,Color("ffcd86"))
+  rows.append(label(row,14,4,22))
+ warning = label(home,34,0,18,Color("ffcd86"))
  warning.size.x = 424
  warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- label(home,34,519,18,MUTED,"Arriba / Abajo   Elegir          Intro   Abrir")
+ label(home,34,599,18,MUTED,"Arriba / Abajo   Elegir          Intro   Abrir")
  background.add_child(sheet)
  sheet.hide()
  panel(sheet,Rect2(76,100,456,524),Color("c4e3df"))
@@ -116,6 +128,29 @@ func _ready() -> void:
  help = label(sheet,604,642,19,MUTED)
  background.add_child(games)
  games.setup(self)
+ preparation = TextureRect.new()
+ preparation.texture = BRISA_IMAGE
+ preparation.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ preparation.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ background.add_child(preparation)
+ preparation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ var status := panel(preparation,Rect2(64,510,390,146),Color("0d2032f2"))
+ label(status,24,15,32,Color.WHITE,"Barrio Brisa")
+ label(status,26,63,20,MUTED,"Preparando partida…")
+ var indicator := ProgressBar.new()
+ indicator.position = Vector2(26,107)
+ indicator.size = Vector2(338,10)
+ indicator.show_percentage = false
+ indicator.indeterminate = true
+ indicator.modulate = MINT
+ status.add_child(indicator)
+ preparation.hide()
+
+func show_preparation() -> void:
+ step = Step.BUSY
+ sheet.hide()
+ subtitle.hide()
+ preparation.show()
 
 func portrait(id: String) -> Texture2D:
  return portraits[Cast.IDS.find(id)].get_child(0).texture
@@ -130,6 +165,7 @@ func menu(actions: Dictionary, summary: String, message: String, restore_focus: 
  subtitle.hide()
  background.color = Color.TRANSPARENT
  checkpoint.text = summary
+ warning.position.y = HOME_ROW_TOP + HOME_ROW_PITCH*options.size() + 2
  warning.text = message.strip_edges()
  update_rows()
  home.show()
@@ -152,6 +188,7 @@ func hide_home() -> void:
  background.color = INK
 
 func manage(storage: GameList.Saves.Slots, slot: int, message := "") -> void:
+ preparation.hide()
  step = Step.GAMES
  sheet.hide()
  hide_home()
@@ -215,10 +252,14 @@ func confirm_name() -> void:
  help.text = "Esc     Revisar selección"
 
 func _input(event: InputEvent) -> void:
+ if not visible:
+  return
  if not event is InputEventKey or not event.pressed:
   return
  var key: Key = event.keycode
  if step == Step.GAMES:
+  if not event.echo and not games.busy and (games.mode != GameList.Mode.TITLE or key in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE]):
+   get_parent().audio.interface_key(key)
   games.handle(event)
   return
  if step == Step.EDIT and key not in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE]:
@@ -226,18 +267,18 @@ func _input(event: InputEvent) -> void:
  get_viewport().set_input_as_handled()
  if event.echo or step == Step.BUSY:
   return
+ get_parent().audio.interface_key(KEY_ENTER if step == Step.HOME and key in options else key)
  if step == Step.HOME:
   if key in [KEY_UP,KEY_DOWN]:
    var index_next := options.keys().find(focus) + (1 if key == KEY_DOWN else -1)
    focus = options.keys()[wrapi(index_next,0,options.size())]
    update_rows()
    return
-  if key in [KEY_ENTER,KEY_KP_ENTER]:
-   key = focus
-  if key in options:
-   focus = key
+  var option := focus if key in [KEY_ENTER,KEY_KP_ENTER] else int(key)
+  if option in options:
+   focus = option
    step = Step.BUSY
-   command.emit(key)
+   command.emit(option)
  elif key == KEY_ESCAPE:
   if step == Step.BROWSE:
    back.emit()

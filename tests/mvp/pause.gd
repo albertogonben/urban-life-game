@@ -11,12 +11,64 @@ func run() -> void:
  await service.start(Data.Format.new_game(1,"nico","Álex"))
  main.migration.slots = service.slots
  main.enter_studio(service)
+ root.grab_focus()
  for i in 12:
-  await physics_frame
+  await RenderingServer.frame_post_draw
+ click_center()
+ for i in 6:
+  await RenderingServer.frame_post_draw
+ if not main.session.controlled or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+  push_error("Native pointer capture: focus=%s, mode=%d, control=%s" % [root.has_focus(),Input.mouse_mode,main.session.controlled])
+ Input.action_press("move_forward")
+ await physics_frame
  press(KEY_ESCAPE)
  var ui = main.pause_menu
  var initial = service.current_game.auto
  await capture("studio","pause")
+ var position = main.player.position
+ var minutes = main.session.minutes
+ var clock = main.session._clock_seconds
+ press(KEY_UP)
+ press(KEY_ENTER)
+ if not main.settings.visible or ui.visible:
+  push_error("Settings from pause")
+ press(KEY_UP)
+ press(KEY_ENTER)
+ await capture("settings-fullscreen","pause",true)
+ if not main.settings.fullscreen or DisplayServer.window_get_size() != DisplayServer.screen_get_size():
+  push_error("Native fullscreen from pause")
+ press(KEY_ENTER)
+ await capture("settings","pause")
+ if main.settings.fullscreen or root.mode != Window.MODE_WINDOWED or main.player.position != position \
+  or main.session.minutes != minutes or main.session._clock_seconds != clock or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+  push_error("Native fullscreen toggle must preserve pause")
+ press(KEY_ESCAPE)
+ if main.settings.visible or not ui.visible or ui.choice != 4:
+  push_error("Restore settings focus in pause")
+ press(KEY_UP)
+ press(KEY_ENTER)
+ var reference = main.reference
+ await capture("controls","pause")
+ press(KEY_PAGEDOWN)
+ await capture("controls-scroll","pause")
+ if not reference.visible or ui.visible or reference.heading.text != "Ayuda y controles" \
+  or reference.scroll.scroll_vertical == 0 or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE \
+  or main.session.controlled or main.player.position != position or main.session._clock_seconds != clock:
+  push_error("Controls must remain in pause with a free pointer and frozen state")
+ press(KEY_ESCAPE)
+ if reference.visible or not ui.visible or ui.choice != 3:
+  push_error("Restore controls focus in pause")
+ press(KEY_DOWN)
+ press(KEY_DOWN)
+ click_center()
+ for i in 12:
+  await RenderingServer.frame_post_draw
+ if not main.session.controlled or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
+  or main.player.position.distance_to(position) > .001 or Input.is_action_pressed("move_forward"):
+  push_error("Pointer recovery after native fullscreen: focus=%s, mode=%d, control=%s, moved=%s" %
+   [root.has_focus(),Input.mouse_mode,main.session.controlled,main.player.position-position])
+ press(KEY_ESCAPE)
+ ui = main.pause_menu
  press(KEY_DOWN)
  press(KEY_ENTER)
  var manual = service.current_game.manual
@@ -80,3 +132,12 @@ func run() -> void:
  main.free()
  print("Pause complete")
  quit()
+
+func click_center() -> void:
+ var event := InputEventMouseButton.new()
+ event.position = Vector2(640,350)
+ event.button_index = MOUSE_BUTTON_LEFT
+ event.pressed = true
+ root.push_input(event)
+ event.pressed = false
+ root.push_input(event)

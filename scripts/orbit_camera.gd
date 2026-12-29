@@ -4,6 +4,7 @@ const DEFAULT_DISTANCE := 3.2
 const MIN_DISTANCE := 1.8
 const MAX_DISTANCE := 6.0
 const DEFAULT_PITCH := -0.10
+var sensitivity := SENSITIVITY
 var zoom_limit := MAX_DISTANCE
 var home_distance := DEFAULT_DISTANCE
 var yaw := 0.0
@@ -52,8 +53,8 @@ func reset_view() -> void:
  desired_distance = home_distance
 
 func rotate_from_mouse(relative: Vector2) -> void:
- yaw -= relative.x * SENSITIVITY
- pitch = clampf(pitch-relative.y*SENSITIVITY,-0.85,0.38)
+ yaw -= relative.x * sensitivity
+ pitch = clampf(pitch-relative.y*sensitivity,-0.85,0.38)
 
 func _physics_process(delta: float) -> void:
  global_position = global_position.lerp(get_parent().global_position+Vector3(0,1.30,0),1.0-exp(-20.0*delta))

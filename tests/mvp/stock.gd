@@ -16,7 +16,7 @@ func run() -> void:
  main.session.balance = 85
  main.session.buy_item("bread",2)
  main.in_shop = true
- main.world.update_route(false,true)
+ main.world.update_route(false,true,false)
  main.arrive(main.Brisa.SHOP+Vector3(0,0,2.58),0)
  for i in 12:
   await physics_frame

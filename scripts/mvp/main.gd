@@ -10,6 +10,9 @@ const Saves = GameAutosave.Saves
 const Migration = preload("res://scripts/mvp/storage/migration.gd")
 const Status = Saves.Status
 const PauseMenu = preload("res://scripts/mvp/pause_menu.gd")
+var audio := preload("res://scripts/mvp/audio.gd").new()
+var settings := preload("res://scripts/mvp/settings.gd").new()
+var reference := preload("res://scripts/mvp/reference_view.gd").new()
 var pause_menu: PauseMenu
 var selector: Selector
 var migration: Migration
@@ -34,6 +37,7 @@ var dialog_escape_ms := -1000
 var navigation := Hud.BrisaMap.Navigation.new()
 var map_from_phone := false
 var mission_from_inventory := false
+var list_save_in_progress := false
 @onready var player = $Player
 @onready var hud: Hud = $HUD
 @onready var daylight = $Day
@@ -66,6 +70,12 @@ func _enter_tree() -> void:
    InputMap.action_add_event(binding[0],key)
 
 func _ready() -> void:
+ add_child(audio)
+ add_child(settings)
+ settings.closed.connect(restore_menu)
+ add_child(reference)
+ reference.closed.connect(restore_menu)
+ hud.cue_requested.connect(audio.notify)
  talk_requested.connect(start_dialog)
  navigation.initialize(world.targets)
  hud.minimap.navigation = navigation
@@ -106,6 +116,8 @@ func _ready() -> void:
  open_menu()
 
 func open_menu() -> void:
+ audio.quiet = 6.0
+ audio.clear_notices()
  daylight.update_time(session)
  hud.hide()
  player.hide()
@@ -118,10 +130,13 @@ func open_menu() -> void:
  selector.games.create.connect(selector.begin)
  selector.games.back.connect(return_to_entry)
  selector.games.load_requested.connect(play_saved)
+ selector.games.write_failed.connect(audio.notify.bind("critical"))
  selector.home.visibility_changed.connect(update_menu_camera)
  show_entry()
 
 func update_menu_camera() -> void:
+ if settings.visible or reference.visible:
+  return
  if selector.home.is_visible_in_tree():
   $MenuCamera.make_current()
  else:
@@ -151,6 +166,9 @@ func show_entry(message := "", restore_focus := false) -> void:
     message += "\nSe puede recuperar la copia de seguridad de Lu."
   if offer.status == Status.UNAVAILABLE and message == "":
    message = "Solo esta sesión. El guardado requiere almacenamiento disponible en Chrome."
+ actions[Selector.Entry.HELP] = "Ayuda y controles"
+ actions[Selector.Entry.CREDITS] = "Créditos"
+ actions[KEY_NONE] = "Configuración"
  selector.menu(actions,summary,message,restore_focus)
 
 func scan_slots() -> Dictionary:
@@ -164,7 +182,13 @@ func scan_slots() -> Dictionary:
    latest = Saves.newest(record,latest)
  return latest
 
-func menu_command(key: Key) -> void:
+func menu_command(key: int) -> void:
+ if key == KEY_NONE:
+  open_settings()
+  return
+ if key in [Selector.Entry.HELP,Selector.Entry.CREDITS]:
+  open_reference(reference.Page.HELP if key == Selector.Entry.HELP else reference.Page.CREDITS)
+  return
  var latest := scan_slots()
  match key:
   KEY_C:
@@ -204,7 +228,13 @@ func create_game(model: String, protagonist: String, migrate: bool) -> void:
     play_saved(saved)
     return
   show_entry("No se pudo verificar la recuperación. Se conserva el original.")
+  audio.notify("critical")
   return
+ selector.show_preparation()
+ # Submit the loading view before synchronous setup or a fast storage result.
+ if DisplayServer.get_name() != "headless":
+  await RenderingServer.frame_post_draw
+  await get_tree().process_frame
  var saves := Saves.new($Metrics.qa)
  saves.slots = migration.slots
  var result := await saves.start(Saves.Format.new_game(number,model,protagonist))
@@ -212,6 +242,7 @@ func create_game(model: String, protagonist: String, migrate: bool) -> void:
   enter_studio(saves)
  else:
   selector.manage(migration.slots,number,"No se pudo crear la partida. La ranura ha cambiado. Revisa los datos actualizados.")
+  audio.notify("critical")
 
 func play_saved(expected: Dictionary) -> void:
  var saves := Saves.new($Metrics.qa)
@@ -240,6 +271,9 @@ func enter_studio(saves: Saves) -> void:
  session.bank_activity.connect(hud.show_bank_activity)
  session.weekly_resolved.connect(finish_weekly)
  autosave = GameAutosave.new(saves)
+ autosave.write_failed.connect(audio.notify.bind("critical"))
+ if autosave.status != Autosave.Status.OK:
+  audio.notify("warning" if autosave.status == Autosave.Status.RECOVERED else "critical")
  player.visual.free()
  player.visual = Cast.visual(saves.identity.model)
  player.visual.display_name = saves.identity.name
@@ -260,6 +294,7 @@ func open_pause() -> void:
   return
  pause_game()
  hud.hide()
+ audio.interface_key(KEY_ESCAPE)
  player.rig.set_physics_process(false)
  player.rig.arm.process_mode = PROCESS_MODE_DISABLED
  pause_menu = PauseMenu.new()
@@ -267,6 +302,29 @@ func open_pause() -> void:
  pause_menu.open(autosave)
  pause_menu.resume.connect(resume_pause)
  pause_menu.leave.connect(leave_game)
+ pause_menu.configure.connect(open_settings)
+ pause_menu.controls.connect(open_reference.bind(reference.Page.HELP))
+
+func open_settings() -> void:
+ settings.open()
+ hide_origin_menu()
+
+func open_reference(page: int) -> void:
+ reference.open(page)
+ hide_origin_menu()
+
+func hide_origin_menu() -> void:
+ if selector:
+  selector.hide()
+ else:
+  pause_menu.hide()
+
+func restore_menu() -> void:
+ if selector:
+  selector.step = Selector.Step.HOME
+  selector.show()
+ else:
+  pause_menu.show()
 
 func close_pause() -> void:
  pause_menu.hide()
@@ -318,6 +376,8 @@ func set_control(enabled: bool) -> void:
   update_prompt()
 
 func start_dialog(id: StringName) -> void:
+ if list_save_in_progress:
+  return
  if id == &"courier":
   show_courier_offer(Dialog.MAIL_OFFER)
   pause_panel()
@@ -331,9 +391,7 @@ func start_dialog(id: StringName) -> void:
  if id == &"merchant":
   hud.open_counter(session,autosave is GameAutosave)
  elif session.list_step == Session.ListStep.DELIVER:
-  if session.deliver_list():
-   world.update_route(session.has_package,session.completed,session.tutorial_complete)
-   hud.list_result(true)
+  await deliver_list()
   return
  elif session.mis003_unlocked or session.can_approve_list_advance():
   hud.show_dialog(Dialog.LIST_OFFER if session.mis003_unlocked else Dialog.LIST_ADVANCE,session)
@@ -355,6 +413,31 @@ func start_dialog(id: StringName) -> void:
   hud.rewarded(autosave.status)
   return
  set_control(true)
+
+func deliver_list() -> void:
+ var store := autosave
+ list_save_in_progress = true
+ if OS.has_feature("web"):
+  # Chrome can end the page while the slot lock is still being acquired.
+  JavaScriptBridge.eval("""
+   window.mvpListCloseGuard = event => {
+    event.preventDefault();
+    event.returnValue = true;
+   };
+   window.addEventListener('beforeunload', window.mvpListCloseGuard);
+  """)
+ var delivered := session.deliver_list()
+ if delivered:
+  world.update_route(session.has_package,session.completed,session.tutorial_complete)
+  await store.save_result(session)
+ if OS.has_feature("web"):
+  JavaScriptBridge.eval("""
+   window.removeEventListener('beforeunload', window.mvpListCloseGuard);
+   delete window.mvpListCloseGuard;
+  """)
+ list_save_in_progress = false
+ if delivered and store == autosave:
+  hud.list_result(true)
 
 func show_courier_offer(dialog: Dialog) -> void:
  if dialog == Dialog.MAIL_OFFER:
@@ -601,12 +684,24 @@ func _notification(what: int) -> void:
   pause_game()
 
 func _input(event: InputEvent) -> void:
+ if reference.visible:
+  if event is InputEventKey:
+   get_viewport().set_input_as_handled()
+   reference.handle(event)
+  return
+ if settings.visible:
+  get_viewport().set_input_as_handled()
+  settings.handle(event)
+  return
  if selector:
   return
  if pause_menu:
   get_viewport().set_input_as_handled()
   pause_menu.handle(event)
   return
+ if event is InputEventKey and event.pressed and not event.echo and (
+   hud.district_map.visible or hud.phone.visible or hud.dialog != Dialog.NONE):
+  audio.interface_key(event.keycode)
  if hud.district_map.visible:
   if event is InputEventKey:
    if map_from_phone and event.is_action_pressed("open_phone"):

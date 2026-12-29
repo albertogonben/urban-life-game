@@ -5,8 +5,11 @@ const Adapter = preload("res://scripts/mvp/storage/game_autosave.gd")
 const Status = Adapter.Saves.Status
 const HUD = preload("res://scripts/mvp/hud.gd")
 enum Page { PAUSE, EXIT, OVERWRITE }
+const PAUSE_OPTIONS := ["Continuar","Guardar partida","Volver al menú principal","Controles","Configuración"]
 signal resume
 signal leave
+signal configure
+signal controls
 
 var adapter: Adapter
 var page := Page.PAUSE
@@ -25,11 +28,11 @@ func open(service: Adapter) -> void:
  layer = 4
  var sheet := Control.new()
  add_child(sheet)
- var left := UI.panel(sheet,Rect2(32,150,368,334),HUD.INK)
+ var left := UI.panel(sheet,Rect2(32,150,368,379),HUD.INK)
  heading = UI.label(left,22,22,26,UI.MINT)
- for i in 3:
-  options.append(UI.label(left,22,95+60*i,21))
- UI.label(left,22,280,16,UI.MUTED,"Arriba / Abajo     Intro   Elegir     Esc   Volver")
+ for i in PAUSE_OPTIONS.size():
+  options.append(UI.label(left,22,85+45*i,21))
+ UI.label(left,22,325,16,UI.MUTED,"Arriba / Abajo     Intro   Elegir     Esc   Volver")
  var main = get_parent()
  if not main.player.visual.visible or main.player.rig.camera.global_position.distance_to(main.player.rig.global_position) <= .85:
   # A wall can compress the camera inside the model. Preserve the lens and use its T07 portrait.
@@ -52,7 +55,7 @@ func render(note := "") -> void:
  var saves := adapter.saves
  var session := saves.session
  var game := saves.current_game
- var labels := ["Continuar","Guardar partida","Volver al menú principal"]
+ var labels := PAUSE_OPTIONS
  heading.text = "Pausa"
  if page == Page.EXIT:
   labels = ["Cancelar","Salir sin guardar","Guardar y salir"]
@@ -103,9 +106,12 @@ func handle(event: InputEvent) -> void:
   return
  if busy or not event is InputEventKey or not event.pressed or event.echo:
   return
+ if event.keycode in [KEY_LEFT,KEY_RIGHT]:
+  return
+ get_parent().audio.interface_key(event.keycode)
  match event.keycode:
   KEY_UP,KEY_DOWN:
-   choice = wrapi(choice + (1 if event.keycode == KEY_DOWN else -1),0,2 if page == Page.OVERWRITE else 3)
+   choice = wrapi(choice + (1 if event.keycode == KEY_DOWN else -1),0,PAUSE_OPTIONS.size() if page == Page.PAUSE else (2 if page == Page.OVERWRITE else 3))
    render()
   KEY_ESCAPE:
    back()
@@ -114,6 +120,10 @@ func handle(event: InputEvent) -> void:
     back()
    elif page == Page.PAUSE and choice == 2:
     select_page(Page.EXIT)
+   elif page == Page.PAUSE and choice == 3:
+    controls.emit()
+   elif page == Page.PAUSE and choice == 4:
+    configure.emit()
    elif page == Page.EXIT and choice == 1:
     if not adapter.writing:
      leave.emit()
@@ -125,7 +135,7 @@ func handle(event: InputEvent) -> void:
       return
     busy = true
     var result := await adapter.saves.save("manual",adapter.saves.played,page == Page.OVERWRITE,view.records)
-    adapter.sync_status()
+    adapter.sync_status(result)
     busy = false
     if result == Status.VALID and leaving:
      leave.emit()

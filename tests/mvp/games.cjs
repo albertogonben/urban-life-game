@@ -20,10 +20,11 @@ async function visit(tab) {
  await tab.goto(url);
  await tab.waitForFunction(()=>window.mvpQA?.step==='HOME');
 }
-async function open() {
+async function open(probe) {
  context = await chromium.launchPersistentContext(profile,{channel:'chrome',headless:false,viewport:{width:1280,height:720}});
  console.log(context.browser().version(),url);
  page = context.pages()[0];
+ if (probe) await page.addInitScript(probe);
  await visit(page);
 }
 const state = () => page.evaluate(()=>window.mvpQA);
@@ -386,7 +387,19 @@ async function run() {
  try {
   const ready = await Promise.race([once(server.stdout,'data'),once(server.stderr,'data'),once(server,'exit')]);
   assert.ok(String(ready).includes(origin),String(ready));
-  if (process.argv.includes('--bank-calendar')) await bankCalendar();
+  if (process.argv.includes('--audio')) {
+   const audio = require('./audio.cjs');
+   await open(audio.install);
+   await audio.run({page,state,press,read,put,key,reload,fault,capture});
+   assert.deepEqual(errors,[]);
+  }
+  else if (process.argv.includes('--bank-calendar')) await bankCalendar();
+  else if (process.argv.includes('--population-performance')) {
+   const performance = require('./performance.cjs');
+   await open(performance.install);
+   await performance.population({page,state,press,read,put,key,reload});
+   assert.deepEqual(errors,[]);
+  }
   else if (process.argv.includes('--district')) {
    await open();
    await require('./district.cjs')({page,state,press,read,put,key,reload,capture});
@@ -418,8 +431,9 @@ async function run() {
   console.error(e,errors.slice(0,4));
   if (page && !page.isClosed()) {
    console.error(await state().catch(()=>null));
-   await capture(process.argv.includes('--menu') ? 'menu-failure' :
-    process.argv.some(arg=>arg.startsWith('--pause')) ? 'pause-failure' : 'failure');
+   if (!process.argv.includes('--population-performance'))
+    await capture(process.argv.includes('--menu') ? 'menu-failure' :
+     process.argv.some(arg=>arg.startsWith('--pause')) ? 'pause-failure' : 'failure');
   }
   throw e;
  } finally { server.kill(); await context?.close(); }
