@@ -46,6 +46,9 @@ class Icon extends Node2D:
 var pin := Icon.new()
 var badge := Icon.new()
 var dialog := Dialog.NONE
+signal cue_requested(cue: String)
+var pending_cue := ""
+var bank_cue := false
 var notice_left := 0.0
 var notice_text := ""
 var bank_notice_left := 0.0
@@ -291,6 +294,7 @@ func show_dialog(next: Dialog, session: Session = null) -> void:
  banner.position.y -= banner.size.y
 
 func collected(session: Session) -> void:
+ pending_cue = "info"
  reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -298,6 +302,7 @@ func collected(session: Session) -> void:
  notice_left = 4
 
 func box_pickup_notice(session: Session, collected_box: bool) -> void:
+ pending_cue = "info" if collected_box else "warning"
  reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -306,6 +311,7 @@ func box_pickup_notice(session: Session, collected_box: bool) -> void:
  notice_left = 4
 
 func rewarded(status: Autosave.Status, for_box := false, for_mail := 0) -> void:
+ pending_cue = "success"
  reward_notice = true
  box_reward = for_box
  mail_reward = for_mail
@@ -316,6 +322,7 @@ func rewarded(status: Autosave.Status, for_box := false, for_mail := 0) -> void:
  notice_left = 7
 
 func urgent_pickup_notice(picked: bool) -> void:
+ pending_cue = "info" if picked else "warning"
  reward_notice = false
  badge.shape = Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -338,6 +345,7 @@ func weekly_result(status: Autosave.Status, outcome: Session.Outcome, pay: int, 
  show_job_result(status,outcome == Session.Outcome.SUCCESS)
 
 func show_job_result(status: Autosave.Status, success: bool) -> void:
+ pending_cue = "success" if success else "failure"
  reward_notice = true
  badge.shape = Icon.Shape.CHECK if success else Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -345,6 +353,7 @@ func show_job_result(status: Autosave.Status, success: bool) -> void:
  notice_left = 7
 
 func list_result(success: bool) -> void:
+ pending_cue = "tutorial" if success else "failure"
  reward_notice = false
  badge.shape = Icon.Shape.CHECK if success else Icon.Shape.PARCEL
  badge.queue_redraw()
@@ -368,6 +377,7 @@ func set_notice_text(message: String) -> void:
 
 func show_bank_activity(report: Dictionary) -> void:
  bank_report = report
+ bank_cue = true
  bank_notice_left = 4
 
 func bank_notice_text(session: Session) -> String:
@@ -409,6 +419,7 @@ func retried(status: Autosave.Status) -> void:
   badge.queue_redraw()
   set_notice_text(tr("Partida guardada"))
   notice_left = 3
+  pending_cue = "info"
 
 func storage_warning(autosave: Autosave, session: Session, width: float) -> void:
  if autosave.status == Autosave.Status.OK:
@@ -495,10 +506,16 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
  if exploring and bank_notice_left > 0:
   var bank_text := bank_notice_text(session)
   if not bank_text.is_empty():
+   if bank_cue:
+    cue_requested.emit("warning")
+    bank_cue = false
    message = "\n".join([message,bank_text]) if not message.is_empty() else bank_text
  badge.visible = notice_left > 0
  notice.visible = exploring and not message.is_empty()
  if notice.visible:
+  if notice_left > 0 and not pending_cue.is_empty():
+   cue_requested.emit(pending_cue)
+   pending_cue = ""
   show_text(notice,message,Vector2(24,objective.position.y+objective.size.y+16 if objective.visible else 22))
 
 func guide(camera: Camera3D, origin: Vector3, target, at_limit: bool) -> void:

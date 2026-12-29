@@ -74,7 +74,7 @@ try {
  $inputs = @('export_presets.cfg','assets/ui/icon.svg*','assets/environment/street*','assets/environment/brisa_d1*','assets/environment/brisa_d5*',
    'assets/environment/market_d1*','assets/environment/loading_d3*','assets/environment/bank_d4*','assets/environment/urgent_bag_d5*',
    'assets/characters/d1','assets/characters/d2','assets/characters/d4','assets/characters/d5','assets/characters/radio_host_lu*',
-   'scenes/player','scenes/world','scenes/camera','scenes/mvp',
+   'assets/audio/mvp','scenes/player','scenes/world','scenes/camera','scenes/mvp',
    'scripts/mvp','scripts/player.gd*','scripts/orbit_camera.gd*','scripts/humanoid.gd*',
    'scripts/neighborhood.gd*','scripts/rivermont_assets.gd*','tests/mvp','tools/Write-Notices.gd*')
  if ($fast) { $inputs = @('scripts/mvp/session','scripts/mvp/storage','tests/mvp/*.gd') }
@@ -141,8 +141,11 @@ try {
  New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
  Invoke-MvpGodot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
  $pack = Get-Content "$($report.directory)/export.log" -Raw
+ foreach ($clip in Get-ChildItem "$source/assets/audio/mvp" -Filter '*.ogg') {
+  if (!$pack.Contains("assets/audio/mvp/$($clip.Name).import")) { throw "Missing $($clip.Name)" }
+ }
  if ($pack.Contains('scripts/mvp/save_probe.gdc') -ne [bool]$StorageProbe) { throw 'Unexpected storage probe configuration' }
- foreach ($script in @('hud','phone','stock_panel','session/inventory','session/weekly','protagonists','selector','game_list','pause_menu','storage/game_autosave')) {
+ foreach ($script in @('audio','hud','phone','stock_panel','session/inventory','session/weekly','protagonists','selector','game_list','pause_menu','storage/game_autosave')) {
   if (!$pack.Contains("scripts/mvp/$script.gdc")) { throw "Missing $script" }
  }
  foreach ($resource in @('daylight.gdc','brisa_sky.gdshader','window_lights.gdshader','brisa_routes.gdc','brisa_extension.gdc',
@@ -162,6 +165,8 @@ try {
  if ($pack -match 'tests/mvp/|art_lab/|scripts/main.gdc|mensajero_v5.glb|Brisa.glb') { throw 'Unexpected dependency' }
  Invoke-MvpGodot $exe ($base + @('--script','res://tools/Write-Notices.gd','--','mvp')) 'notices.log'
  Copy-Item "$source/art/licenses/*" "$web/licenses"
+ 'Barrio Brisa - Original instrumental music, ambience and effects generated with OpenAI Sound and edited for Urban Life Game.' |
+   Set-Content "$web/licenses/Audio.txt" -Encoding ASCII
  Copy-Item "$source/assets/characters/rivermont/licenses/*" "$web/licenses/makehuman"
  'Lu Arantes - radio_host_lu.glb - Kayque Rotondo - CC0 1.0 (CC0.txt)' | Set-Content "$web/licenses/Lu.txt" -Encoding ASCII
  @('Nico - Urban Life Game - original mesh, atlas and idle',
@@ -176,7 +181,7 @@ try {
    'Man - Quaternius - courier.glb (idle)',
    'CC0 1.0 (CC0.txt)') | Set-Content "$web/licenses/NPC.txt" -Encoding ASCII
  foreach ($name in @('index.html','index.js','index.pck','index.wasm','THIRD_PARTY_NOTICES.txt',
-  'licenses/Diego.txt','licenses/Nico.txt','licenses/NPC.txt','licenses/Lu.txt','licenses/Street.md','licenses/CC0.txt','licenses/makehuman/LICENSE.md',
+  'licenses/Audio.txt','licenses/Diego.txt','licenses/Nico.txt','licenses/NPC.txt','licenses/Lu.txt','licenses/Street.md','licenses/CC0.txt','licenses/makehuman/LICENSE.md',
   'licenses/makehuman/LICENSE.ASSETS.md','licenses/makehuman/procedencia.json')) {
   if (!(Get-Item "$web/$name").Length) { throw "Missing $name" }
  }

@@ -23,6 +23,7 @@ var sheet := Control.new()
 var background := ColorRect.new()
 var subtitle: Label
 var home: Panel
+var volume: Label
 var rows: Array[Label] = []
 var checkpoint: Label
 var field := LineEdit.new()
@@ -79,6 +80,7 @@ func _ready() -> void:
  warning.size.x = 424
  warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
  label(home,34,519,18,MUTED,"Arriba / Abajo   Elegir          Intro   Abrir")
+ volume = label(home,34,488,18,MINT,get_parent().audio.adjust(0))
  background.add_child(sheet)
  sheet.hide()
  panel(sheet,Rect2(76,100,456,524),Color("c4e3df"))
@@ -219,6 +221,8 @@ func _input(event: InputEvent) -> void:
   return
  var key: Key = event.keycode
  if step == Step.GAMES:
+  if not event.echo and not games.busy and (games.mode != GameList.Mode.TITLE or key in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE]):
+   get_parent().audio.interface_key(key)
   games.handle(event)
   return
  if step == Step.EDIT and key not in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE]:
@@ -226,6 +230,9 @@ func _input(event: InputEvent) -> void:
  get_viewport().set_input_as_handled()
  if event.echo or step == Step.BUSY:
   return
+ if step == Step.HOME and key in [KEY_LEFT,KEY_RIGHT]:
+  volume.text = get_parent().audio.adjust(10 if key == KEY_RIGHT else -10)
+ get_parent().audio.interface_key(KEY_ENTER if step == Step.HOME and key in options else key)
  if step == Step.HOME:
   if key in [KEY_UP,KEY_DOWN]:
    var index_next := options.keys().find(focus) + (1 if key == KEY_DOWN else -1)

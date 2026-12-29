@@ -412,11 +412,16 @@ func run() -> void:
   quit()
   return
  print("BEGIN Route")
+ await load("res://tests/mvp/audio_route.gd").run(self,check)
  Brisa = load("res://scripts/mvp/brisa.gd")
  var main = load("res://scenes/mvp/main.tscn").instantiate()
  var store := Storage.new()
  main.autosave = Autosave.new(store)
  root.add_child(main)
+ # The dedicated trial above owns playback. The accelerated physics route
+ # otherwise queues hours of footsteps against the real-time dummy mixer.
+ main.audio.set_physics_process(false)
+ main.hud.cue_requested.disconnect(main.audio.notify)
  var initial := store.data.duplicate()
  check(Brisa.DISTRICT.encloses(Brisa.CORE),"district")
  check(Brisa.CORE.encloses(Rect2(-6,-6,138,30)),"D1 footprint")

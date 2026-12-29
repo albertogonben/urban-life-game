@@ -164,3 +164,16 @@ SHA-256 del GLB integrado `7a2cf313f2296d770985cb065ffa21680e97b602f91079f745930
 ## D5-T03 · Bolsa del repartidor
 
 [urgent_bag_d5.glb](../assets/environment/urgent_bag_d5.glb) es modelado original de Urban Life Game en Blender 4.5.9 LTS. Usa geometría y materiales de color propios, editables y redistribuibles según los términos del proyecto. Coste adicional 0 €. La [fuente](../tools/build_urgent_bag_d5.py) genera la copia en `builds/mvp/blender` con `-b --python-exit-code 1 -P tools/build_urgent_bag_d5.py`. SHA-256 `f92ab0cc7d70a1935cc4afa165e429697a72135b8b16b07eb953ca4ae7a1533b`.
+
+## D6-T03 · Audio exclusivo del MVP
+
+Selección previa a la integración, 28/12/2026. Generado con Sound de OpenAI a partir de descripciones originales para Barrio Brisa, sin referencias musicales, muestras externas, conversaciones de voz ni intérpretes solicitados. Coste adicional 0 €. La cláusula de [titularidad del contenido](https://openai.com/en-GB/policies/eu-terms-of-use/) asigna al usuario los derechos de OpenAI sobre el resultado en la medida permitida por ley. Sobre esa base el proyecto puede usarlo, editarlo y redistribuirlo con el juego. No se presupone exclusividad ni se concede una licencia independiente a terceros. No se usa ChatGPT Voice Output, sujeto a [condiciones específicas](https://openai.com/policies/service-terms/). Sin crédito de terceros exigido para estos recursos. Web MVP identifica el origen generado en `licenses/Audio.txt`.
+
+Originales WAV estéreo a 48 kHz conservados localmente en `builds/mvp/qa/d6-t03`. Selección por escucha, recorte, filtrado, ajuste de nivel, fundidos y codificación Ogg Vorbis para [el MVP](../assets/audio/mvp/).
+
+| Duración y contenido de origen | SHA-256 del WAV | Uso |
+|---|---|---|
+| 125 s, cinco piezas instrumentales | `DF3B2F3CF7615CE6E93C7335A44AEE25526B9FDC98D328759298EC9111761702` | Menú, paseo, reparto, recogida y compra en ese orden |
+| 81 s, exteriores, interiores y pisadas | `4B345E1C996F8060BB69299BAD9B0B036694EC98328E54A5FDB804FC0A5E4992` | Agua, grillos, calles, muelles, estudio, mercado y dos pisadas. Se descarta el segmento con voces de fondo |
+| 13 s, pájaros | `0A75AE2625DA2AA6C448347806621C05E83F598224DE90CA1CC7E98F06ECFA92` | Jardines de día |
+| 18 s, efectos de interfaz | `1484A9D68555195BFA41FB20547E59CF0352CB4C7E61DBA30DC29E29960B07E4` | Navegación, avisos y resultados. Variaciones de tono, ritmo y sentido de reproducción |

@@ -14,6 +14,7 @@ var choice := 0
 var leaving := false
 var busy := false
 var heading: Label
+var volume: Label
 var options: Array[Label] = []
 var current: Label
 var checkpoint: Label
@@ -31,6 +32,7 @@ func open(service: Adapter) -> void:
   options.append(UI.label(left,22,95+60*i,21))
  UI.label(left,22,280,16,UI.MUTED,"Arriba / Abajo     Intro   Elegir     Esc   Volver")
  var main = get_parent()
+ volume = UI.label(left,22,242,18,UI.MINT,main.audio.adjust(0))
  if not main.player.visual.visible or main.player.rig.camera.global_position.distance_to(main.player.rig.global_position) <= .85:
   # A wall can compress the camera inside the model. Preserve the lens and use its T07 portrait.
   var portrait := TextureRect.new()
@@ -54,6 +56,7 @@ func render(note := "") -> void:
  var game := saves.current_game
  var labels := ["Continuar","Guardar partida","Volver al menú principal"]
  heading.text = "Pausa"
+ volume.visible = page == Page.PAUSE
  if page == Page.EXIT:
   labels = ["Cancelar","Salir sin guardar","Guardar y salir"]
   heading.text = "Volver al menú principal"
@@ -103,6 +106,11 @@ func handle(event: InputEvent) -> void:
   return
  if busy or not event is InputEventKey or not event.pressed or event.echo:
   return
+ if event.keycode in [KEY_LEFT,KEY_RIGHT]:
+  if page != Page.PAUSE:
+   return
+  volume.text = get_parent().audio.adjust(10 if event.keycode == KEY_RIGHT else -10)
+ get_parent().audio.interface_key(event.keycode)
  match event.keycode:
   KEY_UP,KEY_DOWN:
    choice = wrapi(choice + (1 if event.keycode == KEY_DOWN else -1),0,2 if page == Page.OVERWRITE else 3)
@@ -125,7 +133,7 @@ func handle(event: InputEvent) -> void:
       return
     busy = true
     var result := await adapter.saves.save("manual",adapter.saves.played,page == Page.OVERWRITE,view.records)
-    adapter.sync_status()
+    adapter.sync_status(result)
     busy = false
     if result == Status.VALID and leaving:
      leave.emit()

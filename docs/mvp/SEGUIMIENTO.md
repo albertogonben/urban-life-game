@@ -10,13 +10,13 @@ Rama activa `codex/d6-acabado-prueba-integral` desde `283818e`. F5 conserva la P
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
 | D5 · Barrio y trabajos | Integrada mediante PR #8 en `283818e`. |
-| D6 · Acabado y prueba integral | D6-T01 y D6-T02 verificadas por DEV. Pendiente el resto de D6. |
+| D6 · Acabado y prueba integral | D6-T01 a D6-T03 verificadas por DEV. Pendiente el resto de D6. |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** QA independiente de D5.
+**Próximo paso.** Continuar D6 según autorización del propietario.
 
 ## D1-T01 · Base ejecutable
 
@@ -721,3 +721,46 @@ La [repetición](../../builds/mvp/qa/performance-population-dhXy7y/15-night.json
 **Recomendación al propietario.** Mantener los 15 decorativos provisionales. La repetición nocturna recuperó la cadencia observada con 10 y 20, y las tres densidades se movieron en el entorno de 60 FPS en este equipo. Conviene conservar las tres pausas de la primera pasada como referencia para la prueba integral. La comparación cubre una máquina y un circuito exterior.
 
 **Pendientes.** Se reutilizan las evidencias de D6-T01 para exportación, recorrido funcional, persistencia, concurrencia y revisión gráfica. El cambio se limita al ensayo web y al seguimiento, por lo que corresponde solo nivel D. Quedan la revisión independiente, la validación obligatoria de la PoC sobre la candidata final de D6 y la aceptación del propietario sobre el MVP integrado.
+
+## D6-T03 · Audio del MVP de Barrio Brisa
+
+Cambios locales sobre `7c34ce6`, rama `codex/d6-acabado-prueba-integral`, 28 y 29/12/2026. Se mantienen los 15 decorativos confirmados. [Selección y procedencia](../ASSET_LICENSES.md#d6-t03--audio-exclusivo-del-mvp) de los 24 Ogg Vorbis a 24 kHz, 1.172.226 bytes en origen y 0 € adicionales.
+
+[Audio del MVP](../../scripts/mvp/audio.gd) usa un reproductor de música. El tema anterior se desvanece antes de cambiar. MIS-001/004 comparten reparto, MIS-002/005 recogida y MIS-003/006 compra. El paseo comienza tras 6 s de exterior activo y deja 45 s entre piezas. Tras un encargo espera 12 s. El ambiente se funde entre estudio, mercado y los cuatro sectores de Brisa. Se usan las 06:00 y 18:00 del reloj de iluminación como límites de día. La fuente 3D comparte posición con la geometría. Las pisadas dependen del desplazamiento real en el suelo. Diálogos en texto.
+
+En inicio y pausa, Izq. / Der. ajustan el mismo volumen de 0 a 100 % en pasos de 10. Arranca al 80 % y se conserva al volver al menú dentro de la aplicación. Recargar restablece el valor inicial. Sin cambios en los puntos guardados. Las tarjetas emiten al aparecer y los errores de escritura se escuchan por separado. El éxito de MIS-003 usa solo el efecto especial.
+
+### Reproducción de 07H
+
+Windows 10.0.26300, Windows PowerShell 5.1.26100.10248, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650. Web MVP sin hilos, Node 22.15.0, Playwright 1.62.1, Google Chrome 159.0.8154.113 visible, 1280 × 720, perfil temporal independiente y puerto libre. Desde la raíz, configurar `GODOT_PATH` como en D1-T01. En esta máquina se usó el módulo indicado abajo.
+
+~~~powershell
+$env:PLAYWRIGHT_MODULE = "$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"
+.\tools\Mvp.ps1 Export
+.\tools\Mvp.ps1 Run -Menu
+.\tools\Mvp.ps1 Run -Pause
+node --check tests/mvp/games.cjs
+node --check tests/mvp/audio.cjs
+node tests/mvp/games.cjs --audio --port=8079
+Get-FileHash builds/mvp/web/index.pck -Algorithm SHA256
+(Get-Item builds/mvp/web/index.pck).Length
+~~~
+
+El PCK pasa de 10.128.352 bytes en D6-T02 a 11.411.400 bytes, aumento de 1.283.048 bytes (+12,67 %). SHA-256 `37FC0D9DBD09978A68D334254C20D9776DF1C9D46CACC51012A99F2E12ACDBCB`. La [exportación](../../builds/mvp/qa/runs/20261229-093511-258-Export/export.log) contiene los 24 Ogg y `audio.gdc`. Se comprobó el [crédito web](../../builds/mvp/web/licenses/Audio.txt).
+
+### Pruebas de D6-T03
+
+- B · [Export](../../builds/mvp/qa/runs/20261229-093511-258-Export/summary.json) PASS. Incluye importación, Rules, Storage, [Route](../../builds/mvp/qa/runs/20261229-093511-258-Export/runtime.log), exportación y avisos. El [ensayo 07H](../../tests/mvp/audio_route.gd) comprueba transiciones, intervalos, los seis encargos, entrega repetida, pausa del aviso durante el diálogo, falta de espacio, fallos y caducidades, MIS-003 con error de escritura y reintento sin repetir efectos. La mezcla audible se comprueba en D.
+- C · [Run -Menu](../../builds/mvp/qa/runs/20261229-093515-588-Run/summary.json) y [Run -Pause](../../builds/mvp/qa/runs/20261229-093525-135-Run/summary.json) PASS a 1280 × 720. Revisados [inicio](../../builds/mvp/qa/menu-new.png) y [pausa](../../builds/mvp/qa/pause-studio.png) con el volumen junto a los controles.
+- D · Casos superados entre las dos ejecuciones de [Playwright](../../tests/mvp/audio.cjs) sobre el mismo SHA-256. El [recorrido general](../../builds/mvp/qa/d6-t03/all-093721.log) cubrió hasta los jardines y el aviso bancario. El último tramo se interrumpió al quedar fuera del radio de interacción del repartidor. Se redujo solo la tolerancia de llegada del ensayo de 0,65 a 0,30 m y se aisló ese caso con `node tests/mvp/games.cjs --audio --case=expiry --port=8079`. Ver [registro de la recogida](../../builds/mvp/qa/d6-t03/expiry-094320.log).
+- Cada ejecución de D abrió un perfil limpio. El contexto figuraba activo al arrancar. Se comprobó señal después del primer clic sin forzar la reanudación. Se midió y escuchó la salida de la página en [fragmentos del recorrido](../../builds/mvp/qa/audio-M9f5ZZ/) y [de la recogida](../../builds/mvp/qa/audio-Kex5lX/) en PCM estéreo de 16 bits a 48 kHz. Sin interacción E ni grabación del micrófono o del sistema.
+- [Inicio](../../builds/mvp/qa/web-games-audio-menu.png), navegación, confirmación y retroceso, estudio, calle, música ocasional, mercado y los tres tipos de encargo. Cuatro pisadas andando y siete corriendo en tramos de 1,8 s, sin otras al frenar. Junto a la fuente con el jugador quieto y sin música, el canal derecho superó al izquierdo en 2,19 dB RMS. Tras girar la cámara, el izquierdo superó al derecho en 2,70 dB. Al acercarse de unos 16,5 m a 6 m en planta, la diferencia estéreo RMS pasó de 0,00284 a 0,01127. Al rodearla hacia los jardines se apagó el agua. Aves de día y grillos al cruzar las 18:00.
+- Una recogida de paquete y un éxito tras el diálogo de MIS-001. En MIS-003 se usó una partida QA con pan y leche para aislar la música de compra y el cierre. Una señal especial y una crítica al interrumpir la escritura, sin señal de recompensa ordinaria ni repetición tras G. Pico cero en menú, [pausa](../../builds/mvp/qa/web-games-audio-pause.png), teléfono y recorrido silenciado hasta la entrega con [ambos mensajes legibles](../../builds/mvp/qa/web-games-audio-readable.png). En la recogida urgente se comprobó un recordatorio de deuda y un solo efecto de fallo al caducar MIS-005 tras esperar los 365 s restantes, con la tarjeta de plazo agotado y sin música de encargo. El SHA-256 volvió a coincidir al terminar.
+
+### Incidencias y reutilización
+
+El primer Export encontró recursos Ogg pendientes al cerrar la ruta física acelerada. Se aislaron las comprobaciones del mezclador al inicio de Route y se evitó encolar pisadas durante los recorridos acelerados. La siguiente exportación detectó la ausencia de los Ogg en el paquete. Se añadieron explícitamente el controlador y los 24 archivos al preset Web MVP y se verifican durante Export. Las flechas de volumen aparecieron como glifos ausentes en Chrome. Se repitieron C y la exportación con «Izq. / Der.». En la plaza, el primer contraste entre canales de 1,24 hacia la derecha no alcanzó el umbral de 1,30 del ensayo. Se reforzaron el panorama y el nivel de la fuente y se volvió a exportar para medir la mezcla en la plaza, también durante los resultados y en silencio.
+
+El primer medidor web escuchaba solo la conexión de muestras de Godot. Se corrigió para capturar también la salida de reproducción por flujo. La primera comparación de pasos incluía la salida del estudio. Se pasó a contar los incrementos de cada tramo exterior. Se reutilizan las evidencias funcionales de [D6-T01](#pruebas-de-d6-t01) para población, gráficos del barrio, persistencia, concurrencia, foco y puntero y la [referencia de D6-T02](#resultados-web), incluidas las tres pausas de la primera noche con 15. No se repite el rendimiento ni se atribuyen FPS al paquete nuevo.
+
+**Pendientes.** Sin cambios en dependencias de la PoC. Se comprobó que su preset sigue idéntico. Quedan la validación obligatoria de la PoC en la candidata final de D6, QA independiente y aceptación del MVP integrado. Siguiente tarea solo con autorización del propietario.

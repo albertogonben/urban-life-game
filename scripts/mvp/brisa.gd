@@ -26,6 +26,7 @@ const HOME := Vector3(13.5,0,.2)
 const STREET_SPAWN := Vector3(13.5,0,2.5)
 const MARKET := Vector3(58.5,0,2.5)
 const PLAZA := Vector3(108,0,9)
+const FOUNTAIN := PLAZA + Vector3.RIGHT*3
 const ROOM := Vector3(0,-20,0)
 const START := ROOM + Vector3(0,0,3.55)
 const RETURN := ROOM + Vector3(0,0,2.3)
@@ -183,7 +184,7 @@ func _ready() -> void:
     Solid.collider(self,at+Vector3(2,.51,0),Vector3(2.06,1.02,.68))
    else:
     add_lamp(street,at+Vector3(3,0,0))
- var center := PLAZA+Vector3.RIGHT*3
+ var center := FOUNTAIN
  place(kit,"Fountain",center)
  var basin := StaticBody3D.new()
  var shape := CylinderShape3D.new()

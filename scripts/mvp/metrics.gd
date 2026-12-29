@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
   var camera := get_viewport().get_camera_3d()
   if main.selector:
    var ui = main.selector
-   var state := {"step":ui.Step.keys()[ui.step],"name":ui.field.text,
+   var state := {"audio":main.audio.snapshot(),"step":ui.Step.keys()[ui.step],"name":ui.field.text,
     "model":ui.Cast.IDS[ui.index],"active":main.session.controlled,
     "turn":ui.model.rotation.y if ui.model else 0,"moving":p.is_physics_processing(),
     "warning":ui.warning.text,"error":ui.error.text,"focus":OS.get_keycode_string(ui.focus),
@@ -138,6 +138,7 @@ func _process(delta: float) -> void:
    "target":main.selected.id if main.selected else "",
    "door":main.selected != null and not main.selected.body,"switching":main.switching,
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
+  stats.audio = main.audio.snapshot()
   stats.daylight = {"minute":main.daylight.minute,
    "lamps":main.world.lamps[0].visible,"showcase":main.world.market_glass.emission_energy_multiplier}
   var map = hud.district_map

@@ -10,6 +10,7 @@ const Saves = GameAutosave.Saves
 const Migration = preload("res://scripts/mvp/storage/migration.gd")
 const Status = Saves.Status
 const PauseMenu = preload("res://scripts/mvp/pause_menu.gd")
+var audio := preload("res://scripts/mvp/audio.gd").new()
 var pause_menu: PauseMenu
 var selector: Selector
 var migration: Migration
@@ -66,6 +67,8 @@ func _enter_tree() -> void:
    InputMap.action_add_event(binding[0],key)
 
 func _ready() -> void:
+ add_child(audio)
+ hud.cue_requested.connect(audio.notify)
  talk_requested.connect(start_dialog)
  navigation.initialize(world.targets)
  hud.minimap.navigation = navigation
@@ -106,6 +109,8 @@ func _ready() -> void:
  open_menu()
 
 func open_menu() -> void:
+ audio.quiet = 6.0
+ audio.clear_notices()
  daylight.update_time(session)
  hud.hide()
  player.hide()
@@ -118,6 +123,7 @@ func open_menu() -> void:
  selector.games.create.connect(selector.begin)
  selector.games.back.connect(return_to_entry)
  selector.games.load_requested.connect(play_saved)
+ selector.games.write_failed.connect(audio.notify.bind("critical"))
  selector.home.visibility_changed.connect(update_menu_camera)
  show_entry()
 
@@ -204,6 +210,7 @@ func create_game(model: String, protagonist: String, migrate: bool) -> void:
     play_saved(saved)
     return
   show_entry("No se pudo verificar la recuperación. Se conserva el original.")
+  audio.notify("critical")
   return
  var saves := Saves.new($Metrics.qa)
  saves.slots = migration.slots
@@ -212,6 +219,7 @@ func create_game(model: String, protagonist: String, migrate: bool) -> void:
   enter_studio(saves)
  else:
   selector.manage(migration.slots,number,"No se pudo crear la partida. La ranura ha cambiado. Revisa los datos actualizados.")
+  audio.notify("critical")
 
 func play_saved(expected: Dictionary) -> void:
  var saves := Saves.new($Metrics.qa)
@@ -240,6 +248,9 @@ func enter_studio(saves: Saves) -> void:
  session.bank_activity.connect(hud.show_bank_activity)
  session.weekly_resolved.connect(finish_weekly)
  autosave = GameAutosave.new(saves)
+ autosave.write_failed.connect(audio.notify.bind("critical"))
+ if autosave.status != Autosave.Status.OK:
+  audio.notify("warning" if autosave.status == Autosave.Status.RECOVERED else "critical")
  player.visual.free()
  player.visual = Cast.visual(saves.identity.model)
  player.visual.display_name = saves.identity.name
@@ -260,6 +271,7 @@ func open_pause() -> void:
   return
  pause_game()
  hud.hide()
+ audio.interface_key(KEY_ESCAPE)
  player.rig.set_physics_process(false)
  player.rig.arm.process_mode = PROCESS_MODE_DISABLED
  pause_menu = PauseMenu.new()
@@ -607,6 +619,9 @@ func _input(event: InputEvent) -> void:
   get_viewport().set_input_as_handled()
   pause_menu.handle(event)
   return
+ if event is InputEventKey and event.pressed and not event.echo and (
+   hud.district_map.visible or hud.phone.visible or hud.dialog != Dialog.NONE):
+  audio.interface_key(event.keycode)
  if hud.district_map.visible:
   if event is InputEventKey:
    if map_from_phone and event.is_action_pressed("open_phone"):

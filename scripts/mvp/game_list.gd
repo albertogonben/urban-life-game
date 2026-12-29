@@ -8,6 +8,7 @@ const CARD := Color("203c52")
 enum Mode { LIST, TITLE, DELETE }
 
 signal back
+signal write_failed
 signal create(slot: int)
 signal load_requested(point: Dictionary)
 
@@ -241,6 +242,8 @@ func change(view: Dictionary, title := "") -> void:
  else:
   result = await slots.rename(view,title)
  var message := "Ranura liberada." if mode == Mode.DELETE else "Título actualizado."
+ if result != Status.VALID:
+  write_failed.emit()
  if result == Status.CONFLICT:
   message = "La ranura ha cambiado en otra pestaña. Revisa los datos actualizados."
  elif result != Status.VALID:

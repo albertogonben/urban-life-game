@@ -387,7 +387,13 @@ async function run() {
  try {
   const ready = await Promise.race([once(server.stdout,'data'),once(server.stderr,'data'),once(server,'exit')]);
   assert.ok(String(ready).includes(origin),String(ready));
-  if (process.argv.includes('--bank-calendar')) await bankCalendar();
+  if (process.argv.includes('--audio')) {
+   const audio = require('./audio.cjs');
+   await open(audio.install);
+   await audio.run({page,state,press,read,put,key,reload,fault,capture});
+   assert.deepEqual(errors,[]);
+  }
+  else if (process.argv.includes('--bank-calendar')) await bankCalendar();
   else if (process.argv.includes('--population-performance')) {
    const performance = require('./performance.cjs');
    await open(performance.install);
