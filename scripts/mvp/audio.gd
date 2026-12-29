@@ -77,13 +77,12 @@ func channel() -> AudioStreamPlayer:
  add_child(output)
  return output
 
-func adjust(change: int) -> String:
+func adjust(change: int) -> void:
  volume = clampi(volume+change,0,100)
  if volume == 0:
   clear_notices()
  AudioServer.set_bus_volume_linear(0,volume/100.0)
  AudioServer.set_bus_mute(0,volume == 0)
- return "Izq. / Der.    Volumen general   %d %%" % volume
 
 func interface_key(key: Key) -> void:
  var cue := ""

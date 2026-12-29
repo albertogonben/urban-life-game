@@ -10,7 +10,7 @@ Rama activa `codex/d6-acabado-prueba-integral` desde `283818e`. F5 conserva la P
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
 | D5 · Barrio y trabajos | Integrada mediante PR #8 en `283818e`. |
-| D6 · Acabado y prueba integral | D6-T01 a D6-T03 verificadas por DEV. Pendiente el resto de D6. |
+| D6 · Acabado y prueba integral | D6-T01 a D6-T04 verificadas por DEV. Pendiente el resto de D6. |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
@@ -764,3 +764,35 @@ El primer Export encontró recursos Ogg pendientes al cerrar la ruta física ace
 El primer medidor web escuchaba solo la conexión de muestras de Godot. Se corrigió para capturar también la salida de reproducción por flujo. La primera comparación de pasos incluía la salida del estudio. Se pasó a contar los incrementos de cada tramo exterior. Se reutilizan las evidencias funcionales de [D6-T01](#pruebas-de-d6-t01) para población, gráficos del barrio, persistencia, concurrencia, foco y puntero y la [referencia de D6-T02](#resultados-web), incluidas las tres pausas de la primera noche con 15. No se repite el rendimiento ni se atribuyen FPS al paquete nuevo.
 
 **Pendientes.** Sin cambios en dependencias de la PoC. Se comprobó que su preset sigue idéntico. Quedan la validación obligatoria de la PoC en la candidata final de D6, QA independiente y aceptación del MVP integrado. Siguiente tarea solo con autorización del propietario.
+
+## D6-T04 · Sensibilidad de cámara y pantalla completa
+
+Candidata con los cambios locales sobre `f6eb488` en `codex/d6-acabado-prueba-integral`, 29/12/2026. La misma [vista de Configuración](../../scripts/mvp/settings.gd) se abre desde inicio y pausa. Arriba y Abajo seleccionan, Izq. y Der. ajustan, Intro alterna pantalla completa en su fila y Esc devuelve el foco a Configuración en el menú de origen. Cuando Chrome consume Esc para salir de pantalla completa, la vista sigue abierta y muestra el estado efectivo.
+
+El volumen arranca al 80 % y mantiene los pasos de 10 y el silencio a 0 %. La sensibilidad de Nico y Diego aplica el mismo factor al giro horizontal y vertical. Va del 50 al 150 % en pasos de 25 y arranca al 100 % (`0,0025`). Ambos valores se comparten entre partidas durante la sesión de la aplicación. La pausa conserva el reloj y el control suspendidos durante los cambios de pantalla.
+
+### Reproducción y evidencias
+
+Windows 10.0.26300, Windows PowerShell 5.1.26100.10248, Godot 4.8 estable `6b1d9928d`, Compatibility, GTX 1650. Godot nativo en ventana de 1280 × 720 y monitor de 1920 × 1080. Node 22.15.0, Playwright 1.62.1, Chrome 159.0.8154.113 visible con perfil aislado y Web MVP sin hilos. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` como en D6-T03. Ejecutar en serie las suites de Chrome con el navegador en primer plano.
+
+~~~powershell
+.\tools\Mvp.ps1 Export
+.\tools\Mvp.ps1 Run -Menu
+.\tools\Mvp.ps1 Run -Pause
+.\tools\Mvp.ps1 Web -Suite Menu -Captures
+.\tools\Mvp.ps1 Web -Suite Pause -Captures
+node tests/mvp/games.cjs --audio --case=mute --port=8079
+~~~
+
+- B · [Export](../../builds/mvp/qa/runs/20261229-101830-887-Export/summary.json) PASS. Importación, Rules, Storage, Route, paquete y avisos. PCK de 11.415.664 bytes, SHA-256 `015A629FC9802EC5E326E3D35F414235DB2EFA2DDB2A1FDA2E810C8F1B0B666E`.
+- C · [Run -Menu](../../builds/mvp/qa/runs/20261229-101609-918-Run/summary.json) y [Run -Pause](../../builds/mvp/qa/runs/20261229-101915-172-Run/summary.json) PASS. Se comprobó el tamaño real de la ventana en ambos modos, el retorno a la opción original y la captura nativa al continuar tras haber suspendido el movimiento. Las [vistas de inicio](../../builds/mvp/qa/menu-settings-fullscreen.png) y [pausa](../../builds/mvp/qa/pause-settings.png) muestran las indicaciones y los valores.
+- D · [Menu](../../builds/mvp/qa/runs/20261229-102037-960-Web/summary.json) PASS. Pantalla completa del lienzo con Intro, salida con Intro y con Esc enviado a la ventana de Chrome, etiqueta efectiva, foco restaurado, volumen compartido al entrar al estudio y reapertura real. Revisada la [vista en Chrome](../../builds/mvp/qa/web-games-menu-settings-fullscreen.png).
+- D · [Pause](../../builds/mvp/qa/runs/20261229-102114-036-Web/summary.json) PASS. Pantalla completa con el puntero liberado, reloj y jugador detenidos, retorno del foco y captura al continuar sin movimiento involuntario. Con 48 × 24 px, Nico y Diego giraron 0,06 / 0,03 rad al 50 % y 0,18 / 0,09 rad al 150 % en horizontal / vertical. Comprobados límites de inclinación, zoom, recentrado y conservación al cambiar de partida durante la sesión. El recorrido de MIS-001 cubrió guardado manual y automático tras cerrar y reabrir Chrome, error de escritura y conflicto de renombrado entre pestañas. Revisada la [vista desde pausa](../../builds/mvp/qa/web-games-pause-settings.png).
+- D · [Mute](../../builds/mvp/qa/d6-t04/mute-click.log) PASS con el mismo PCK. Pico cero a 0 % en inicio, pausa, teléfono y durante el recorrido hasta la entrega de MIS-003, incluida la señal de error de guardado y su reintento. Grabaciones de [Web Audio](../../builds/mvp/qa/audio-e5HAgS/) en PCM estéreo a 48 kHz.
+- PoC · `tools/Export-Web.ps1` en [copia aislada](../../builds/mvp/poc-d6-t04-b8e55fb4-81b7-43d9-843b-e18123975b1d/poc-d6-t04-retry.log) por el cambio del script de cámara compartido. 41 comprobaciones de integración, ensayo de movimiento y paquete web superados. Salidas históricas conservadas. El preset de la PoC queda intacto.
+
+La importación restringida falló al guardar la caché. Se ejecutó Godot con acceso al perfil y la caché. El primer Export completo detectó que el preset Web MVP omitía el script de Configuración. Se añadió a la selección explícita y se repitió Export. La comprobación de captura nativa se repitió con el foco solicitado antes del clic. En el [primer ensayo de silencio](../../builds/mvp/qa/d6-t04/mute.log), Chrome rechazó la captura por teclado tras la recarga de la partida de prueba. Se aisló la repetición al caso de silencio con foco explícito del lienzo y el clic habitual para continuar.
+
+Se reutilizan la [mezcla de D6-T03](#pruebas-de-d6-t03), la [referencia de rendimiento de D6-T02](#resultados-web) y las comprobaciones de guardado de [D6-T01](#pruebas-de-d6-t01) fuera del recorrido de Pause. Se repite únicamente el caso de silencio de D6-T03 porque cambió el acceso al volumen. Las pruebas de A van incluidas en Export y Playwright cubre D sin interacción E.
+
+**Pendientes.** QA independiente, validación de la PoC sobre la candidata final de D6 y aceptación del propietario sobre el MVP integrado.

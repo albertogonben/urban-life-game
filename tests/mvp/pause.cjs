@@ -30,6 +30,41 @@ module.exports = async function pause({page,state,press,read,card,studio,fault,c
   await press(enter);
   await active();
  };
+ const settings = async () => {
+  await press('ArrowUp',enter);
+  await wait(()=>window.mvpQA.settings?.choice===0 && !document.pointerLockElement);
+ };
+ const closeSettings = async () => {
+  await press(esc);
+  await wait(()=>!window.mvpQA.settings && window.mvpQA.pause==='PAUSE' && window.mvpQA.choice===3);
+  await press(down);
+ };
+ const measureSensitivity = async expected => {
+  const measure = async (direction,value) => {
+   await menu();
+   await settings();
+   await press(down,...Array(5).fill(direction));
+   assert.equal((await state()).settings.sensitivity,value);
+   await closeSettings();
+   await page.mouse.click(640,350,{delay:100});
+   await active();
+   await press('r');
+   const before = await state();
+   await page.mouse.move(688,374);
+   await wait(()=>window.mvpQA.pitch<-.11);
+   const after = await state();
+   return [before.yaw-after.yaw,before.pitch-after.pitch];
+  };
+  assert.equal((await state()).model,expected);
+  const low = await measure('ArrowLeft',50);
+  const high = await measure('ArrowRight',150);
+  for (const [axis,pixels] of [[0,48],[1,24]]) {
+   assert.ok(Math.abs(low[axis]-pixels*.00125)<.008,JSON.stringify(low));
+   assert.ok(Math.abs(high[axis]-pixels*.00375)<.008,JSON.stringify(high));
+   assert.ok(high[axis]>low[axis]*2.7);
+  }
+  console.log(expected,'48 × 24 px, delta yaw/pitch (rad)',{low,high});
+ };
  const conflict = async () => {
   await menu();
   await exit();
@@ -72,6 +107,17 @@ module.exports = async function pause({page,state,press,read,card,studio,fault,c
  await wait(()=>window.mvpQA.speed>1);
  await menu();
  const paused = frozen(await state());
+ await settings();
+ await press('ArrowUp',enter);
+ await wait(()=>document.fullscreenElement===document.querySelector('canvas') && window.mvpQA.settings?.fullscreen);
+ assert.deepEqual(frozen(await state()),paused);
+ assert.equal(await page.evaluate(()=>!document.pointerLockElement && document.hasFocus() &&
+  document.activeElement===document.querySelector('canvas')),true);
+ await capture('pause-settings-fullscreen');
+ await press(enter);
+ await wait(()=>!document.fullscreenElement && window.mvpQA.settings?.fullscreen===false);
+ await capture('pause-settings');
+ await closeSettings();
  await page.waitForTimeout(1200);
  assert.deepEqual(frozen(await state()),paused);
  await capture('pause-studio');
@@ -102,6 +148,22 @@ module.exports = async function pause({page,state,press,read,card,studio,fault,c
  await page.mouse.click(640,350,{delay:100});
  await active();
  assert.equal((await state()).z,paused.z);
+ await measureSensitivity('nico');
+ await page.mouse.wheel(0,-120);
+ await wait(()=>window.mvpQA.zoom<2.2);
+ await page.mouse.move(688,690);
+ await wait(()=>window.mvpQA.pitch===-.85);
+ await page.mouse.move(688,70);
+ await wait(()=>window.mvpQA.pitch===.38);
+ await press('r');
+ assert.deepEqual([(await state()).zoom,(await state()).pitch],[2.2,-.1]);
+ await menu();
+ await settings();
+ await press(down,'ArrowLeft','ArrowLeft');
+ assert.equal((await state()).settings.sensitivity,100);
+ await closeSettings();
+ await page.mouse.click(640,350,{delay:100});
+ await active();
 
  const move = async (key,condition) => {
   await page.keyboard.down(key);
@@ -214,4 +276,23 @@ module.exports = async function pause({page,state,press,read,card,studio,fault,c
  await wait(()=>window.mvpQA.inside);
  console.log('Verified save-and-exit, one primary promotion and failed write');
  await conflict();
+ await press('n',down,enter,enter,enter);
+ await wait(()=>window.mvpQA.inside && window.mvpQA.model==='diego');
+ await page.mouse.click(640,350,{delay:100});
+ await active();
+ await measureSensitivity('diego');
+ await menu();
+ await exit();
+ await press(down,enter);
+ await wait(()=>window.mvpQA.step==='HOME');
+ await press('ArrowUp',enter);
+ await wait(()=>window.mvpQA.settings?.choice===0);
+ assert.equal((await state()).settings.sensitivity,150);
+ await press(esc,'c');
+ await wait(()=>window.mvpQA.inside && window.mvpQA.model==='diego');
+ await menu();
+ await settings();
+ assert.equal((await state()).settings.sensitivity,150);
+ await closeSettings();
+ console.log('Sensitivity retained across the menu and game loads; fullscreen preserved pause and pointer recovery');
 };

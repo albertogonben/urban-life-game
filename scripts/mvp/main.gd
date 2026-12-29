@@ -11,6 +11,7 @@ const Migration = preload("res://scripts/mvp/storage/migration.gd")
 const Status = Saves.Status
 const PauseMenu = preload("res://scripts/mvp/pause_menu.gd")
 var audio := preload("res://scripts/mvp/audio.gd").new()
+var settings := preload("res://scripts/mvp/settings.gd").new()
 var pause_menu: PauseMenu
 var selector: Selector
 var migration: Migration
@@ -68,6 +69,8 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
  add_child(audio)
+ add_child(settings)
+ settings.closed.connect(close_settings)
  hud.cue_requested.connect(audio.notify)
  talk_requested.connect(start_dialog)
  navigation.initialize(world.targets)
@@ -128,6 +131,8 @@ func open_menu() -> void:
  show_entry()
 
 func update_menu_camera() -> void:
+ if settings.visible:
+  return
  if selector.home.is_visible_in_tree():
   $MenuCamera.make_current()
  else:
@@ -157,6 +162,7 @@ func show_entry(message := "", restore_focus := false) -> void:
     message += "\nSe puede recuperar la copia de seguridad de Lu."
   if offer.status == Status.UNAVAILABLE and message == "":
    message = "Solo esta sesión. El guardado requiere almacenamiento disponible en Chrome."
+ actions[KEY_NONE] = "Configuración"
  selector.menu(actions,summary,message,restore_focus)
 
 func scan_slots() -> Dictionary:
@@ -171,6 +177,9 @@ func scan_slots() -> Dictionary:
  return latest
 
 func menu_command(key: Key) -> void:
+ if key == KEY_NONE:
+  open_settings()
+  return
  var latest := scan_slots()
  match key:
   KEY_C:
@@ -279,6 +288,21 @@ func open_pause() -> void:
  pause_menu.open(autosave)
  pause_menu.resume.connect(resume_pause)
  pause_menu.leave.connect(leave_game)
+ pause_menu.configure.connect(open_settings)
+
+func open_settings() -> void:
+ settings.open()
+ if selector:
+  selector.hide()
+ else:
+  pause_menu.hide()
+
+func close_settings() -> void:
+ if selector:
+  selector.step = Selector.Step.HOME
+  selector.show()
+ else:
+  pause_menu.show()
 
 func close_pause() -> void:
  pause_menu.hide()
@@ -613,6 +637,10 @@ func _notification(what: int) -> void:
   pause_game()
 
 func _input(event: InputEvent) -> void:
+ if settings.visible:
+  get_viewport().set_input_as_handled()
+  settings.handle(event)
+  return
  if selector:
   return
  if pause_menu:

@@ -15,11 +15,11 @@ func press(code: Key, echo := false) -> void:
   event.echo = down and echo
   root.push_input(event)
 
-func capture(label: String, prefix := "selector") -> void:
+func capture(label: String, prefix := "selector", fullscreen := false) -> void:
  for i in 6:
   await RenderingServer.frame_post_draw
  var image := root.get_texture().get_image()
- if image.get_size() != Vector2i(1280,720) or image.save_png("res://builds/qa/"+prefix+"-"+label+".png") != OK:
+ if (not fullscreen and image.get_size() != Vector2i(1280,720)) or image.save_png("res://builds/qa/"+prefix+"-"+label+".png") != OK:
   push_error("Capture failed")
 
 func run() -> void:

@@ -23,7 +23,6 @@ var sheet := Control.new()
 var background := ColorRect.new()
 var subtitle: Label
 var home: Panel
-var volume: Label
 var rows: Array[Label] = []
 var checkpoint: Label
 var field := LineEdit.new()
@@ -72,15 +71,14 @@ func _ready() -> void:
  checkpoint = label(home,34,137,19,MUTED)
  checkpoint.size.x = 424
  checkpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- for i in 4:
+ for i in 5:
   var row := panel(home,Rect2(34,215+i*51,424,45),INK)
   row.get_theme_stylebox("panel").set_corner_radius_all(8)
   rows.append(label(row,14,7,23))
- warning = label(home,34,427,19,Color("ffcd86"))
+ warning = label(home,34,471,18,Color("ffcd86"))
  warning.size.x = 424
  warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- label(home,34,519,18,MUTED,"Arriba / Abajo   Elegir          Intro   Abrir")
- volume = label(home,34,488,18,MINT,get_parent().audio.adjust(0))
+ label(home,34,531,18,MUTED,"Arriba / Abajo   Elegir          Intro   Abrir")
  background.add_child(sheet)
  sheet.hide()
  panel(sheet,Rect2(76,100,456,524),Color("c4e3df"))
@@ -217,6 +215,8 @@ func confirm_name() -> void:
  help.text = "Esc     Revisar selección"
 
 func _input(event: InputEvent) -> void:
+ if not visible:
+  return
  if not event is InputEventKey or not event.pressed:
   return
  var key: Key = event.keycode
@@ -230,8 +230,6 @@ func _input(event: InputEvent) -> void:
  get_viewport().set_input_as_handled()
  if event.echo or step == Step.BUSY:
   return
- if step == Step.HOME and key in [KEY_LEFT,KEY_RIGHT]:
-  volume.text = get_parent().audio.adjust(10 if key == KEY_RIGHT else -10)
  get_parent().audio.interface_key(KEY_ENTER if step == Step.HOME and key in options else key)
  if step == Step.HOME:
   if key in [KEY_UP,KEY_DOWN]:

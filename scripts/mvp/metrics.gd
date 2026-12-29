@@ -99,6 +99,11 @@ func _process(delta: float) -> void:
   var main = get_parent()
   var p = main.player
   var camera := get_viewport().get_camera_3d()
+  var settings = main.settings
+  var config := {}
+  if settings.visible:
+   config = {"choice":settings.choice,"sensitivity":settings.sensitivity_percent,
+    "fullscreen":settings.fullscreen,"text":settings.rows[settings.Row.FULLSCREEN].text}
   if main.selector:
    var ui = main.selector
    var state := {"audio":main.audio.snapshot(),"step":ui.Step.keys()[ui.step],"name":ui.field.text,
@@ -112,6 +117,8 @@ func _process(delta: float) -> void:
      "heading":games.heading.text,"info":games.info.text,"choice":games.tabs.text,
      "title":games.cards[games.number].title.text,"edit":games.editor.text,
      "person":games.cards[games.number].person.text,"message":games.notice.text})
+   if not config.is_empty():
+    state.settings = config
    JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(state))
    return
   var hud = main.hud
@@ -139,6 +146,8 @@ func _process(delta: float) -> void:
    "door":main.selected != null and not main.selected.body,"switching":main.switching,
    "speed":p.velocity.length(),"yaw":p.rig.yaw,"zoom":p.rig.desired_distance,"metrics":panel.visible}
   stats.audio = main.audio.snapshot()
+  if not config.is_empty():
+   stats.settings = config
   stats.daylight = {"minute":main.daylight.minute,
    "lamps":main.world.lamps[0].visible,"showcase":main.world.market_glass.emission_energy_multiplier}
   var map = hud.district_map

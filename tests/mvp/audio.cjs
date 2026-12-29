@@ -77,16 +77,17 @@ exports.run = async ({page,state,press,read,put,key,reload,fault,capture}) => {
  await page.mouse.click(640,350);
  await page.waitForTimeout(500);
  await sample('menu',1500);
- if (['all','parcel'].includes(test)) {
+ if (['all','parcel','mute'].includes(test)) {
   await capture('audio-menu');
-  await press(...Array(8).fill('ArrowLeft'));
+  await press('ArrowUp','Enter',...Array(8).fill('ArrowLeft'));
+  assert.equal((await state()).audio.volume,0);
   await sample('muted-menu',700,true);
-  await press(...Array(8).fill('ArrowRight'),'l','Escape');
+  await press(...Array(8).fill('ArrowRight'),'Escape','l','Escape');
   await sample('ui',900,false,1500);
   const menu=(await state()).audio;
-  assert.equal(menu.counts.back,1);
-  assert.equal(menu.counts.confirm,1);
-  assert.equal(menu.counts.navigate,16);
+  assert.equal(menu.counts.back,2);
+  assert.equal(menu.counts.confirm,2);
+  assert.equal(menu.counts.navigate,17);
  }
  await press('n','Enter','Enter','Enter');
  await wait(()=>window.mvpQA.inside);
@@ -114,9 +115,12 @@ exports.run = async ({page,state,press,read,put,key,reload,fault,capture}) => {
   await move('w',()=>window.mvpQA.target==='neighbor');
  };
  const volume = async value => {
+  await press('ArrowUp','Enter');
+  await wait(()=>window.mvpQA.settings?.choice===0);
   const change = value-(await state()).audio.volume;
   await press(...Array(Math.abs(change)/10).fill(change>0?'ArrowRight':'ArrowLeft'));
   assert.equal((await state()).audio.volume,value);
+  await press('Escape','ArrowDown');
  };
  if (['all','parcel'].includes(test)) {
   await wait(()=>window.mvpQA.audio.beds.studio>.10);
@@ -183,10 +187,15 @@ exports.run = async ({page,state,press,read,put,key,reload,fault,capture}) => {
    await press('Escape');
    await wait(()=>window.mvpQA.pause==='PAUSE');
    await volume(0);
-   await page.waitForTimeout(300);
+   if (test==='mute') await sample('muted-pause',700,true);
    await page.evaluate(()=>window.mix.checkSilence=true);
-   await press('Enter');
-   await wait(active);
+   await lock(page);
+   if (test==='mute') {
+    await press('t');
+    await sample('muted-phone',700,true);
+    await press('t');
+    await wait(active);
+   }
   }
   await outside();
   await plaza();

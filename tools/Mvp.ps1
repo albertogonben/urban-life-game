@@ -145,7 +145,7 @@ try {
   if (!$pack.Contains("assets/audio/mvp/$($clip.Name).import")) { throw "Missing $($clip.Name)" }
  }
  if ($pack.Contains('scripts/mvp/save_probe.gdc') -ne [bool]$StorageProbe) { throw 'Unexpected storage probe configuration' }
- foreach ($script in @('audio','hud','phone','stock_panel','session/inventory','session/weekly','protagonists','selector','game_list','pause_menu','storage/game_autosave')) {
+ foreach ($script in @('audio','hud','phone','stock_panel','session/inventory','session/weekly','protagonists','selector','game_list','pause_menu','settings','storage/game_autosave')) {
   if (!$pack.Contains("scripts/mvp/$script.gdc")) { throw "Missing $script" }
  }
  foreach ($resource in @('daylight.gdc','brisa_sky.gdshader','window_lights.gdshader','brisa_routes.gdc','brisa_extension.gdc',
