@@ -1,6 +1,7 @@
 extends "res://tests/mvp/selector.gd"
 
 const Data = preload("res://tests/mvp/saves.gd")
+const MigrationCases = preload("res://tests/mvp/migration.gd")
 
 func run() -> void:
  main = load("res://scenes/mvp/main.tscn").instantiate()
@@ -12,7 +13,8 @@ func run() -> void:
  if ui.focus != KEY_N or root.get_camera_3d() != camera or not "Solo esta sesión" in ui.warning.text:
   push_error("Initial menu, camera or native storage warning")
  await capture("new","menu")
- press(KEY_UP)
+ await references("new")
+ press(KEY_DOWN)
  press(KEY_ENTER)
  var settings = main.settings
  if not settings.visible or ui.visible or not camera.current or settings.choice != 0:
@@ -66,7 +68,8 @@ func run() -> void:
  if ui.focus != KEY_C or ui.checkpoint.text != "Álex\nBarrio Brisa · Día 1 · 0 urbanitos · 0 XP":
   push_error("Continue focus or summary")
  await capture("continue","menu")
- press(KEY_ENTER)
+ await references("continue")
+ press(KEY_C)
  await process_frame
  if root.get_camera_3d() != main.player.rig.camera or not main.inside or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
   push_error("Studio camera or control")
@@ -86,6 +89,75 @@ func run() -> void:
  if not main.selector or main.selector.focus != KEY_N or main.selector.checkpoint.text != "" \
   or not camera.current or camera.global_transform != fixed:
   push_error("Return from pause must rescan storage and restore the fixed view")
+ var migration := MigrationCases.fixture(false)
+ migration._source.data.backup = migration._source.data.primary
+ migration._source.data.primary = null
+ main.migration = migration
+ var saved := Data.Saves.new(true)
+ saved.slots = migration.slots
+ await saved.start(Data.Format.new_game(1,"nico","Álex"))
+ main.show_entry()
+ if main.selector.focus != KEY_C or not "copia de seguridad" in main.selector.warning.text or main.selector.options.size() != 7:
+  push_error("Recovered warning and seven options with a playable slot")
+ await capture("recovered-warning","menu")
+ var failure := "No se pudo verificar la recuperación. Se conserva el original."
+ main.show_entry(failure)
+ await capture("recovery-error-warning","menu")
+ check_warning_bounds()
+ var target = migration.slots._stores[2]
+ target.stop = target.trace.size() + 4
+ await migration.confirm(2,"diego","Luz")
+ main.show_entry(failure)
+ if main.selector.focus != KEY_R or not "Recuperación pendiente" in main.selector.warning.text:
+  push_error("Pending recovery warning and focus")
+ await capture("pending-warning","menu")
+ check_warning_bounds()
  main.free()
  print("Menu complete")
  quit()
+
+func check_warning_bounds() -> void:
+ var footer := main.selector.home.get_child(-1) as Label
+ if main.selector.warning.get_rect().end.y >= footer.position.y:
+  push_error("Startup warning ends at %s, keyboard hint starts at %s" % [
+   main.selector.warning.get_rect().end.y,footer.position.y])
+
+func references(state: String) -> void:
+ var ui = main.selector
+ var reference = main.reference
+ var fixed: Transform3D = root.get_camera_3d().global_transform
+ for i in 3:
+  press(KEY_UP)
+ press(KEY_ENTER)
+ await capture(state+"-help","menu")
+ if not reference.visible or ui.visible or reference.heading.text != "Ayuda y controles" \
+  or root.get_camera_3d().global_transform != fixed or reference.scroll.scroll_vertical != 0:
+  push_error("Shared help with fixed menu camera")
+ press(KEY_DOWN)
+ press(KEY_PAGEDOWN)
+ if state == "new":
+  await capture("help-scroll","menu")
+ if reference.scroll.scroll_vertical <= 42:
+  push_error("Help scrolling with arrows and page keys")
+ press(KEY_PAGEDOWN)
+ if state == "new":
+  await capture("help-end","menu")
+ press(KEY_PAGEUP)
+ press(KEY_PAGEUP)
+ press(KEY_UP)
+ if reference.scroll.scroll_vertical != 0:
+  push_error("Help scrolling back")
+ press(KEY_ESCAPE)
+ if reference.visible or not ui.visible or ui.focus != ui.Entry.HELP:
+  push_error("Restore help focus")
+ press(KEY_DOWN)
+ press(KEY_ENTER)
+ await capture(state+"-credits","menu")
+ if not reference.visible or reference.heading.text != "Créditos" or reference.scroll.scroll_vertical != 0:
+  push_error("Credits must open at the beginning")
+ press(KEY_PAGEDOWN)
+ if state == "new":
+  await capture("credits-scroll","menu")
+ press(KEY_ESCAPE)
+ if reference.visible or not ui.visible or ui.focus != ui.Entry.CREDITS:
+  push_error("Restore credits focus")

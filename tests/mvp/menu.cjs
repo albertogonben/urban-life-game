@@ -23,12 +23,56 @@ module.exports = async function menu({page,state,press,read,studio,capture,reope
   await wait(()=>window.mvpQA.pause==='EXIT' && window.mvpQA.choice===0);
   await press(down,enter);
  };
+ const references = async (label,view) => {
+  const up = 'ArrowUp';
+  await press(up,up,up,enter);
+  await wait(()=>window.mvpQA.reference?.title==='Ayuda y controles');
+  let reading = await state();
+  assert.equal(reading.view,view);
+  assert.equal(reading.reference.scroll,0);
+  for (const text of [
+   'W y S avanzan','A y D desplazan','Mayús','ratón','rueda','R para recentrar',
+   'Pulsa E','Intro para confirmar','Tab muestra','Esc cierra primero','Pulsa I','Supr',
+   'Pulsa M','pone o quita el marcador','Pulsa 0','Pulsa T','Re Pág y Av Pág',
+   'Arriba y Abajo seleccionan','Izquierda y Derecha ajustan'
+  ]) assert.ok(reading.reference.text.includes(text),text);
+  await capture(label+'-help');
+  await press(down);
+  await wait(()=>window.mvpQA.reference?.scroll>0);
+  await press('PageDown');
+  await wait(()=>window.mvpQA.reference?.scroll>42);
+  if (label==='menu-new') await capture('menu-help-scroll');
+  const middle = (await state()).reference.scroll;
+  await press('PageDown');
+  await page.waitForFunction(offset=>window.mvpQA.reference?.scroll>offset,middle,{timeout:10000});
+  if (label==='menu-new') await capture('menu-help-end');
+  await press('PageUp','PageUp',up);
+  await wait(()=>window.mvpQA.reference?.scroll===0);
+  await press(esc);
+  assert.equal((await home('Ayuda y controles')).view,view);
+  await press(down,enter);
+  await wait(()=>window.mvpQA.reference?.title==='Créditos');
+  reading = await state();
+  assert.equal(reading.view,view);
+  assert.equal(reading.reference.scroll,0);
+  for (const credit of ['Urban Life Game','Rivermont','Kayque Rotondo','Lu Arantes','Rafa Okumura',
+   'Quaternius','Woman Casual','Dimitrios Savva','Clean Asphalt','Sound de OpenAI',
+   'Godot Engine','THIRD_PARTY_NOTICES.txt','MakeHuman'])
+   assert.ok(reading.reference.text.includes(credit),credit);
+  await capture(label+'-credits');
+  await press('PageDown');
+  await wait(()=>window.mvpQA.reference?.scroll>0);
+  if (label==='menu-new') await capture('menu-credits-scroll');
+  await press(esc);
+  assert.equal((await home('Créditos')).view,view);
+ };
 
  await focusCanvas();
  const first = await home('N');
  assert.equal(first.checkpoint,'');
  await capture('menu-new');
- await press('ArrowUp',enter);
+ await references('menu-new',first.view);
+ await press(down,enter);
  await wait(()=>window.mvpQA.settings?.choice===0);
  assert.equal((await state()).audio.volume,80);
  assert.equal((await state()).settings.sensitivity,100);
@@ -98,6 +142,9 @@ module.exports = async function menu({page,state,press,read,studio,capture,reope
  assert.equal(saved.view,first.view);
  assert.equal(saved.checkpoint,'Brisa\nBarrio Brisa · Día 1 · 0 urbanitos · 0 XP');
  await capture('menu-continue');
+ await references('menu-continue',saved.view);
+ await press(down,down);
+ await home('C');
  await press(down,down,enter);
  await wait(()=>window.mvpQA.mode==='LIST');
  assert.equal((await state()).person,game.name);
@@ -138,4 +185,44 @@ module.exports = async function menu({page,state,press,read,studio,capture,reope
  await studio(game,'auto');
  assert.notEqual((await state()).camera,'MenuCamera');
  console.log('Fixed view, default and restored focus, key echo, study orbit, pointer capture, resume and real Chrome reopening OK');
+
+ // Startup warnings use only this suite's disposable QA profile.
+ await page.evaluate(()=>{
+  const legacy = {balance:0,capacity:10,character:'lu_arantes',completed:[],date:'2027-01-01',
+   game:'brisa-d1',minutes:600,point:'auto',version:1,written:1798110000,xp:0};
+  localStorage.setItem('ulg.mvp.qa.brisa-d1.auto.backup',JSON.stringify(legacy));
+ });
+ await page.reload();
+ await focusCanvas();
+ assert.match((await home('C')).warning,/copia de seguridad de Lu/);
+ await capture('menu-recovered-warning');
+ await page.evaluate(()=>{
+  window.blockedRecoveryWrite = 'ulg.mvp.qa.migration-d1.candidate';
+  const write = Storage.prototype.setItem;
+  Storage.prototype.setItem = function(key,value) {
+   if (key===window.blockedRecoveryWrite) throw new DOMException('Full','QuotaExceededError');
+   return write.call(this,key,value);
+  };
+ });
+ await press('r',enter,enter,enter);
+ await wait(()=>window.mvpQA.warning.includes('No se pudo verificar'));
+ assert.match((await home('C')).warning,/No se pudo verificar.*copia de seguridad de Lu/s);
+ await capture('menu-recovery-error-warning');
+ await page.evaluate(()=>{ window.blockedRecoveryWrite = 'ulg.mvp.qa.slot-2.primary'; });
+ await press('r',enter,enter,enter);
+ await wait(()=>window.mvpQA.warning.includes('Recuperación pendiente'));
+ assert.match((await home('R')).warning,/No se pudo verificar.*Recuperación pendiente/s);
+ await capture('menu-pending-warning');
+ await page.addInitScript(()=>{
+  const read = Storage.prototype.getItem;
+  Storage.prototype.getItem = function(key) {
+   if (key.startsWith('ulg.mvp.qa.')) throw new DOMException('Unavailable','SecurityError');
+   return read.call(this,key);
+  };
+ });
+ await page.reload();
+ await focusCanvas();
+ assert.match((await home('N')).warning,/Solo esta sesión/);
+ await capture('menu-session-only-warning');
+ console.log('Help and credits, keyboard scrolling, restored focus and startup warnings OK');
 };

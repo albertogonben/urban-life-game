@@ -10,7 +10,7 @@ Rama activa `codex/d6-acabado-prueba-integral` desde `283818e`. F5 conserva la P
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
 | D5 · Barrio y trabajos | Integrada mediante PR #8 en `283818e`. |
-| D6 · Acabado y prueba integral | D6-T01 a D6-T04 verificadas por DEV. Pendiente el resto de D6. |
+| D6 · Acabado y prueba integral | D6-T01 a D6-T05 verificadas por DEV. Pendiente el resto de D6. |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
@@ -796,3 +796,31 @@ La importación restringida falló al guardar la caché. Se ejecutó Godot con a
 Se reutilizan la [mezcla de D6-T03](#pruebas-de-d6-t03), la [referencia de rendimiento de D6-T02](#resultados-web) y las comprobaciones de guardado de [D6-T01](#pruebas-de-d6-t01) fuera del recorrido de Pause. Se repite únicamente el caso de silencio de D6-T03 porque cambió el acceso al volumen. Las pruebas de A van incluidas en Export y Playwright cubre D sin interacción E.
 
 **Pendientes.** QA independiente, validación de la PoC sobre la candidata final de D6 y aceptación del propietario sobre el MVP integrado.
+
+## D6-T05 · Ayuda, controles y créditos
+
+Candidata con los cambios locales de D6-T05 sobre `bf00070` en `codex/d6-acabado-prueba-integral`, 29/12/2026. El menú principal incluye «Ayuda y controles» y «Créditos». «Controles» abre la misma ayuda desde pausa. Las flechas verticales seleccionan, Intro abre y Esc devuelve el foco a la opción de origen. El contenido se desplaza con Arriba, Abajo, Re Pág y Av Pág. La ayuda se cotejó con las entradas del jugador, la cámara, la interacción y cada interfaz del MVP. Los créditos siguen [el inventario de licencias](../ASSET_LICENSES.md).
+
+### Reproducción y evidencias
+
+Windows 10.0.26300, Windows PowerShell 5.1.26100.10248, Godot 4.8 estable `6b1d9928d`, Compatibility y GTX 1650. Godot nativo y Google Chrome 159.0.8154.113 visible a 1280 × 720, con Node 22.15.0 y Playwright 1.62.1 en perfil aislado. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D6-T03. Ejecutar en serie con el puerto 8070 libre y Chrome en primer plano.
+
+~~~powershell
+.\tools\Mvp.ps1 Export
+.\tools\Mvp.ps1 Run -Menu
+.\tools\Mvp.ps1 Run -Pause
+.\tools\Mvp.ps1 Web -Suite Menu -Captures
+.\tools\Mvp.ps1 Web -Suite Pause -Captures
+~~~
+
+- B · [Export](../../builds/mvp/qa/runs/20261229-104600-245-Export/summary.json) PASS. Importación, Rules, Storage, Route, paquete sin hilos y avisos. `reference_view.gdc` figura en el PCK SHA-256 `3709CFAE1D246B383EE211F2D80DCCC437DD43C03160AF4CD204CE7B0052BDEA`. Los 11 archivos de avisos y licencias coinciden byte a byte con la exportación de D6-T04, incluidos los históricos de MakeHuman.
+- C · [Run -Menu](../../builds/mvp/qa/runs/20261229-104551-049-Run/summary.json) PASS. Revisados el [inicio con siete opciones y aviso de tres líneas](../../builds/mvp/qa/menu-recovery-error-warning.png), el [aviso de recuperación pendiente](../../builds/mvp/qa/menu-pending-warning.png) y el [final de la ayuda](../../builds/mvp/qa/menu-help-end.png). Avisos y guía de teclado separados. Cámara fija, foco inicial, retorno desde las dos vistas y gestión de ranuras vacías verificados.
+- C · [Run -Pause](../../builds/mvp/qa/runs/20261229-104001-791-Run/summary.json) PASS. La [ayuda en pausa](../../builds/mvp/qa/pause-controls.png) conserva el reloj, la posición y el puntero libre. Esc devuelve el foco a Controles. Continuar captura el puntero sin arrastrar la entrada de movimiento.
+- D · [Menu](../../builds/mvp/qa/runs/20261229-104755-814-Web/summary.json) PASS con el PCK definitivo. Textos, desplazamiento hasta el final, cámara fija y foco de vuelta en ambos accesos, con y sin partida. Revisados [ayuda](../../builds/mvp/qa/web-games-menu-help-end.png), [créditos](../../builds/mvp/qa/web-games-menu-new-credits.png), [fallo con copia recuperable](../../builds/mvp/qa/web-games-menu-recovery-error-warning.png), [recuperación pendiente](../../builds/mvp/qa/web-games-menu-pending-warning.png) y [aviso de sesión sin almacenamiento](../../builds/mvp/qa/web-games-menu-session-only-warning.png). El texto normal de la vista alcanza 15,6:1 sobre el fondo y las indicaciones 9,9:1. Verificados gestión de ranuras vacías, Configuración, captura del puntero, foco y continuación tras reabrir Chrome.
+- D · [Pause](../../builds/mvp/qa/runs/20261229-104056-884-Web/summary.json) PASS con el PCK de [la primera exportación](../../builds/mvp/qa/runs/20261229-103747-334-Export/summary.json). [Controles en Chrome](../../builds/mvp/qa/web-games-pause-controls.png), desplazamiento, foco del lienzo, pausa congelada y reanudación por clic con la tecla de avance todavía pulsada. MIS-001 completada con guardados manual y automático tras cerrar y reabrir Chrome, fallo de escritura y rechazo de guardado obsoleto tras renombrar en otra pestaña. Estas pruebas de pausa se reutilizan tras el ajuste de posición del aviso y del pie del menú principal.
+
+La importación restringida falló al guardar la caché. Se ejecutó Godot con acceso al perfil y la caché. La [primera suite Menu en Chrome](../../builds/mvp/qa/runs/20261229-104009-811-Web/summary.json) pasó las comprobaciones funcionales, pero su captura mostró un solapamiento entre el aviso de recuperación interrumpida y la guía de teclado. El aviso pasó a situarse debajo de la última opción visible. La [comprobación nativa intermedia](../../builds/mvp/qa/runs/20261229-104452-759-Run/summary.json) detectó que faltaba separación con siete opciones y el aviso de error junto al de la copia de seguridad. Se amplió el espacio y se repitieron Menu y Export para verificar el diseño y el paquete corregidos.
+
+Se reutilizan la [mezcla y el silencio de D6-T03 y D6-T04](#d6-t04--sensibilidad-de-cámara-y-pantalla-completa), la [referencia de rendimiento de D6-T02](#resultados-web) y las pruebas web de [D6-T01](#pruebas-de-d6-t01) fuera del recorrido de Pause. Export cubre A y la automatización cubre D sin intervención E. El diff se limita al MVP y el preset histórico de la PoC coincide con el de la base.
+
+**Pendientes.** QA independiente, validación obligatoria de la PoC sobre la candidata final de D6 y aceptación del propietario sobre el MVP integrado.

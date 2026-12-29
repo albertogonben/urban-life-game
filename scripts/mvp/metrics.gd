@@ -104,12 +104,20 @@ func _process(delta: float) -> void:
   if settings.visible:
    config = {"choice":settings.choice,"sensitivity":settings.sensitivity_percent,
     "fullscreen":settings.fullscreen,"text":settings.rows[settings.Row.FULLSCREEN].text}
+  var reference = main.reference
+  var reading := {}
+  if reference.visible:
+   var text: Array[String] = []
+   for block in reference.body.get_children():
+    for label in block.get_children():
+     text.append(label.text)
+   reading = {"title":reference.heading.text,"text":"\n".join(text),"scroll":reference.scroll.scroll_vertical}
   if main.selector:
    var ui = main.selector
    var state := {"audio":main.audio.snapshot(),"step":ui.Step.keys()[ui.step],"name":ui.field.text,
     "model":ui.Cast.IDS[ui.index],"active":main.session.controlled,
     "turn":ui.model.rotation.y if ui.model else 0,"moving":p.is_physics_processing(),
-    "warning":ui.warning.text,"error":ui.error.text,"focus":OS.get_keycode_string(ui.focus),
+    "warning":ui.warning.text,"error":ui.error.text,"focus":OS.get_keycode_string(ui.focus) if ui.focus >= 0 else ui.options[ui.focus],
     "checkpoint":ui.checkpoint.text,"camera":str(camera.name),"view":str(camera.global_transform)}
    if ui.games.visible:
     var games = ui.games
@@ -119,6 +127,8 @@ func _process(delta: float) -> void:
      "person":games.cards[games.number].person.text,"message":games.notice.text})
    if not config.is_empty():
     state.settings = config
+   if not reading.is_empty():
+    state.reference = reading
    JavaScriptBridge.eval("window.mvpQA = " + JSON.stringify(state))
    return
   var hud = main.hud
@@ -148,6 +158,8 @@ func _process(delta: float) -> void:
   stats.audio = main.audio.snapshot()
   if not config.is_empty():
    stats.settings = config
+  if not reading.is_empty():
+   stats.reference = reading
   stats.daylight = {"minute":main.daylight.minute,
    "lamps":main.world.lamps[0].visible,"showcase":main.world.market_glass.emission_energy_multiplier}
   var map = hud.district_map

@@ -43,8 +43,22 @@ func run() -> void:
   or main.session.minutes != minutes or main.session._clock_seconds != clock or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
   push_error("Native fullscreen toggle must preserve pause")
  press(KEY_ESCAPE)
- if main.settings.visible or not ui.visible or ui.choice != 3:
+ if main.settings.visible or not ui.visible or ui.choice != 4:
   push_error("Restore settings focus in pause")
+ press(KEY_UP)
+ press(KEY_ENTER)
+ var reference = main.reference
+ await capture("controls","pause")
+ press(KEY_PAGEDOWN)
+ await capture("controls-scroll","pause")
+ if not reference.visible or ui.visible or reference.heading.text != "Ayuda y controles" \
+  or reference.scroll.scroll_vertical == 0 or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE \
+  or main.session.controlled or main.player.position != position or main.session._clock_seconds != clock:
+  push_error("Controls must remain in pause with a free pointer and frozen state")
+ press(KEY_ESCAPE)
+ if reference.visible or not ui.visible or ui.choice != 3:
+  push_error("Restore controls focus in pause")
+ press(KEY_DOWN)
  press(KEY_DOWN)
  click_center()
  for i in 12:

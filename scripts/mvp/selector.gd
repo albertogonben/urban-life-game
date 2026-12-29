@@ -6,8 +6,11 @@ const INK := Color("102538")
 const MINT := Color("76ead2")
 const MUTED := Color("bed1df")
 enum Step { HOME, GAMES, BROWSE, EDIT, READY, BUSY }
+enum Entry { HELP = -1, CREDITS = -2 }
+const HOME_ROW_TOP := 200
+const HOME_ROW_PITCH := 43
 signal chosen(model: String, protagonist: String, migrate: bool)
-signal command(key: Key)
+signal command(option: int)
 signal back
 
 var step := Step.HOME
@@ -64,21 +67,21 @@ func _ready() -> void:
  background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  add_child(background)
  subtitle = label(background,86,40,19,MINT,"URBAN LIFE    /    BARRIO BRISA")
- home = panel(background,Rect2(64,78,492,564),Color(0.048,0.10,0.15,0.97))
+ home = panel(background,Rect2(64,68,492,635),Color(0.048,0.10,0.15,0.97))
  home.hide()
  label(home,34,28,21,MINT,"Rivermont  /  Barrio Brisa")
  label(home,31,53,60,Color.WHITE,"Urban Life")
  checkpoint = label(home,34,137,19,MUTED)
  checkpoint.size.x = 424
  checkpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- for i in 5:
-  var row := panel(home,Rect2(34,215+i*51,424,45),INK)
+ for i in 7:
+  var row := panel(home,Rect2(34,HOME_ROW_TOP+i*HOME_ROW_PITCH,424,38),INK)
   row.get_theme_stylebox("panel").set_corner_radius_all(8)
-  rows.append(label(row,14,7,23))
- warning = label(home,34,471,18,Color("ffcd86"))
+  rows.append(label(row,14,4,22))
+ warning = label(home,34,0,18,Color("ffcd86"))
  warning.size.x = 424
  warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- label(home,34,531,18,MUTED,"Arriba / Abajo   Elegir          Intro   Abrir")
+ label(home,34,599,18,MUTED,"Arriba / Abajo   Elegir          Intro   Abrir")
  background.add_child(sheet)
  sheet.hide()
  panel(sheet,Rect2(76,100,456,524),Color("c4e3df"))
@@ -130,6 +133,7 @@ func menu(actions: Dictionary, summary: String, message: String, restore_focus: 
  subtitle.hide()
  background.color = Color.TRANSPARENT
  checkpoint.text = summary
+ warning.position.y = HOME_ROW_TOP + HOME_ROW_PITCH*options.size() + 2
  warning.text = message.strip_edges()
  update_rows()
  home.show()
@@ -237,12 +241,11 @@ func _input(event: InputEvent) -> void:
    focus = options.keys()[wrapi(index_next,0,options.size())]
    update_rows()
    return
-  if key in [KEY_ENTER,KEY_KP_ENTER]:
-   key = focus
-  if key in options:
-   focus = key
+  var option := focus if key in [KEY_ENTER,KEY_KP_ENTER] else int(key)
+  if option in options:
+   focus = option
    step = Step.BUSY
-   command.emit(key)
+   command.emit(option)
  elif key == KEY_ESCAPE:
   if step == Step.BROWSE:
    back.emit()

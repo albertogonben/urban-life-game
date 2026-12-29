@@ -36,7 +36,7 @@ module.exports = async function pause({page,state,press,read,card,studio,fault,c
  };
  const closeSettings = async () => {
   await press(esc);
-  await wait(()=>!window.mvpQA.settings && window.mvpQA.pause==='PAUSE' && window.mvpQA.choice===3);
+  await wait(()=>!window.mvpQA.settings && window.mvpQA.pause==='PAUSE' && window.mvpQA.choice===4);
   await press(down);
  };
  const measureSensitivity = async expected => {
@@ -118,8 +118,27 @@ module.exports = async function pause({page,state,press,read,card,studio,fault,c
  await wait(()=>!document.fullscreenElement && window.mvpQA.settings?.fullscreen===false);
  await capture('pause-settings');
  await closeSettings();
- await page.waitForTimeout(1200);
+ await press('ArrowUp','ArrowUp',enter);
+ await wait(()=>window.mvpQA.reference?.title==='Ayuda y controles');
+ assert.match((await state()).reference.text,/Pausa y regreso al juego/);
+ assert.match((await state()).reference.text,/Pulsa T para abrir o cerrar el teléfono/);
+ assert.equal((await state()).reference.scroll,0);
+ await capture('pause-controls');
+ await press('PageDown');
+ await wait(()=>window.mvpQA.reference?.scroll>0);
+ await capture('pause-controls-scroll');
  assert.deepEqual(frozen(await state()),paused);
+ assert.equal(await page.evaluate(()=>!document.pointerLockElement && document.hasFocus() &&
+  document.activeElement===document.querySelector('canvas')),true);
+ await press(esc);
+ await wait(()=>!window.mvpQA.reference && window.mvpQA.pause==='PAUSE' && window.mvpQA.choice===3);
+ await press(down,down);
+ await page.mouse.click(640,350,{delay:100});
+ await active();
+ await page.waitForTimeout(1200);
+ const resumed = await state();
+ assert.deepEqual([resumed.x,resumed.z,resumed.speed,resumed.yaw],[paused.x,paused.z,0,paused.yaw]);
+ await menu();
  await capture('pause-studio');
  await countWrites();
  const initial = await read(1);
