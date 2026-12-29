@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Urban Life</title>
+ $GODOT_HEAD_INCLUDE
+ <style>
+  html, body { margin: 0; height: 100%; }
+  body { background: #0d2032; color: white; font: 1rem system-ui, sans-serif; overflow: hidden; touch-action: none; }
+  #canvas { display: block; outline: none; }
+  #status { position: fixed; inset: 0; display: grid; align-items: end; padding: clamp(16px, 5vw, 64px); }
+  #status img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #status section {
+   position: relative;
+   box-sizing: border-box;
+   width: min(100%, 24rem);
+   padding: 1.25rem 1.5rem;
+   background: #0d2032f2;
+   border-left: 4px solid #71f1d2;
+   border-radius: 10px;
+  }
+  h1 { margin: 0 0 .4rem; font-size: clamp(1.5rem, 4vw, 2.25rem); }
+  p { margin: 0; }
+  progress { display: block; width: 100%; height: .85rem; margin-top: .75rem; accent-color: #71f1d2; }
+  progress[hidden] { display: none; }
+ </style>
+ <noscript><style>#status-text, #status-progress { display: none; }</style></noscript>
+</head>
+<body>
+ <canvas id="canvas">Tu navegador no admite el lienzo del juego.</canvas>
+ <div id="status">
+  <img src="barrio-brisa.png" alt="" fetchpriority="high">
+  <section>
+   <h1>Barrio Brisa</h1>
+   <noscript>Activa JavaScript para jugar a Urban Life.</noscript>
+   <p id="status-text" role="status">Cargando Urban Life…</p>
+   <progress id="status-progress" aria-labelledby="status-text"></progress>
+  </section>
+ </div>
+ <script src="$GODOT_URL"></script>
+ <script>
+  const GODOT_CONFIG = $GODOT_CONFIG;
+  const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+  const statusOverlay = document.getElementById('status');
+  const statusText = document.getElementById('status-text');
+  const progress = document.getElementById('status-progress');
+
+  function showFailure(error) {
+   console.error(error);
+   progress.hidden = true;
+   statusText.textContent = 'No se pudo iniciar Urban Life. Vuelve a cargar la página.';
+  }
+
+  if (typeof Engine === 'undefined') {
+   showFailure('El motor no se ha descargado.');
+  } else {
+   const missing = Engine.getMissingFeatures({threads: GODOT_THREADS_ENABLED});
+   if (missing.length) {
+    showFailure(missing.join('\n'));
+    statusText.textContent = 'Este navegador no dispone de las funciones necesarias para jugar a Urban Life.';
+   } else {
+    const engine = new Engine(GODOT_CONFIG);
+    // Godot reuses this download in startGame. Observe its rejection directly:
+    // the initialization promise in the web template does not forward it.
+    const executable = GODOT_CONFIG.executable;
+    const wasm = Engine.load(executable, GODOT_CONFIG.fileSizes[executable + '.wasm']);
+    const game = engine.startGame({
+     onProgress(current, total) {
+      if (current > 0 && total > 0) {
+       progress.max = total;
+       progress.value = current;
+      } else {
+       progress.removeAttribute('value');
+       progress.removeAttribute('max');
+      }
+     }
+    });
+    Promise.all([wasm, game]).then(() => statusOverlay.remove(), showFailure);
+   }
+  }
+ </script>
+</body>
+</html>

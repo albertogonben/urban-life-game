@@ -10,7 +10,7 @@ Rama activa `codex/d6-acabado-prueba-integral` desde `283818e`. F5 conserva la P
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
 | D5 · Barrio y trabajos | Integrada mediante PR #8 en `283818e`. |
-| D6 · Acabado y prueba integral | D6-T01 a D6-T05 verificadas por DEV. Pendiente el resto de D6. |
+| D6 · Acabado y prueba integral | D6-T01 a D6-T06 verificadas por DEV. Pendiente el resto de D6. |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
@@ -822,5 +822,31 @@ Windows 10.0.26300, Windows PowerShell 5.1.26100.10248, Godot 4.8 estable `6b1d9
 La importación restringida falló al guardar la caché. Se ejecutó Godot con acceso al perfil y la caché. La [primera suite Menu en Chrome](../../builds/mvp/qa/runs/20261229-104009-811-Web/summary.json) pasó las comprobaciones funcionales, pero su captura mostró un solapamiento entre el aviso de recuperación interrumpida y la guía de teclado. El aviso pasó a situarse debajo de la última opción visible. La [comprobación nativa intermedia](../../builds/mvp/qa/runs/20261229-104452-759-Run/summary.json) detectó que faltaba separación con siete opciones y el aviso de error junto al de la copia de seguridad. Se amplió el espacio y se repitieron Menu y Export para verificar el diseño y el paquete corregidos.
 
 Se reutilizan la [mezcla y el silencio de D6-T03 y D6-T04](#d6-t04--sensibilidad-de-cámara-y-pantalla-completa), la [referencia de rendimiento de D6-T02](#resultados-web) y las pruebas web de [D6-T01](#pruebas-de-d6-t01) fuera del recorrido de Pause. Export cubre A y la automatización cubre D sin intervención E. El diff se limita al MVP y el preset histórico de la PoC coincide con el de la base.
+
+**Pendientes.** QA independiente, validación obligatoria de la PoC sobre la candidata final de D6 y aceptación del propietario sobre el MVP integrado.
+
+## D6-T06 · Pantalla de carga e indicador de salud
+
+Candidata con los cambios locales de D6-T06 sobre `9255b4e` en `codex/d6-acabado-prueba-integral`, 29/12/2026. La exportación web muestra la plaza de Barrio Brisa durante el arranque. La barra usa el progreso comunicado por Godot y la pantalla se retira al completar el arranque del motor. El HUD sitúa «Salud 100 %» junto a «T · Teléfono» y comparte su visibilidad.
+
+La [imagen de carga](../../tools/mvp-web/barrio-brisa.png) procede de la plaza renderizada en Godot durante `Run -Hud`. Se aplican las atribuciones del [inventario de recursos del barrio](../ASSET_LICENSES.md). La exportación sirve la imagen junto al HTML para que esté disponible antes de cargar el paquete del juego.
+
+### Reproducción y evidencias
+
+Windows 10.0.26300, Windows PowerShell 5.1.26100.10248, Godot 4.8 estable `6b1d9928d`, Compatibility y GTX 1650. Godot nativo y Google Chrome 159.0.8154.113 visible a 1280 × 720 con Node 22.15.0 y Playwright 1.62.1. Configurar `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D6-T03. Usar el puerto 8070 libre.
+
+~~~powershell
+.\tools\Mvp.ps1 Export
+.\tools\Mvp.ps1 Run -Hud
+.\tools\Mvp.ps1 Web -Suite Startup -Captures
+~~~
+
+- B · [Export](../../builds/mvp/qa/runs/20261229-145900-496-Export/summary.json) PASS. Importación, Rules, Storage, Route y exportación web sin hilos. PCK SHA-256 `BC7D99D7767A0490396AFB21D233975A5F20ECB107ADFB0E7FB099084D1479AD`. Los 11 archivos de avisos y licencias coinciden byte a byte con D6-T05, incluidos los históricos de MakeHuman.
+- C · [Run -Hud](../../builds/mvp/qa/runs/20261229-145446-420-Run/summary.json) PASS. Revisadas [la plaza de día](../../builds/mvp/qa/hud-dia.png) y [de noche](../../builds/mvp/qa/hud-noche.png) con el objetivo de cuatro destinos y el aviso de mochila llena. La prueba comprueba el 100 % en el perfil y la ocultación en menú, fundido de puerta, pausa, teléfono, mapa e inventario. Se repitió para corregir la preparación y el cierre del ensayo, y para retirar una farola que tapaba el primer plano de la imagen de carga.
+- D · [Startup](../../builds/mvp/qa/runs/20261229-150103-417-Web/summary.json) PASS con el PCK definitivo. En Chrome visible y con caché fría, revisadas [la imagen y la barra durante la descarga](../../builds/mvp/qa/web-startup-loading.png) y [la transición al menú 3D de cámara fija](../../builds/mvp/qa/web-startup-menu.png). Intro abre Nueva partida desde el foco inicial del lienzo. El ensayo limita el caudal de Chrome para capturar el avance y comprueba el aviso en español al simular un 503 en el WASM.
+
+La [primera ejecución en Chrome](../../builds/mvp/qa/runs/20261229-145722-699-Web/summary.json) confirmó el arranque y el foco. La descarga de WASM interrumpida mostró que la promesa de arranque de Godot no propaga ese fallo. El HTML pasó a observar la descarga del motor para cerrar el indicador y mostrar el aviso en español. Se repitieron Export y Startup por este cambio.
+
+Se reutilizan las evidencias de [D6-T05](#d6-t05--ayuda-controles-y-créditos) para ayuda, créditos, retorno de foco, captura del puntero, persistencia real y concurrencia. Export cubre A y el preset histórico de la PoC coincide con el de la base.
 
 **Pendientes.** QA independiente, validación obligatoria de la PoC sobre la candidata final de D6 y aceptación del propietario sobre el MVP integrado.

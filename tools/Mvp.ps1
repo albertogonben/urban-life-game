@@ -19,10 +19,11 @@ param(
  [switch]$Weekly,
  [switch]$Map,
  [switch]$Phone,
+ [switch]$Hud,
  [switch]$Nico,
  [switch]$Diego,
  [ValidateSet('All','Rules','Storage','Route')][string]$Scope = 'All',
- [ValidateSet('Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games','Pause','Menu','Stock','Boxes','ListMission','BankCalendar','Daylight','District','Mail','Urgent','Weekly','Map')][string]$Suite,
+ [ValidateSet('Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games','Pause','Menu','Stock','Boxes','ListMission','BankCalendar','Daylight','District','Mail','Urgent','Weekly','Map','Startup')][string]$Suite,
  [switch]$Captures
 )
 . "$PSScriptRoot/Common.ps1"
@@ -35,7 +36,7 @@ if ($StorageProbe -and $Action -ne 'Export') { throw 'StorageProbe requires Expo
 if ($Nico -and $Diego) { throw 'Choose a single model' }
 $model = if ($Diego) { 'diego' } elseif ($Nico) { 'nico' }
 if ($model -and $Action -notin @('Run','Validate')) { throw 'Preview requires Run or Validate' }
-$menuTests = @($Selector,$Games,$Pause,$Menu,$Stock,$Boxes,$Bank,$ListMission,$Daylight,$District,$Mail,$Urgent,$Weekly,$Map,$Phone | Where-Object { $_ })
+$menuTests = @($Selector,$Games,$Pause,$Menu,$Stock,$Boxes,$Bank,$ListMission,$Daylight,$District,$Mail,$Urgent,$Weekly,$Map,$Phone,$Hud | Where-Object { $_ })
 if ($menuTests.Count -and ($model -or $Action -ne 'Run' -or $menuTests.Count -gt 1)) { throw 'Choose one menu test for Run without model flags' }
 if ($Action -eq 'Serve') {
  & "$PSScriptRoot/Serve-Web.ps1" -Mvp -Port $Port
@@ -47,7 +48,7 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 if (!(Test-Path "$source/builds/.gdignore")) { New-Item "$source/builds/.gdignore" -ItemType File | Out-Null }
 $timer = [Diagnostics.Stopwatch]::StartNew()
 $catalog = @('import','Rules','Storage','Route','native','rig','export','notices',
- 'Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games','Pause','Menu','Stock','Boxes','ListMission','BankCalendar','Daylight','District','Mail','Urgent','Weekly','Map')
+ 'Journey','Persistence','Faults','Saves','Migration','Performance','Nico','Diego','Selector','Games','Pause','Menu','Stock','Boxes','ListMission','BankCalendar','Daylight','District','Mail','Urgent','Weekly','Map','Startup')
 $fast = $Scope -in @('Rules','Storage')
 $cases = @(
  if ($Action -eq 'Web') { $Suite }
@@ -77,6 +78,7 @@ try {
    'assets/audio/mvp','scenes/player','scenes/world','scenes/camera','scenes/mvp',
    'scripts/mvp','scripts/player.gd*','scripts/orbit_camera.gd*','scripts/humanoid.gd*',
    'scripts/neighborhood.gd*','scripts/rivermont_assets.gd*','tests/mvp','tools/Write-Notices.gd*')
+ if ($Action -eq 'Export') { $inputs += 'tools/mvp-web/loading.html' }
  if ($fast) { $inputs = @('scripts/mvp/session','scripts/mvp/storage','tests/mvp/*.gd') }
  foreach ($pattern in $inputs) {
   $parent = Split-Path $pattern
@@ -104,7 +106,7 @@ try {
   if ($QuitAfter -gt 0) { $options += @('--quit-after',"$QuitAfter","--","--capture-mvp") }
   New-Item -ItemType Directory -Force -Path "$out/qa" | Out-Null
   if ($menuTests.Count) {
-   $trial = if ($Phone) { 'phone_route' } elseif ($Map) { 'map_route' } elseif ($Weekly) { 'weekly_route' } elseif ($Urgent) { 'urgent_route' } elseif ($Mail) { 'mail_route' } elseif ($District) { 'district' } elseif ($Daylight) { 'daylight' } elseif ($ListMission) { 'list_route' } elseif ($Bank) { 'bank' } elseif ($Boxes) { 'boxes' } elseif ($Stock) { 'stock' } elseif ($Menu) { 'menu' } elseif ($Pause) { 'pause' } elseif ($Games) { 'games' } else { 'selector' }
+   $trial = if ($Hud) { 'hud' } elseif ($Phone) { 'phone_route' } elseif ($Map) { 'map_route' } elseif ($Weekly) { 'weekly_route' } elseif ($Urgent) { 'urgent_route' } elseif ($Mail) { 'mail_route' } elseif ($District) { 'district' } elseif ($Daylight) { 'daylight' } elseif ($ListMission) { 'list_route' } elseif ($Bank) { 'bank' } elseif ($Boxes) { 'boxes' } elseif ($Stock) { 'stock' } elseif ($Menu) { 'menu' } elseif ($Pause) { 'pause' } elseif ($Games) { 'games' } else { 'selector' }
    Invoke-MvpGodot $exe @('--path',$ProjectRoot,'--fixed-fps','60','--quit-after','600','--script',"res://tests/mvp/$trial.gd") "$trial.log"
    if (!(Select-String -Quiet -Path "$($report.directory)/$trial.log" -Pattern "$trial complete")) { throw "Incomplete $trial trial" }
    $prefix = if ($Phone) { 'phone' } elseif ($Map) { 'map' } elseif ($ListMission) { 'list' } elseif ($Mail) { 'mail' } elseif ($Urgent) { 'urgent' } elseif ($Weekly) { 'weekly' } else { $trial }
@@ -140,6 +142,7 @@ try {
  $web = "$ProjectRoot/builds/mvp/web"
  New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
  Invoke-MvpGodot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
+ Copy-Item "$source/tools/mvp-web/barrio-brisa.png" "$web/barrio-brisa.png"
  $pack = Get-Content "$($report.directory)/export.log" -Raw
  foreach ($clip in Get-ChildItem "$source/assets/audio/mvp" -Filter '*.ogg') {
   if (!$pack.Contains("assets/audio/mvp/$($clip.Name).import")) { throw "Missing $($clip.Name)" }
@@ -180,7 +183,7 @@ try {
    'Woman Casual - Quaternius - neighbor.glb (idle)',
    'Man - Quaternius - courier.glb (idle)',
    'CC0 1.0 (CC0.txt)') | Set-Content "$web/licenses/NPC.txt" -Encoding ASCII
- foreach ($name in @('index.html','index.js','index.pck','index.wasm','THIRD_PARTY_NOTICES.txt',
+ foreach ($name in @('index.html','index.js','index.pck','index.wasm','barrio-brisa.png','THIRD_PARTY_NOTICES.txt',
   'licenses/Audio.txt','licenses/Diego.txt','licenses/Nico.txt','licenses/NPC.txt','licenses/Lu.txt','licenses/Street.md','licenses/CC0.txt','licenses/makehuman/LICENSE.md',
   'licenses/makehuman/LICENSE.ASSETS.md','licenses/makehuman/procedencia.json')) {
   if (!(Get-Item "$web/$name").Length) { throw "Missing $name" }

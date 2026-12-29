@@ -65,6 +65,7 @@ var actions: Label
 var pause: Label
 var warning: Label
 var phone_hint: Label
+var health: Label
 var stock := StockPanel.new()
 var bank := BankPanel.new()
 var district_map := BrisaMap.new()
@@ -120,6 +121,7 @@ func _ready() -> void:
  pause = card(20)
  warning = card(17,Color.WHITE,GOLD)
  phone_hint = card(17,MINT)
+ health = card(17,Color.WHITE,MINT)
  add_child(stock)
  add_child(bank)
  minimap.mini = true
@@ -142,7 +144,7 @@ func show_text(label: Label, value: String, at: Vector2, align := 0.0) -> void:
  label.show()
 
 func hide_exploration() -> void:
- for item in [objective,wallet,hint,marker,notice,pause,warning,phone_hint,minimap,$Prompt]:
+ for item in [objective,wallet,hint,marker,notice,pause,warning,phone_hint,health,minimap,$Prompt]:
   item.hide()
 
 func open_counter(session: Session, box_available: bool) -> void:
@@ -485,8 +487,10 @@ func refresh(session: Session, switching: bool, at_limit: bool, delta: float, au
   show_text(wallet,tr("%s     /     %d urbanitos") % [time,session.balance],Vector2(size.x-24,22),1)
  var exploring := dialog == Dialog.NONE and not switching
  phone_hint.visible = exploring and session.controlled
+ health.visible = phone_hint.visible
  if phone_hint.visible:
   show_text(phone_hint,tr("T · Teléfono"),Vector2(24,size.y-64))
+  show_text(health,tr("Salud 100 %"),phone_hint.position+Vector2(phone_hint.size.x+8,0))
  minimap.visible = exploring
  var goal := objective_text(session)
  objective.visible = exploring and not goal.is_empty()
