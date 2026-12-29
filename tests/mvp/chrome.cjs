@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { mkdtempSync } = require('node:fs');
 const { resolve } = require('node:path');
 const stockTrial = process.argv.includes('--stock');
-const listTrial = process.argv.includes('--list-mission');
+const listCloseTrial = process.argv.includes('--list-close-during-save');
+const listTrial = process.argv.includes('--list-mission') || listCloseTrial;
 const boxTrial = process.argv.includes('--boxes') || listTrial;
 const url = 'http://127.0.0.1:8070/?qa=1';
 
@@ -470,7 +471,49 @@ const url = 'http://127.0.0.1:8070/?qa=1';
     assert.equal((await state()).list_remaining,0);
     assert.equal((await state()).list_step,'DELIVER');
     await plaza();
+    if (listCloseTrial) {
+     await page.evaluate(() => {
+      const request = navigator.locks.request.bind(navigator.locks);
+      navigator.locks.request = (name,options,callback) => request(name,options,async lock => {
+       if (name==='ulg.mvp.qa.slot-1.') {
+        await new Promise(resolve => { window.releaseListSave = resolve; });
+       }
+       return callback(lock);
+      });
+     });
+    }
     await press('e');
+    if (listCloseTrial) {
+     await wait(() => window.releaseListSave && window.mvpQA.list_step==='COMPLETE');
+     assert.deepEqual(await read(page),result);
+     const noticeBeforeSave = (await state()).notice;
+     const closeAttempt = Promise.race([
+      page.waitForEvent('close',{timeout:5000}).then(()=>false),
+      page.waitForEvent('dialog',{timeout:5000}).then(async dialog => {
+        assert.equal(dialog.type(),'beforeunload');
+        await dialog.dismiss();
+        return true;
+      })
+     ]);
+     const [keptOpen] = await Promise.all([closeAttempt,page.close({runBeforeUnload:true})]);
+     if (!keptOpen) {
+      await context.close();
+      context = await reopen();
+      page = context.pages()[0];
+      await page.goto(url);
+      const reopened = (await read(page)).auto.completed;
+      assert.deepEqual(reopened,['MIS-001','MIS-002','MIS-003'],
+       `Chrome closed during MIS-003 and reopened with ${reopened.join(', ')}; notice was ${JSON.stringify(noticeBeforeSave)}`);
+      assert.fail('Closing during the pending write should request confirmation');
+     }
+     assert.doesNotMatch(noticeBeforeSave,/Ya formas parte/);
+     await page.evaluate(() => window.releaseListSave());
+     await wait(() => window.mvpQA.notice.includes('Ya formas parte'));
+     assert.deepEqual((await read(page)).auto.completed,['MIS-001','MIS-002','MIS-003']);
+     assert.ok(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload',{cancelable:true}))));
+     console.log('MIS-003 close declined: prior point while pending, verified checkpoint at first success notice');
+     if (!(await state()).active) await resume();
+    }
     await wait(()=>window.mvpQA.list_step==='COMPLETE' && window.mvpQA.notice.includes('Ya formas parte'));
     await press('e');
     const finished = await state();
@@ -628,7 +671,7 @@ const url = 'http://127.0.0.1:8070/?qa=1';
    await page.keyboard.down('Enter');
    await page.keyboard.up('Enter');
    await wait(()=>window.mvpQA.balance===14 && window.mvpQA.free===8);
-   assert.match((await state()).stock.message,/2 × Pan.*6 CR/);
+   assert.match((await state()).stock.message,/2 × Pan.*6 urbanitos/);
    await press('i');
    await dialog('INVENTORY');
    assert.equal((await state()).stock.rows,2);

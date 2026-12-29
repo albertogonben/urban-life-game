@@ -10,13 +10,13 @@ Rama activa `codex/d6-acabado-prueba-integral` desde `283818e`. F5 conserva la P
 | D3 · Compras y caja | Integrada por el propietario mediante PR #6 en `18d5c12`. |
 | D4 · Compra guiada y banco | Integrada por el propietario mediante PR #7 en `c7cdc7a`. |
 | D5 · Barrio y trabajos | Integrada mediante PR #8 en `283818e`. |
-| D6 · Acabado y prueba integral | D6-T01 a D6-T06 verificadas por DEV. Pendiente el resto de D6. |
+| D6 · Acabado y prueba integral | Cerrada con aceptación funcional definitiva del MVP sobre `ab07e71` y los cambios locales de D6-T08 y D6-T09. QA verificó MIS-003. Las pausas nocturnas quedan en observación sin bloquear el cierre. |
 
 **D1.** T01 base ejecutable, T02 estudio y exterior, T03 mercado y NPC, T04 MIS-001 y T05 persistencia completadas por DEV. Ver la integración en T06.
 
 **Decisiones.** El [GDD 1.45](Urban_Life_Game_GDD_MVP.md) fija el diseño y el [plan 01](Urban_Life_Plan_Tecnico_MVP.md) propone la secuencia. Preservar la PoC por separado. Solo el propietario fusiona PR desde GitHub. Prueba de juego y aceptación del propietario en D6.
 
-**Próximo paso.** Continuar D6 según autorización del propietario.
+**Estado actual.** D6 cerrada. La [candidata aceptada](#cierre-técnico-de-d6) queda local en la rama de la entrega.
 
 ## D1-T01 · Base ejecutable
 
@@ -850,3 +850,200 @@ La [primera ejecución en Chrome](../../builds/mvp/qa/runs/20261229-145722-699-W
 Se reutilizan las evidencias de [D6-T05](#d6-t05--ayuda-controles-y-créditos) para ayuda, créditos, retorno de foco, captura del puntero, persistencia real y concurrencia. Export cubre A y el preset histórico de la PoC coincide con el de la base.
 
 **Pendientes.** QA independiente, validación obligatoria de la PoC sobre la candidata final de D6 y aceptación del propietario sobre el MVP integrado.
+
+## D6-T07 · Verificación técnica de la candidata final
+
+Rama `codex/d6-acabado-prueba-integral`, commit `ab07e716b270feef644a7c17c0b627a7d623852c`. Árbol de trabajo limpio al comenzar. Se extrajo `git archive --format=tar ab07e71` por separado en `builds/d6-t07-ab07e71/mvp` y `builds/d6-t07-ab07e71/poc`. El resumen del MVP indica `unversioned`. El [archivo de entrada](../../builds/d6-t07-ab07e71/candidate.tar) lleva el commit en su cabecera PAX y tiene SHA-256 `E0397A3DEB0CB437B39AA7F3F02E19C819687705A99CF53C71F722BF9359577D`.
+
+Windows 10.0.26300, Windows PowerShell 5.1.26100.10248, Intel Core i5-13600K, 31,75 GiB de RAM y NVIDIA GeForce GTX 1650 mediante ANGLE D3D11 y WebGL 2. Godot 4.8 estable `6b1d9928d`, Compatibility, exportación sin hilos. Google Chrome 159.0.8154.113 visible, área y búfer de 1280 × 720, escala de píxel 1, Node 22.15.0 y Playwright 1.62.1. `GODOT_PATH` y `PLAYWRIGHT_MODULE` según D6-T03.
+
+### Integración y exportaciones
+
+- **B · MVP.** En la copia `mvp`, `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Mvp.ps1 Export` completó importación, Rules, Storage, Route y exportación con avisos. El [PCK histórico](../../builds/mvp/web/index.pck) coincide con D6-T06 (`BC7D99D7767A0490396AFB21D233975A5F20ECB107ADFB0E7FB099084D1479AD`). Su resumen indica `9255b4e + local changes` y carece de inventario de las entradas. El [nuevo Export](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/runs/20261229-150723-188-Export/summary.json) identifica la exportación de D6-T07 con PCK SHA-256 `51CA41099438DFCA9361CCF7656ECE9631724D9E0A967A5514FF3E5846888360`. Ambos contienen el mismo listado de recursos y coinciden byte a byte en el HTML, imagen de carga, JS y WASM. Los avisos y licencias coinciden salvo los finales de línea de `makehuman/procedencia.json`.
+- **PoC.** En la copia `poc`, `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Export-Web.ps1` completó Validate y exportación. [Integración](../../builds/d6-t07-ab07e71/poc/builds/qa/integration.log) con 41 comprobaciones y cero fallos, [movimiento](../../builds/d6-t07-ab07e71/poc/builds/qa/motion.log) con cero fallos y [exportación](../../builds/d6-t07-ab07e71/poc-export-retry.log) con avisos. PCK PoC SHA-256 `D349781991F223FEC6077BC9CD9613844613584D946E6E1A32B8D73A977B3740`. Se verificó que los PCK históricos del MVP y la PoC conservaron sus huellas. Los primeros intentos restringidos de importación registraron `Safe save failed`. Las exportaciones válidas se ejecutaron con acceso al perfil y la caché de Godot. Validación de la PoC en headless y exportación, según el alcance de D6-T07.
+- **C · Evidencia reutilizada.** [Run -Hud de D6-T06](#reproducción-y-evidencias) para presentación y ocultación del HUD, con las vistas [diurna](../../builds/mvp/qa/hud-dia.png) y [nocturna](../../builds/mvp/qa/hud-noche.png). El cambio final de D6-T06 entre esa prueba y Export se limitó al manejo de fallo de descarga en el HTML. La legibilidad en la exportación se revisa en Chrome.
+
+### Chrome visible y cotejo con 07I
+
+Desde `builds/d6-t07-ab07e71`, ejecutar en serie. Cada prueba de recorrido crea un perfil persistente aislado. `web.ps1` levanta `Mvp.ps1 Serve` sobre el nuevo PCK y mantiene el mismo origen entre pestañas y reaperturas.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\web.ps1 Startup
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\web.ps1 Journey nico
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\web.ps1 Journey diego
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\web.ps1 Signs
+~~~
+
+- **D · Arranque.** [Startup](../../builds/d6-t07-ab07e71/startup.log) PASS. Caché fría, imagen y avance de barra, menú 3D de cámara fija, primer foco del lienzo e Intro para abrir el selector. Ante un 503 simulado del WASM, aviso legible en español. Se repitió porque cambió la procedencia del PCK y es la primera transición del recorrido.
+- **D · Nico.** [Recorrido](../../builds/d6-t07-ab07e71/nico.log) desde partida nueva hasta MIS-003, con automático a las 10:00, 68 urbanitos, 45 XP y mochila vacía. En la misma partida se ofrecieron MIS-004, MIS-005 y MIS-006. Se completó el correo a la vecina y, tras la espera, al buzón del estanque. Se conservó el manual anterior a la segunda entrega. Tras volver al menú y reabrir Chrome, Continuar recuperó a Nico en el estudio a las 11:10 con 92 urbanitos, 55 XP y dos entregas. La carga manual recuperó las 10:13, 76 urbanitos, 50 XP y una entrega. Identidad, huecos, fecha, espera y avisos comprobados. Se rechazó el intento de guardar desde la pestaña con el estado del fin del tutorial. Se verificaron captura, liberación del puntero, foco y vuelta al juego con teclado y ratón.
+- **Incidencia del ensayo de Nico.** Tras pasar la recuperación de ambos puntos, una comprobación heredada comparó el guardado final con la copia del final del tutorial. Se movió esa comprobación al final del tutorial en el [adaptador de Playwright](../../builds/d6-t07-ab07e71/integrated.cjs). La traza conserva las comprobaciones válidas del recorrido y la aserción posterior. [Signs](../../builds/d6-t07-ab07e71/signs.log) volvió a cargar ambos puntos reales de Nico con el mismo perfil y confirmó sus valores y su identidad, sin repetir el tutorial ni los repartos.
+- **D · Diego.** [Recorrido](../../builds/d6-t07-ab07e71/diego.log) PASS. Partida independiente con MIS-001–003 y el mismo resultado del tutorial. Confirmadas las tres ofertas, primer correo a la ventanilla y segundo al buzón de Los Olmos, con los cobros previstos y un punto automático por entrega. El manual preservó la primera. Tras volver al menú y reabrir Chrome, Continuar recuperó a Diego en el estudio a las 11:08 con 88 urbanitos y 55 XP. El manual recuperó las 10:15, 76 urbanitos y 50 XP. Comprobados conflicto entre pestañas, foco, captura y liberación del puntero. Los dos recorridos cubrieron los cuatro destinos de MIS-004.
+- **07I · Lectura.** Se distinguen Urban Life, Rivermont y Barrio Brisa en el [menú](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/web-startup-menu.png) y la [carga](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/web-startup-loading.png), con fondos y composición diferentes. A 1280 × 720 se leen «Nº 12», Mercado Brisa, Café Rivermont, Floristería, el HUD y las indicaciones del [mapa](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/d6-t07-nico-mapa.png) y las ofertas. El marcador del comerciante deja libre el rótulo interior en el [mostrador](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/d6-t07-nico-merchant.png). La evidencia de contraste de [D6-T05](#d6-t05--ayuda-controles-y-créditos) sigue aplicando a la ayuda y los créditos.
+- **07I · Señales.** Se añadió una inspección dirigida porque [la vista nocturna de D6-T01](../../builds/mvp/qa/web-games-district-br-e-noche.png) tenía parte de la señal tapada por el personaje. En la candidata se leen el aviso [Puente en obras](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/d6-t07-07i-puente.png) en BR-E desde un lateral, la marca [Correo](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/d6-t07-07i-buzon.png) y el nombre y horario de la [ventanilla](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/d6-t07-07i-banco.png).
+- **07I · Cobertura pendiente.** Las calles del plano carecen de etiquetas. En el recorrido revisado no se acreditan placas con sus nombres ni un sistema de señales direccionales. El menú acredita el nombre tipográfico y existe [un icono urbano](../../assets/ui/icon.svg). Falta evidencia del logotipo que los compone juntos, de una revisión exhaustiva de logotipos comerciales y señales y del cotejo directo de todas las maquetas UX-01 a UX-11. La imagen de carga se acredita al arrancar el motor. La preparación de una partida desde el menú carece de evidencia de esa imagen.
+
+Playwright cubrió la interacción de D sin intervención E.
+
+Se reutilizan [D2-T02/T03](#d2-t02--guardado-y-recuperación-v2--24-de-diciembre-de-2026) y [D2-T07](#d2-t07--gestión-de-las-tres-ranuras--26-de-diciembre-de-2026) para recuperación, migración y aislamiento de ranuras. [D3-T02 y D3-T03](#d3-t02--inventario-y-mostrador) cubren fondos y huecos insuficientes, protección y devolución exterior de la caja. [D4-T01 a D4-T04](#d4-t01--ventanilla-crédito-y-guardado) cubren crédito, calendario, caducidad de MIS-003 y horario. [D5-T02 a D5-T04](#d5-t02--correo-del-barrio) cubren variantes de correo nocturno, flujo completo de MIS-005, caducidad, pedido parcial de MIS-006 y umbrales de XP. Las reglas específicas de los trabajos repetibles y sus ensayos no cambiaron desde D5. En la candidata se comprueban las transiciones nuevas desde la partida creada, el desbloqueo efectivo de las tres ofertas y la repetición sin modificar datos de partida. [D5-T05/T06](#d5-t05--mapa-y-minimapa), [D6-T01](#pruebas-de-d6-t01) y [D6-T03 a D6-T05](#d6-t03--audio-del-mvp-de-barrio-brisa) aportan cobertura del teléfono y el mapa, población, audio, controles y configuración.
+
+### Rendimiento en Chrome
+
+[D6-T02](#resultados-web) es la referencia comparativa. Se repiten sus seis casos porque D6-T03 añadió audio en ejecución durante el circuito y D6-T06 modificó el HUD visible. El comando de D6-T07 conserva `node tests/mvp/games.cjs --population-performance --port=8078` en la copia del MVP.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\web.ps1 Performance
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\web.ps1 Performance -Sample 15-night
+~~~
+
+Mismo circuito exterior de la plaza a las terrazas y vuelta, con calentamiento separado, 120 s de `frame_post_draw` y mínimo de 375 m. Nico, población de 10, 15 o 20 decorativos, comienzo a las 10:00 o 22:00 según la fase y HUD de FPS oculto. Teclado automatizado y giros relativos de prueba bajo captura real de Chrome. Sin grabación ni capturas durante las muestras.
+
+La [tanda principal](../../builds/d6-t07-ab07e71/performance.log) completó los seis casos sin invalidaciones por foco, visibilidad, puntero, contexto gráfico o cambio de fase. Las [series de fotogramas](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/performance-population-Go97Lp/) conservan los intervalos y la distancia recorrida.
+
+| Decorativos | Fase | Duración (s) | Distancia (m) | FPS medios | P95 (ms) | P99 (ms) | Máximo (ms) | Intervalos > 33,33 ms | Pausas > 100 ms |
+|---:|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | Día | 120,00 | 414,57 | 60,00 | 17,4 | 18,2 | 26,9 | 0 | 0 |
+| 10 | Noche | 120,00 | 413,67 | 60,00 | 17,5 | 18,4 | 31,4 | 0 | 0 |
+| 15 | Día | 120,00 | 414,20 | 60,00 | 17,5 | 18,3 | 27,1 | 0 | 0 |
+| 15 | Noche | 120,00 | 414,57 | 56,93 | 18,7 | 19,6 | 28,5 | 0 | 0 |
+| 20 | Día | 120,01 | 412,62 | 56,94 | 18,7 | 19,8 | 27,7 | 0 | 0 |
+| 20 | Noche | 120,01 | 412,92 | 56,89 | 18,7 | 20,0 | 31,8 | 0 | 0 |
+| 15 | Noche, repetición | 120,00 | 413,97 | 58,74 | 18,3 | 19,2 | 474,0 | 6 | 1 |
+
+Las tres últimas muestras de la tanda principal quedaron por debajo del objetivo de 60 FPS. Los seis casos de esa tanda mantuvieron los intervalos por debajo del umbral de 33,33 ms. La cadencia de 15 de noche fue de 56,85 a 57,00 FPS en segmentos de 20 s. Se repitió ese caso con un perfil nuevo porque corresponde a la densidad habitual y la repetición previa de D6-T02 rondó los 60 FPS. El alcance cuantitativo de este ensayo es exterior. Las puertas y transiciones interiores se observaron durante el recorrido funcional.
+
+**Incidencia de rendimiento.** La [repetición nocturna con 15](../../builds/d6-t07-ab07e71/performance-15-night-repeat.log) registró 474 ms entre dos fotogramas de Godot a los 35,19 s y 153,31 m acumulados, en exterior y con captura, foco y contexto gráfico conservados. El intervalo supone un corte de casi medio segundo en la cadencia del juego. En ambas tandas se completó el circuito. La pausa es del mismo orden que las de la primera pasada nocturna de D6-T02. Su causa y frecuencia quedan abiertas. [Serie de la repetición](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/performance-population-0Gv9XM/15-night.json).
+
+### Entrega a QA independiente
+
+Candidata `ab07e71` en `codex/d6-acabado-prueba-integral`. Usar el [paquete local](../../builds/d6-t07-ab07e71/mvp/builds/mvp/web/index.html) con el SHA-256 indicado en Export. Desde la copia `mvp`, `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Mvp.ps1 Serve -Port 8070` sirve el paquete existente. QA puede reutilizar la exportación, la validación aislada de la PoC, las capturas nativas y las series web de la candidata, y comprobar en su conversación el arranque y recorrido crítico con automatización independiente.
+
+**Pendientes.** Criterios de 07I detallados arriba, pausa intermitente con 15 de noche, revisión independiente y prueba integrada del propietario. La facilidad de orientarse sin instrucciones externas, la calibración de plazos y recompensas y las preferencias de control quedan para esa prueba de juego. La aceptación funcional corresponde al propietario tras la revisión integrada. El único cambio local rastreado de esta tarea es este seguimiento. Al cierre se volvieron a comprobar los SHA-256 de los dos paquetes probados y de los dos PCK históricos.
+
+## D6-T08 · Presentación de 07I
+
+Cambios locales sobre la base autorizada `ab07e71` en `codex/d6-acabado-prueba-integral`. Copia aislada sin metadatos Git, extraída del [archivo de entrada de D6-T07](../../builds/d6-t07-ab07e71/candidate.tar) y actualizada con los archivos de T08.
+
+- **Marca y preparación.** El [menú](../../scripts/mvp/selector.gd) compone el símbolo urbano con «Urban Life» y mantiene «Rivermont / Barrio Brisa» sobre la cámara fija. Tras confirmar una partida nueva, la [entrada al estudio](../../scripts/mvp/main.gd) presenta la imagen de Barrio Brisa y el indicador indeterminado durante la preparación. El dibujo precede al trabajo y la vista se retira al entrar al estudio o al devolver el control a las ranuras si la elegida entra en conflicto. Arranque web y fundidos de puertas conservan sus recorridos.
+- **Orientación física.** Seis paneles en farolas existentes, con letras claras sobre esmalte oscuro y gálibo peatonal superior a 2,4 m. Se cotejaron [trazado y destinos](../../scripts/mvp/brisa_navigation.gd), [anclajes](../../scripts/mvp/brisa_routes.gd), textos de MIS-004 y MIS-005 y las zonas de 07B. Las flechas señalan mercado, ventanilla, plaza, carga, buzones, soportales, terrazas, bulevar y muelles. [Fuente Blender y procedencia](../ASSET_LICENSES.md#d6-t08--identidad-y-orientación-de-barrio-brisa).
+- **Nomenclatura.** El propietario aprobó «Paseo de Brisa» para el tramo comercial, «Calle de los Olmos» para el eje residencial al sur del cruce de Los Olmos, «Avenida de las Terrazas» para el eje oeste y «Bulevar de los Muelles» para el eje sureste. Las cuatro placas se modelaron en Blender y se integraron mediante el GLB de orientación. Cada una se monta sobre el panel direccional de la farola elegida, con el mismo esmalte, rotulación y sistema de colisión.
+- **Fachadas.** Mercado Brisa, Café Rivermont y Floristería tienen rótulos tipográficos propios, con colores y toldos que los distinguen. Cotejados con [Street Showcase](../../art_lab/street_showcase/blender/build.py), el [paseo de D1](../../tools/build_brisa_d1.py) y las capturas de D6-T07. Se conserva el arte. Queda por contrastar si el propietario prevé variantes gráficas adicionales para las marcas comerciales.
+
+### Cotejo de UX con las revisiones vigentes
+
+Se usaron las descripciones del [GDD](Urban_Life_Game_GDD_MVP.md#ux-01--hud-de-exploración-validado-para-el-diseño-del-mvp) y las capturas reproducibles de la implementación. Las maquetas originales y las imágenes de referencia privadas no están en la copia disponible. Queda pendiente su cotejo visual directo.
+
+| Referencia | Criterios observados y decisiones |
+|---|---|
+| UX-01 | Tarjetas de exploración en las esquinas, centro libre y minimapa circular. Objetivo largo y contraste nocturno en [D6-T06](#d6-t06--pantalla-de-carga-e-indicador-de-salud). |
+| UX-02 | Oferta sobre la escena, encuadre conservado, reloj y saldo a la derecha, datos del encargo y acción de teclado abajo. [Oferta de D6-T07](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/d6-t07-nico-pedido-oferta.png). |
+| UX-03 | Teléfono a la derecha con cuatro aplicaciones y escena visible. [Portada](../../builds/mvp/qa/web-games-phone-inicio.png) y [recorrido de D5-T06](#d5-t06--teléfono). |
+| UX-04 | Mapa con lugares a la izquierda, norte fijo, ruta y destino del encargo. [Mapa de D6-T07](../../builds/d6-t07-ab07e71/mvp/builds/mvp/qa/d6-t07-nico-mapa.png) y [D5-T05](#d5-t05--mapa-y-minimapa). |
+| UX-05C | Huecos individuales, candado y acciones contextuales. Se sustituyó «CR», unidad histórica descartada por GDD-046, por «urbanito» o «urbanitos» en la [mochila](../../builds/d6-t08/mvp/builds/qa/stock-protected.png). |
+| UX-06 | Catálogo y detalle de compra separados, horario, cantidades y confirmación. Se corrigió la misma unidad histórica en [precios y saldo](../../builds/d6-t08/mvp/builds/qa/stock-review.png) y en el [recibo](../../builds/d6-t08/mvp/builds/qa/stock-receipt.png). |
+| UX-07 | Menú 3D de cámara fija, marca compuesta, foco por teclado y carga diferenciada. La entrada conjunta «Cargar y gestionar partidas» también da acceso a las ranuras vacías. La regla textual de ocultar la carga cuando no hay partidas se deja para una decisión de navegación. |
+| UX-08B | Selector y miniaturas de los modelos jugables, edición de nombre y confirmación previa a la entrada. [D2-T06](#d2-t06--selector-3d-y-miniaturas--26-de-diciembre-de-2026). |
+| UX-09 | Tres ranuras, ficha y distinción del punto manual y automático. Evidencia de reapertura y concurrencia reutilizada de [D6-T07](#d6-t07--verificación-técnica-de-la-candidata-final). |
+| UX-10 | Pausa sobre la cámara de juego, estado actual y guardado, configuración y vuelta por teclado. [D6-T04](#d6-t04--sensibilidad-de-cámara-y-pantalla-completa) y [D6-T05](#d6-t05--ayuda-controles-y-créditos). La incidencia de pausa nocturna queda fuera de T08. |
+| UX-11 | Tarjeta de resultado con icono y texto, aviso especial del tutorial y aviso crítico persistente. [Recompensa](../../builds/mvp/qa/reward.png) y [evidencias de D6-T07](#d6-t07--verificación-técnica-de-la-candidata-final). |
+
+### Pruebas de D6-T08
+
+Windows 10.0.26300, Windows PowerShell 5.1, Godot 4.8 estable `6b1d9928d`, Compatibility, NVIDIA GeForce GTX 1650 y Blender 4.5.9 LTS. Para Chrome, usar `PLAYWRIGHT_MODULE` y `GODOT_PATH` de D6-T03. Las capturas son de 1280 × 720.
+
+- **A y B · MVP.** `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Mvp.ps1 Export` desde la copia de T08. [Resumen PASS](../../builds/d6-t08/mvp/builds/mvp/qa/runs/20261229-163154-565-Export/summary.json) con importación, Rules, Storage, Route, paquete sin hilos y avisos. Route verifica los pasos y fundidos de puertas y los itinerarios con las nuevas colisiones aéreas. Rules y Storage forman parte de Export. Se reutiliza [D6-T07](#d6-t07--verificación-técnica-de-la-candidata-final) para el resto de lógica, persistencia real, conflictos y reanudación. Los primeros intentos restringidos fallaron por `Safe save failed`. El primer ensayo con acceso a caché superó Route y detectó recursos ausentes del paquete. Se repitió Export después de declarar los recursos en el preset MVP y reubicar dos señales. PCK SHA-256 `C6EC221C2AB686E193018E42FC99B3F3C466D97E0A9502DDA876AAA8ED3EF6F2`.
+- **C · Godot nativo.** [Ensayos](../../builds/d6-t08/native.ps1) con importación, [contraste y preparación](../../builds/d6-t08/presentation-native.log), [inventario y mostrador](../../builds/d6-t08/stock-native.log) y [selector](../../builds/d6-t08/selector-native.log). Se corrigieron dos montajes ocultos por árboles. El [paseo](../../builds/d6-t08/mvp/builds/qa/t08-mercado-dia.png), el [cruce central](../../builds/d6-t08/mvp/builds/qa/t08-cruce-central-noche.png), [Los Olmos](../../builds/d6-t08/mvp/builds/qa/t08-olmos-noche.png), el [cruce sur](../../builds/d6-t08/mvp/builds/qa/t08-cruce-sur-noche.png), [las Terrazas](../../builds/d6-t08/mvp/builds/qa/t08-terrazas-dia.png) y [los muelles](../../builds/d6-t08/mvp/builds/qa/t08-muelles-noche.png) se inspeccionaron a las 10:00 y 22:00. El ensayo local de comercio necesitó el tercer parámetro vigente de `update_route` para llegar al catálogo.
+- **D · Chrome visible.** `powershell.exe -NoProfile -ExecutionPolicy Bypass -File builds/d6-t08/web.ps1` desde la raíz. Node 22.15.0, Playwright 1.62.1 y Chrome 159.0.8154.113 a 1280 × 720, puerto 8078, PCK de Export. [Arranque PASS](../../builds/d6-t08/startup-web.log) con caché fría, [carga inicial](../../builds/d6-t08/mvp/builds/mvp/qa/web-startup-loading.png), progreso y aviso de fallo en español. [Presentación PASS](../../builds/d6-t08/presentation-web.log) con [menú y logotipo](../../builds/d6-t08/mvp/builds/mvp/qa/t08-web-menu.png), [preparación animada](../../builds/d6-t08/mvp/builds/mvp/qa/t08-web-preparacion.png), selección por teclado, entrada con [Nico](../../builds/d6-t08/mvp/builds/mvp/qa/t08-web-nico-estudio.png) y [Diego](../../builds/d6-t08/mvp/builds/mvp/qa/t08-web-diego-estudio.png), persistencia del primer punto, captura y recuperación del puntero tras cambiar de pestaña. Con Nico se comprobó también el fundido al salir y la lectura del primer panel en el [paseo](../../builds/d6-t08/mvp/builds/mvp/qa/t08-web-paseo.png). El ensayo retuvo la devolución de Web Locks para capturar el indicador mientras el guardado seguía pendiente. Diego completó la transición ordinaria. Prueba E omitida por cobertura de Playwright.
+- **PoC.** `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Export-Web.ps1` en la copia `builds/d6-t08/poc` de la candidata, por el preset compartido y el escaneo de recursos del editor. [Integración](../../builds/d6-t08/poc/builds/qa/integration.log) con 41 comprobaciones, [movimiento](../../builds/d6-t08/poc/builds/qa/motion.log) con cero fallos y [exportación](../../builds/d6-t08/poc-export.log) superada. El inventario de recursos que lista el exportador coincide con el de la PoC de D6-T07. PCK PoC SHA-256 `DE5CE131C169DE48562A8BDC749FBB29AE56E0B665DDAE4496BA3273FED8DF40`. Los PCK históricos del MVP y la PoC conservan sus huellas de D6-T07.
+
+### Lectura de las cuatro placas aprobadas
+
+Cambios locales de D6-T08 con el [GLB de orientación](../../assets/environment/brisa_signs.glb) regenerado mediante Blender 4.5.9 LTS e importado en Godot 4.8 estable, Compatibility y GTX 1650. La [prueba nativa](../../builds/d6-t08-placas/tests/mvp/placas.gd) usa el ciclo de iluminación del juego y una cámara a 1,65 m de altura, con capturas a 1280 × 720. La inspección confirma que se lee cada nombre completo a las 10:00 y a las 22:00. En el Paseo se repitieron únicamente sus dos tomas desde una posición de paso con visibilidad tras detectar que un árbol ocultaba la placa desde el primer punto.
+
+| Placa | 10:00 | 22:00 |
+|---|---|---|
+| Paseo de Brisa | [Día](../../builds/d6-t08-placas/builds/qa/placas-paseo-dia.png) | [Noche](../../builds/d6-t08-placas/builds/qa/placas-paseo-noche.png) |
+| Calle de los Olmos | [Día](../../builds/d6-t08-placas/builds/qa/placas-olmos-dia.png) | [Noche](../../builds/d6-t08-placas/builds/qa/placas-olmos-noche.png) |
+| Avenida de las Terrazas | [Día](../../builds/d6-t08-placas/builds/qa/placas-terrazas-dia.png) | [Noche](../../builds/d6-t08-placas/builds/qa/placas-terrazas-noche.png) |
+| Bulevar de los Muelles | [Día](../../builds/d6-t08-placas/builds/qa/placas-muelles-dia.png) | [Noche](../../builds/d6-t08-placas/builds/qa/placas-muelles-noche.png) |
+
+Para reproducir, importar la copia aislada `builds/d6-t08-placas` y ejecutar Godot con `--path builds/d6-t08-placas --fixed-fps 60 --quit-after 900 --script res://tests/mvp/placas.gd`. [Comparativa de lectura](../../builds/d6-t08-placas/builds/qa/lectura.png), [registro nativo](../../builds/d6-t08-placas/native.log) y [repetición del Paseo](../../builds/d6-t08-placas/paseo-native.log).
+
+- **A y B · MVP.** `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Mvp.ps1 Export` desde la copia aislada. Importación, Rules, Storage, Route, paquete web y avisos superados. Se repitió la exportación tras incorporar a la copia aislada los avisos de licencia de `art/licenses`. [Resumen PASS](../../builds/d6-t08-placas/builds/mvp/qa/runs/20261229-165057-519-Export/summary.json).
+- **D · Chrome.** En Chrome 159.0.8154.113 a 1280 × 720, con la exportación validada, se lee «Paseo de Brisa» completo a las 10:00 y a las 22:04. El primer encuadre tenía parte del nombre detrás del árbol. Para las nuevas capturas, Nico se acercó por el paseo hasta aproximadamente `x=18,8`, `z=9,4` y orientó la cámara de juego hacia la farola. La primera recarga nocturna agotó la espera porque el tutorial todavía fijaba la hora en las 10:00. Se repitió solo la toma nocturna con una partida de prueba que tenía el tutorial completado y arrancaba a las 22:00. [Día, 10:00](../../builds/d6-t08-placas/builds/mvp/qa/placas-web-paseo-dia.png), [noche, 22:04](../../builds/d6-t08-placas/builds/mvp/qa/placas-web-paseo-noche.png), [ensayo](../../builds/d6-t08-placas/placas-web.cjs) y [registro nocturno PASS](../../builds/d6-t08-placas/placas-web-noche.log).
+- **PoC.** Para la adición de placas se reutiliza la evidencia anterior de T08. El GLB y su montaje son exclusivos del MVP. La validación de la candidata final de la PoC corresponde al cierre de D6.
+
+### Lectura en Chrome de Los Olmos, las Terrazas y los Muelles
+
+Se reutilizó el paquete web validado de D6-T08. Con Nico se recorrió el distrito desde el estudio en Chrome 159.0.8154.113 a 1280 × 720, con partidas aisladas iniciadas a las 10:00 y a las 22:00. Se revisaron las seis capturas y se leen completos los tres nombres desde la cámara de juego. El ensayo terminó sin errores de consola. [Ensayo](../../builds/d6-t08-placas/placas-distrito-web.cjs) y [registro PASS](../../builds/d6-t08-placas/placas-distrito-web.log).
+
+| Placa | Día | Noche |
+|---|---|---|
+| Calle de los Olmos | [10:23](../../builds/d6-t08-placas/builds/mvp/qa/placas-web-olmos-dia.png) | [22:23](../../builds/d6-t08-placas/builds/mvp/qa/placas-web-olmos-noche.png) |
+| Avenida de las Terrazas | [10:57](../../builds/d6-t08-placas/builds/mvp/qa/placas-web-terrazas-dia.png) | [22:56](../../builds/d6-t08-placas/builds/mvp/qa/placas-web-terrazas-noche.png) |
+| Bulevar de los Muelles | [10:36](../../builds/d6-t08-placas/builds/mvp/qa/placas-web-muelles-dia.png) | [22:35](../../builds/d6-t08-placas/builds/mvp/qa/placas-web-muelles-noche.png) |
+
+### Cierre de D6-T08 y traspaso a QA
+
+**D6-T08 cerrada por DEV.** La candidata incorpora la presentación de 07I y las cuatro placas aprobadas. La exportación del MVP superó importación, Rules, Storage, Route y comprobación del paquete y sus avisos. Se comprobó la lectura completa de las cuatro placas de día y de noche en Godot nativo y en Chrome. Los cambios siguen locales sobre la base documentada `ab07e71` en `codex/d6-acabado-prueba-integral`. Cierre registrado sin operaciones Git.
+
+Para la revisión integrada, usar el [paquete MVP de D6-T08 con las placas](../../builds/d6-t08-placas/builds/mvp/web/index.html), PCK SHA-256 `2629AF83DFEEAC8B7C723E9ECDEBEB49D525362E811DD00A7BC28F3A33FBB054`, y sus [pruebas de exportación](../../builds/d6-t08-placas/builds/mvp/qa/runs/20261229-165057-519-Export/summary.json). Las ocho capturas nativas y las ocho capturas de Chrome están en los apartados de lectura anteriores. Conservar las evidencias de D6-T07 y de la primera pasada de T08 con la identificación de sus respectivos paquetes.
+
+**Pendientes de D6.**
+
+- QA independiente del arranque y recorrido crítico del MVP integrado con ambos protagonistas, guardado y reapertura real, concurrencia, foco y captura del ratón. Comprobar la cobertura obligatoria de la PoC sobre la candidata final en copia aislada. Reutilizar la [validación de T08](#pruebas-de-d6-t08) si sigue cubriendo la candidata.
+- Evaluar la pausa intermitente con 15 decorativos de noche. D6-T07 registró un intervalo de 474 ms en una repetición. Su causa y frecuencia siguen abiertas. [Mediciones y entorno de D6-T07](#d6-t07--verificación-técnica-de-la-candidata-final).
+- Cotejar directamente las maquetas UX y las referencias privadas cuando el propietario las facilite. Quedan por decidir la navegación de carga y gestión de ranuras vacías en UX-07 y si se requieren variantes gráficas adicionales para las marcas comerciales.
+- Prueba y aceptación del MVP integrado por el propietario tras la revisión técnica. Incluye orientación sin instrucciones externas, controles y calibración de plazos y recompensas.
+
+## D6-T09 · Incidencias de QA
+
+Cambios locales sobre `ab07e71` y la presentación de D6-T08, en `codex/d6-acabado-prueba-integral`. Se conservan el [paquete de partida de D6-QA](../../builds/d6-qa/identidad-y-poc.txt) y sus evidencias.
+
+### Cierre de Chrome durante MIS-003
+
+[D6-QA](../../builds/d6-qa/Resume-nico.log) recuperó MIS-002 tras cerrar Chrome. El [ensayo dirigido antes del cambio](../../builds/d6-t09/baseline-list-close.log) retrasa la toma del bloqueo de la ranura durante MIS-003. El juego anterior muestra el aviso de cierre del tutorial con la escritura pendiente y, al cerrar y reabrir Chrome, el perfil recupera MIS-002.
+
+En la [entrega de MIS-003](../../scripts/mvp/main.gd), el aviso del tutorial espera el resultado del autoguardado. Mientras la escritura está pendiente, Chrome pide confirmar el cierre y el juego evita iniciar otro diálogo. El aviso crítico y el reintento conservan su comportamiento cuando falla la escritura. La confirmación del navegador protege el cierre normal si se elige permanecer en la página.
+
+### Interrupciones nocturnas con 15 decorativos
+
+[D6-QA](../../builds/d6-qa/Performance--Sample-15-night.log) midió 50 intervalos superiores a 100 ms en 120 s, con máximo de 155,5 ms y una separación habitual de 2,13 s entre pausas. El circuito mantenía foco, captura del ratón, visibilidad y contexto gráfico. La [primera repetición con el mismo PCK](../../builds/d6-t09/baseline-performance-trace.log) completó 413,90 m a 59,98 FPS, sin intervalos superiores a 100 ms. El único intervalo superior a 33,33 ms fue de 84 ms y coincidió con el arranque del perfilador. El caso intermitente anterior de D6-T07 se conserva como evidencia aparte.
+
+La [repetición sin perfilador sobre el mismo PCK](../../builds/d6-t09/baseline-performance-plain.log) cubrió 414,50 m a 60,00 FPS en 120 s, con máximo de 26,6 ms y cero invalidaciones. Se ejecutó para descartar que el propio perfilador alterase el patrón. Las dos pasadas de DEV mantuvieron los 15 decorativos, las 22:00 de inicio, resolución de 1280 × 720, captura, foco y contexto WebGL 2. La causa de la serie periódica queda abierta y no se aplicó un cambio de rendimiento sin una reproducción que permitiera comprobarlo.
+
+La [candidata D6-T09](../../builds/d6-t09/candidate-performance-plain.log) completó el mismo caso sin perfilador, con 414,12 m, 60,00 FPS de media y máximo de 30,6 ms en 120 s. No hubo intervalos superiores a 33,33 ms ni invalidaciones. El motor web JS y WASM es idéntico al de D6-QA. Si QA vuelve a observar las pausas, la [variante de diagnóstico](../../builds/d6-t09/performance-with-trace.cjs) captura tareas largas y traza de Chromium al usarse en lugar de `tests/mvp/performance.cjs` dentro de una copia aislada. El arranque del perfilador puede introducir un intervalo aislado al principio de la muestra.
+
+### Exportación de la candidata
+
+[MVP Export](../../builds/d6-t09/candidate/builds/mvp/qa/runs/20261229-212531-483-Export/summary.json) PASS en copia aislada `builds/d6-t09/candidate`, con Windows 10.0.26300, PowerShell 5.1 y Godot 4.8 estable `6b1d9928d`, Compatibility. Incluye Rules, Storage, Route, paquete sin hilos y avisos. El [runtime](../../builds/d6-t09/candidate/builds/mvp/qa/runs/20261229-212531-483-Export/runtime.log) cubre el resultado de MIS-003, el fallo de escritura, el reintento y el aviso especial sin duplicados. [Paquete candidato](../../builds/d6-t09/candidate/builds/mvp/web/index.html), PCK SHA-256 `C3AA7A7B983CC5B45AB312D5BBE353A53D3CBE86F1137A163BF19FB21D761DAE`. El primer intento restringido falló al importar con `Safe save failed`. La exportación válida tuvo acceso a la caché y las plantillas locales de Godot.
+
+En Chrome 159.0.8154.113 visible, con GTX 1650, ANGLE D3D11, Node 22.15.0 y Playwright 1.62.1, los comandos dirigidos son estos. Se ejecutan desde la copia de la candidata, con `PLAYWRIGHT_MODULE` como en D6-T03, perfiles aislados y las suites en serie.
+
+~~~powershell
+# Para MIS-003, Serve debe estar activo en otra consola.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Mvp.ps1 Serve -Port 8070
+node tests/mvp/chrome.cjs --list-close-during-save --compact
+
+# El ensayo de población levanta su propio servidor en el puerto indicado.
+node tests/mvp/games.cjs --population-performance --port=8078 --case=15-night
+~~~
+
+El [primer recorrido de la candidata](../../builds/d6-t09/candidate-list-close.log) verificó el aviso de cierre mientras el punto anterior seguía intacto. Tras cancelar el cierre, el punto de MIS-003 ya estaba escrito al aparecer el aviso del tutorial. Se rechazó el guardado de la pestaña desactualizada y, tras reabrir Chrome, Continuar recuperó el automático a las 10:00 con 68 urbanitos, 45 XP y 10 huecos libres. El ensayo terminó con código 1 por un error aislado de triangulación registrado antes de la entrega. El cambio de guardado todavía no se había ejecutado cuando apareció ese mensaje.
+
+La [repetición del recorrido con un perfil limpio](../../builds/d6-t09/candidate-list-close-repeat.log) terminó con código 0 y sin errores de consola. Volvió a comprobar el cierre cancelado durante la espera, la retirada de la confirmación al terminar, el rechazo a la pestaña desactualizada, el foco, la captura y la reapertura real con MIS-003 guardada.
+
+**Traspaso a QA independiente.** Verificar el cierre de MIS-003 en este PCK y repetir el circuito nocturno de 15 con la traza si reaparece la incidencia. Se reutilizan el [recorrido integrado de D6-QA](../../builds/d6-qa/Journey-diego.log), la [continuación con Nico](../../builds/d6-qa/Retry-nico.log) y la evidencia gráfica de [D6-T08](#pruebas-de-d6-t08) para los escenarios ajenos al cambio. No se repiten C ni E porque el cambio afecta al guardado y las comprobaciones web se automatizaron. Se conserva la validación aislada previa de la PoC, que se comprobará sobre la candidata final al cierre de D6. El trabajo queda local, con MIS-003 corregida y el origen de las pausas nocturnas pendiente.
+
+## Cierre técnico de D6
+
+**Candidata.** Rama `codex/d6-acabado-prueba-integral`, base `ab07e71` y cambios locales de D6-T08 y D6-T09. [Exportación revisada del MVP](../../builds/d6-t09/candidate/builds/mvp/web/index.html), PCK SHA-256 `C3AA7A7B983CC5B45AB312D5BBE353A53D3CBE86F1137A163BF19FB21D761DAE`. Para servirla en escritorio, ejecutar `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Mvp.ps1 Serve -Port 8070` desde `builds/d6-t09/candidate` y abrir [el MVP en Chrome](http://127.0.0.1:8070/).
+
+**QA independiente de D6-T09.** Veredicto original **PENDIENTE** por la incidencia nocturna abierta. En Chrome 159.0.8154.113 pasaron los dos ensayos dirigidos. [MIS-003](../../builds/d6-t09-qa/list-close.log) activó la confirmación de cierre durante la escritura, guardó al cancelar el cierre y, tras reabrir Chrome, recuperó el punto de las 10:00 con 68 urbanitos, 45 XP y 10 huecos libres. Se rechazó el guardado de la pestaña desactualizada y se verificaron foco y captura del ratón. El [circuito nocturno](../../builds/d6-t09-qa/performance.log) con 15 decorativos duró 120 s y recorrió 414,35 m a 59,99 FPS de media, con P99 de 18,1 ms, máximo de 30,9 ms y cero pausas superiores a 100 ms.
+
+**Decisión del propietario.** Las pausas nocturnas quedan en observación sin bloquear D6. La causa histórica sigue abierta. Si reaparecen, conservar la serie de fotogramas y capturar la traza de Chromium con el procedimiento de D6-T09. Esta decisión permite avanzar a la aceptación funcional y conserva el veredicto original de QA como evidencia.
+
+**Evidencias reutilizadas.** [Exportación y pruebas de DEV de la candidata](../../builds/d6-t09/candidate/builds/mvp/qa/runs/20261229-212531-483-Export/summary.json), [arranque integrado de D6-QA](../../builds/d6-qa/Startup.log), [recorrido de Diego](../../builds/d6-qa/Journey-diego.log), [continuación de Nico](../../builds/d6-qa/Retry-nico.log) y [revisión gráfica de D6-T08](#pruebas-de-d6-t08). La corrección de MIS-003 se cubrió de nuevo sobre el PCK final.
+
+**PoC.** Validación de cierre cubierta por la exportación aislada de D6-T08 con PCK SHA-256 `DE5CE131C169DE48562A8BDC749FBB29AE56E0B665DDAE4496BA3273FED8DF40`, [41 comprobaciones de integración](../../builds/d6-t08/poc/builds/qa/integration.log) y [cero fallos de movimiento](../../builds/d6-t08/poc/builds/qa/motion.log). Se cotejaron las entradas de la candidata final con esa copia, incluido el proyecto, los presets y las herramientas. Salvo finales de línea en dos JSON, las únicas diferencias son el GLB de placas, `brisa.gd`, `main.gd` y `chrome.cjs`, todos exclusivos del MVP y ausentes del paquete PoC. Se reutiliza esa validación.
+
+**Aceptación definitiva del propietario.** El propietario acepta funcionalmente el MVP completo y da por cerrada D6. Se mantiene la navegación actual de UX-07, incluida la entrada «Cargar y gestionar partidas» con acceso a las ranuras vacías. Se aceptan los rótulos actuales de Mercado Brisa, Café Rivermont y Floristería. Se aplaza el cotejo directo de las maquetas UX y las referencias privadas. Las pausas nocturnas quedan en observación sin bloquear el cierre. La candidata queda local y el cierre se documenta sin commit, push, PR ni fusión.

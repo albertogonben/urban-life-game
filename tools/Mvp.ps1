@@ -72,8 +72,8 @@ try {
  New-Item -ItemType Directory -Path $ProjectRoot | Out-Null
 try {
  # Copy runtime inputs only.
- $inputs = @('export_presets.cfg','assets/ui/icon.svg*','assets/environment/street*','assets/environment/brisa_d1*','assets/environment/brisa_d5*',
-   'assets/environment/market_d1*','assets/environment/loading_d3*','assets/environment/bank_d4*','assets/environment/urgent_bag_d5*',
+ $inputs = @('export_presets.cfg','assets/ui/icon.svg*','assets/ui/barrio-brisa.png*','assets/environment/street*','assets/environment/brisa_d1*','assets/environment/brisa_d5*',
+   'assets/environment/market_d1*','assets/environment/loading_d3*','assets/environment/bank_d4*','assets/environment/urgent_bag_d5*','assets/environment/brisa_signs*',
    'assets/characters/d1','assets/characters/d2','assets/characters/d4','assets/characters/d5','assets/characters/radio_host_lu*',
    'assets/audio/mvp','scenes/player','scenes/world','scenes/camera','scenes/mvp',
    'scripts/mvp','scripts/player.gd*','scripts/orbit_camera.gd*','scripts/humanoid.gd*',
@@ -142,7 +142,7 @@ try {
  $web = "$ProjectRoot/builds/mvp/web"
  New-Item -ItemType Directory -Path "$web/licenses/makehuman" -Force | Out-Null
  Invoke-MvpGodot $exe ($base + @('--export-release','Web MVP',"$web/index.html")) 'export.log'
- Copy-Item "$source/tools/mvp-web/barrio-brisa.png" "$web/barrio-brisa.png"
+ Copy-Item "$source/assets/ui/barrio-brisa.png" "$web/barrio-brisa.png"
  $pack = Get-Content "$($report.directory)/export.log" -Raw
  foreach ($clip in Get-ChildItem "$source/assets/audio/mvp" -Filter '*.ogg') {
   if (!$pack.Contains("assets/audio/mvp/$($clip.Name).import")) { throw "Missing $($clip.Name)" }
@@ -159,6 +159,9 @@ try {
  if (!$pack.Contains('diego.glb.import') -or !$pack.Contains('diego.tscn')) { throw 'Missing Diego' }
  if (!$pack.Contains('courier.glb.import')) { throw 'Missing courier' }
  if (!$pack.Contains('urgent_bag_d5.glb.import') -or !$pack.Contains('session/urgent.gdc')) { throw 'Missing urgent collection' }
+ foreach ($resource in @('assets/ui/barrio-brisa.png.import','brisa_signs.glb.import')) {
+  if (!$pack.Contains($resource)) { throw "Missing $resource" }
+ }
  foreach ($script in @('autosave','browser','checkpoint','slots','slot_v2','saves','migration')) {
   if (!$pack.Contains("scripts/mvp/storage/$script.gdc")) { throw "Missing $script" }
  }

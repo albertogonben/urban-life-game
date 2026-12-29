@@ -57,7 +57,12 @@ func run() -> void:
     push_error("Control leak")
    press(KEY_ENTER)
    press(KEY_ENTER)
-   await process_frame
+   for frame in 4:
+    if main.selector == null:
+     break
+    await process_frame
+   if main.selector != null:
+    push_error("Preparation did not finish")
    var player = main.player.visual
    if player.character_id != StringName(id) or not is_equal_approx(player.model_scale,expected) or player.model_scene != glb:
     push_error("Player mismatch")

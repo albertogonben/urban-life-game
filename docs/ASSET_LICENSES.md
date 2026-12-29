@@ -177,3 +177,9 @@ Originales WAV estéreo a 48 kHz conservados localmente en `builds/mvp/qa/d6-t03
 | 81 s, exteriores, interiores y pisadas | `4B345E1C996F8060BB69299BAD9B0B036694EC98328E54A5FDB804FC0A5E4992` | Agua, grillos, calles, muelles, estudio, mercado y dos pisadas. Se descarta el segmento con voces de fondo |
 | 13 s, pájaros | `0A75AE2625DA2AA6C448347806621C05E83F598224DE90CA1CC7E98F06ECFA92` | Jardines de día |
 | 18 s, efectos de interfaz | `1484A9D68555195BFA41FB20547E59CF0352CB4C7E61DBA30DC29E29960B07E4` | Navegación, avisos y resultados. Variaciones de tono, ritmo y sentido de reproducción |
+
+## D6-T08 · Identidad y orientación de Barrio Brisa
+
+El [símbolo urbano](../assets/ui/icon.svg) y la [captura de Barrio Brisa](../assets/ui/barrio-brisa.png) son recursos propios reutilizados. La captura se comparte entre el arranque web y la preparación de una partida nueva. Los [paneles físicos](../assets/environment/brisa_signs.glb) son geometría y materiales originales del proyecto, con la tipografía Bfont incluida en Blender convertida a malla. Los paneles se apoyan en las farolas existentes de Street Showcase. Uso, modificación y redistribución conforme a los términos del proyecto y a la [procedencia de Street](../art/licenses/Street.md). Coste adicional 0 €.
+
+La [fuente](../art/rivermont/brisa_signs.py) se ejecuta con Blender 4.5.9 LTS mediante `-b --python-exit-code 1 -P art/rivermont/brisa_signs.py`. Deposita el GLB en `builds/mvp/blender` para revisión e integración. Las cuatro placas con nombres de vía aprobados comparten la geometría, los materiales y la tipografía de los paneles direccionales.

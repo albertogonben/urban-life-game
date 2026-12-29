@@ -2,6 +2,8 @@ extends CanvasLayer
 
 const Cast = preload("res://scripts/mvp/protagonists.gd")
 const GameList = preload("res://scripts/mvp/game_list.gd")
+const BRAND = preload("res://assets/ui/icon.svg")
+const BRISA_IMAGE = preload("res://assets/ui/barrio-brisa.png")
 const INK := Color("102538")
 const MINT := Color("76ead2")
 const MUTED := Color("bed1df")
@@ -40,6 +42,7 @@ var heading: Label
 var warning: Label
 var error: Label
 var arrows: Label
+var preparation: TextureRect
 
 static func panel(parent: Control, rect: Rect2, color: Color) -> Panel:
  var box := Panel.new()
@@ -70,7 +73,13 @@ func _ready() -> void:
  home = panel(background,Rect2(64,68,492,635),Color(0.048,0.10,0.15,0.97))
  home.hide()
  label(home,34,28,21,MINT,"Rivermont  /  Barrio Brisa")
- label(home,31,53,60,Color.WHITE,"Urban Life")
+ var symbol := TextureRect.new()
+ symbol.texture = BRAND
+ symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ symbol.position = Vector2(34,63)
+ symbol.size = Vector2(62,62)
+ home.add_child(symbol)
+ label(home,111,53,60,Color.WHITE,"Urban Life")
  checkpoint = label(home,34,137,19,MUTED)
  checkpoint.size.x = 424
  checkpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -119,6 +128,29 @@ func _ready() -> void:
  help = label(sheet,604,642,19,MUTED)
  background.add_child(games)
  games.setup(self)
+ preparation = TextureRect.new()
+ preparation.texture = BRISA_IMAGE
+ preparation.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ preparation.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ background.add_child(preparation)
+ preparation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ var status := panel(preparation,Rect2(64,510,390,146),Color("0d2032f2"))
+ label(status,24,15,32,Color.WHITE,"Barrio Brisa")
+ label(status,26,63,20,MUTED,"Preparando partida…")
+ var indicator := ProgressBar.new()
+ indicator.position = Vector2(26,107)
+ indicator.size = Vector2(338,10)
+ indicator.show_percentage = false
+ indicator.indeterminate = true
+ indicator.modulate = MINT
+ status.add_child(indicator)
+ preparation.hide()
+
+func show_preparation() -> void:
+ step = Step.BUSY
+ sheet.hide()
+ subtitle.hide()
+ preparation.show()
 
 func portrait(id: String) -> Texture2D:
  return portraits[Cast.IDS.find(id)].get_child(0).texture
@@ -156,6 +188,7 @@ func hide_home() -> void:
  background.color = INK
 
 func manage(storage: GameList.Saves.Slots, slot: int, message := "") -> void:
+ preparation.hide()
  step = Step.GAMES
  sheet.hide()
  hide_home()

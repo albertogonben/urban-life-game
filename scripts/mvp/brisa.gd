@@ -4,6 +4,7 @@ const Street = preload("res://assets/environment/street.glb")
 const Kit = preload("res://assets/environment/brisa_d1.glb")
 const Solid = preload("res://scripts/rivermont_assets.gd")
 const Extension = preload("res://scripts/mvp/brisa_extension.gd")
+const Signs = preload("res://assets/environment/brisa_signs.glb")
 # Nested samples keep smaller layouts intact. X, Z and heading in degrees.
 const RESIDENTS := [
  Vector3(108.5,10.5,-170), Vector3(113.8,11,125), Vector3(73,3.8,165),
@@ -110,6 +111,28 @@ func place(source: Node, part: String, at: Vector3, yaw := 0.0) -> MeshInstance3
  add_child(mesh)
  return mesh
 
+func build_signs() -> void:
+ var kit := Signs.instantiate()
+ # Mount the signs on existing lamps, above the pedestrian clearance.
+ for mount in [
+  ["Mercado",Vector3(21,3.04,13),-PI/2],
+  ["CruceCentral",Vector3(101.5,3.04,14),-PI/2],
+  ["CruceOlmos",Vector3(185,3.04,38),-PI/2],
+  ["CruceSur",Vector3(90.5,3.04,102),PI],
+  ["CruceTerrazas",Vector3(56,3.04,143),PI/2],
+  ["CruceMuelles",Vector3(200,3.04,134),PI],
+  ["NombrePaseo",Vector3(21,3.74,13),-PI/2],
+  ["NombreOlmos",Vector3(185,3.74,38),-PI/2],
+  ["NombreTerrazas",Vector3(56,3.74,143),PI/2],
+  ["NombreMuelles",Vector3(200,3.74,134),PI],
+ ]:
+  var at: Vector3 = mount[1]
+  var yaw: float = mount[2]
+  var sign := place(kit,mount[0],at+Vector3.BACK.rotated(Vector3.UP,yaw)*.16,yaw)
+  var bounds := sign.get_aabb()
+  Solid.collider(sign,bounds.get_center(),bounds.size)
+ kit.free()
+
 func _ready() -> void:
  west_limit = route_limit(WEST)
  east_limit = route_limit(MARKET_END)
@@ -184,6 +207,7 @@ func _ready() -> void:
     Solid.collider(self,at+Vector3(2,.51,0),Vector3(2.06,1.02,.68))
    else:
     add_lamp(street,at+Vector3(3,0,0))
+ build_signs()
  var center := FOUNTAIN
  place(kit,"Fountain",center)
  var basin := StaticBody3D.new()

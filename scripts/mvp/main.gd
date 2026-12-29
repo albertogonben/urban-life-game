@@ -37,6 +37,7 @@ var dialog_escape_ms := -1000
 var navigation := Hud.BrisaMap.Navigation.new()
 var map_from_phone := false
 var mission_from_inventory := false
+var list_save_in_progress := false
 @onready var player = $Player
 @onready var hud: Hud = $HUD
 @onready var daylight = $Day
@@ -229,6 +230,11 @@ func create_game(model: String, protagonist: String, migrate: bool) -> void:
   show_entry("No se pudo verificar la recuperación. Se conserva el original.")
   audio.notify("critical")
   return
+ selector.show_preparation()
+ # Submit the loading view before synchronous setup or a fast storage result.
+ if DisplayServer.get_name() != "headless":
+  await RenderingServer.frame_post_draw
+  await get_tree().process_frame
  var saves := Saves.new($Metrics.qa)
  saves.slots = migration.slots
  var result := await saves.start(Saves.Format.new_game(number,model,protagonist))
@@ -370,6 +376,8 @@ func set_control(enabled: bool) -> void:
   update_prompt()
 
 func start_dialog(id: StringName) -> void:
+ if list_save_in_progress:
+  return
  if id == &"courier":
   show_courier_offer(Dialog.MAIL_OFFER)
   pause_panel()
@@ -383,9 +391,7 @@ func start_dialog(id: StringName) -> void:
  if id == &"merchant":
   hud.open_counter(session,autosave is GameAutosave)
  elif session.list_step == Session.ListStep.DELIVER:
-  if session.deliver_list():
-   world.update_route(session.has_package,session.completed,session.tutorial_complete)
-   hud.list_result(true)
+  await deliver_list()
   return
  elif session.mis003_unlocked or session.can_approve_list_advance():
   hud.show_dialog(Dialog.LIST_OFFER if session.mis003_unlocked else Dialog.LIST_ADVANCE,session)
@@ -407,6 +413,31 @@ func start_dialog(id: StringName) -> void:
   hud.rewarded(autosave.status)
   return
  set_control(true)
+
+func deliver_list() -> void:
+ var store := autosave
+ list_save_in_progress = true
+ if OS.has_feature("web"):
+  # Chrome can end the page while the slot lock is still being acquired.
+  JavaScriptBridge.eval("""
+   window.mvpListCloseGuard = event => {
+    event.preventDefault();
+    event.returnValue = true;
+   };
+   window.addEventListener('beforeunload', window.mvpListCloseGuard);
+  """)
+ var delivered := session.deliver_list()
+ if delivered:
+  world.update_route(session.has_package,session.completed,session.tutorial_complete)
+  await store.save_result(session)
+ if OS.has_feature("web"):
+  JavaScriptBridge.eval("""
+   window.removeEventListener('beforeunload', window.mvpListCloseGuard);
+   delete window.mvpListCloseGuard;
+  """)
+ list_save_in_progress = false
+ if delivered and store == autosave:
+  hud.list_result(true)
 
 func show_courier_offer(dialog: Dialog) -> void:
  if dialog == Dialog.MAIL_OFFER:

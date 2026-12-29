@@ -241,8 +241,8 @@ func apply_action() -> void:
      tr(NAMES[product]),session.list_advance_paid]
     quantity = 1
    elif bought:
-    shop_message = tr("Compra realizada · %d × %s · %d CR pagados\nSaldo %d CR · %d huecos libres") % [
-     quantity,tr(NAMES[product]),paid,session.balance,session.free_slots]
+    shop_message = tr("Compra realizada · %d × %s · Total %s\nSaldo %s · %d huecos libres") % [
+     quantity,tr(NAMES[product]),currency(paid),currency(session.balance),session.free_slots]
     quantity = 1
    else:
     shop_message = shop_blocker()
@@ -255,9 +255,12 @@ func apply_action() -> void:
   Action.EXPAND:
    var paid := session.inventory.next_slot_price
    if session.buy_slot():
-    inventory_message = tr("Has ganado un hueco por %d CR. Capacidad total %d.") % [paid,session.capacity]
+    inventory_message = tr("Has ganado un hueco por %d urbanitos. Capacidad total %d.") % [paid,session.capacity]
    else:
     inventory_message = tr("Saldo insuficiente para ampliar la mochila.")
+
+func currency(amount: int) -> String:
+ return tr_n("%d urbanito","%d urbanitos",amount) % amount
 
 func shop_blocker() -> String:
  var reasons := PackedStringArray()
@@ -266,7 +269,7 @@ func shop_blocker() -> String:
   reasons.append(tr("Libera %d huecos en la mochila.") % missing_space)
  var missing_money := quantity*Inventory.price(PRODUCTS[shop_index])-session.balance
  if missing_money > 0 and not session.list_advance_covers(PRODUCTS[shop_index],quantity):
-  reasons.append(tr("Saldo insuficiente. Faltan %d CR.") % missing_money)
+  reasons.append(tr("Saldo insuficiente. Importe pendiente %s.") % currency(missing_money))
  return "\n".join(reasons)
 
 func render() -> void:
@@ -284,20 +287,20 @@ func render() -> void:
    Action.DISCARD: item_title.text = tr("¿Descartar %s?") % item_title.text
    Action.EXPAND:
     item_title.text = tr("¿Ampliar la mochila?")
-    detail.text = tr("Un hueco permanente por %d CR.\nCapacidad tras la compra   %d") % [
+    detail.text = tr("Un hueco permanente por %d urbanitos.\nCapacidad tras la compra   %d") % [
      session.inventory.next_slot_price,session.capacity+1]
   detail.text += "\n\n" + (tr("Cancelar      › Confirmar") if confirm else tr("› Cancelar      Confirmar"))
   keys.text = tr("Izq. / Der.  Elegir     Intro  Aceptar     Esc  Volver")
 
 func render_shop() -> void:
  title.text = tr("Mercado Brisa")
- summary.text = tr("%s   ·   Horario 08:00–20:00   ·   %d CR   ·   %d huecos libres") % [
-  session.time_label(),session.balance,session.free_slots]
+ summary.text = tr("%s   ·   Horario 08:00–20:00   ·   %s   ·   %d huecos libres") % [
+  session.time_label(),currency(session.balance),session.free_slots]
  if session.minutes >= 20*60:
   summary.text += tr("\nPuedes seguir comprando hasta salir.")
  for product in PRODUCTS:
   var covered := tr("   ·   Adelanto") if session.list_advance_covers(product,1) else ""
-  rows.add_item("%s   ·   %d CR%s" % [tr(NAMES[product]),Inventory.price(product),covered])
+  rows.add_item("%s   ·   %s%s" % [tr(NAMES[product]),currency(Inventory.price(product)),covered])
  var product: String = PRODUCTS[shop_index]
  var price := Inventory.price(product)*quantity
  var owned := 0
@@ -305,7 +308,7 @@ func render_shop() -> void:
   if unit.item == product:
    owned += 1
  item_title.text = tr(NAMES[product])
- detail.text = tr("Unidades   ‹  %d  ›\nEn la mochila   %d\n\nTotal   %d CR") % [quantity,owned,price]
+ detail.text = tr("Unidades   ‹  %d  ›\nEn la mochila   %d\n\nTotal   %s") % [quantity,owned,currency(price)]
  var blocker := shop_blocker()
  if session.list_advance_covers(product,quantity):
   detail.text += "\n" + tr("Paga la vecina · Tu saldo queda en %d urbanitos\nRecompensa tras este descuento   %d urbanitos") % [
@@ -313,8 +316,8 @@ func render_shop() -> void:
   if not blocker.is_empty():
    detail.text += "\n\n" + blocker
  elif blocker.is_empty():
-  detail.text += "\n" + tr("Saldo previsto   %d CR\nHuecos libres previstos   %d") % [
-   session.balance-price,session.free_slots-quantity]
+  detail.text += "\n" + tr("Saldo previsto   %s\nHuecos libres previstos   %d") % [
+   currency(session.balance-price),session.free_slots-quantity]
  else:
   detail.text += "\n\n" + blocker
  message.text = shop_message
@@ -326,9 +329,9 @@ func render_inventory() -> void:
  title.text = tr("Mochila")
  var units := session.inventory.units()
  inventory_index = clampi(inventory_index,0,maxi(0,units.size()-1))
- summary.text = (tr("%d de %d huecos ocupados · %d urbanitos") % [units.size(),session.capacity,session.balance]
-  if from_phone else tr("%d de %d huecos ocupados   ·   %d CR   ·   %d XP") % [
-  units.size(),session.capacity,session.balance,session.xp])
+ summary.text = (tr("%d de %d huecos ocupados · %s") % [units.size(),session.capacity,currency(session.balance)]
+  if from_phone else tr("%d de %d huecos ocupados   ·   %s   ·   %d XP") % [
+  units.size(),session.capacity,currency(session.balance),session.xp])
  for index in units.size():
   var unit := units[index]
   rows.add_item("%02d   %s" % [index+1,tr(NAMES[unit.item])],lock_icon if unit.protected else null)
@@ -373,7 +376,7 @@ func render_inventory() -> void:
  else:
   detail.text = ""
  detail.text += "\n\n" if not detail.text.is_empty() else ""
- detail.text += tr("Próximo hueco   %d CR") % session.inventory.next_slot_price
+ detail.text += tr("Próximo hueco   %d urbanitos") % session.inventory.next_slot_price
  if session.balance >= session.inventory.next_slot_price:
   keys.text += tr("     Espacio  Ampliar")
  else:
